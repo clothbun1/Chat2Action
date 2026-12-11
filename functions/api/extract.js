@@ -1504,7 +1504,7 @@ export async function onRequestPost(context) {
     ];
   }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
   const geminiRequestBody = JSON.stringify({
     systemInstruction: {
       parts: [{ text: systemInstruction }],
