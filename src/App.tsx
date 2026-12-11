@@ -61,7 +61,31 @@ import {
 import { redactSensitiveInfo } from './utils/piiRedactor';
 
 const SESSION_STORAGE_KEY = 'chat2action_session_id';
+const TEMP_GEMINI_KEY_SESSION_STORAGE = 'chat2action_temp_gemini_key';
 let memoryFallbackSessionId: string | null = null;
+
+function readSessionTempApiKey(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return window.sessionStorage.getItem(TEMP_GEMINI_KEY_SESSION_STORAGE) || '';
+  } catch {
+    return '';
+  }
+}
+
+function writeSessionTempApiKey(val: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const trimmed = val.trim();
+    if (trimmed) {
+      window.sessionStorage.setItem(TEMP_GEMINI_KEY_SESSION_STORAGE, trimmed);
+    } else {
+      window.sessionStorage.removeItem(TEMP_GEMINI_KEY_SESSION_STORAGE);
+    }
+  } catch {
+    // Ignore storage access errors in restricted/private mode
+  }
+}
 
 function generateSessionUuid(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -152,6 +176,8 @@ export default function App() {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [errorTone, setErrorTone] = useState<'error' | 'warning'>('error');
+  const [showApiKeyFallback, setShowApiKeyFallback] = useState<boolean>(false);
+  const [tempApiKey, setTempApiKey] = useState<string>(() => readSessionTempApiKey());
   const [result, setResult] = useState<ExtractionResult | null>(() =>
     initialResolution.route.path === '/whatsapp-khata-split'
       ? (JSON.parse(JSON.stringify(SAMPLE_KHATA_EXTRACTION_RESULT)) as ExtractionResult)
@@ -763,6 +789,7 @@ export default function App() {
     audio?: SelectedAudio | null;
     images?: SelectedImage[];
     outputLanguage?: OutputLanguage;
+    overrideApiKey?: string;
   }) => {
     if (isLoading) return;
 
@@ -870,14 +897,20 @@ export default function App() {
       }
 
       const sessionId = getOrCreateSessionId();
+      const effectiveTempKey = (overrides?.overrideApiKey ?? tempApiKey ?? readSessionTempApiKey()).trim();
+      const requestHeaders: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'x-session-id': sessionId,
+      };
+      if (effectiveTempKey) {
+        requestHeaders['x-gemini-api-key'] = effectiveTempKey;
+      }
+
       let response: Response;
       try {
         response = await fetch('/api/extract', {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-session-id': sessionId,
-          },
+          headers: requestHeaders,
           body: JSON.stringify(payload),
         });
       } catch {
@@ -914,6 +947,9 @@ export default function App() {
       }
 
       if (!response.ok) {
+        if (data.error === 'MISSING_API_KEY') {
+          setShowApiKeyFallback(true);
+        }
         setErrorTone('error');
         const apiError = data.message || data.error;
         setErrorMessage(
@@ -927,6 +963,8 @@ export default function App() {
         setErrorMessage('Received an incomplete response from /api/extract. Please try extracting again.');
         return;
       }
+
+      setShowApiKeyFallback(false);
 
       const rawSummary = data.summary as unknown;
       const resolvedDetectedLang = data.detected_language || 'Hinglish';
@@ -1467,6 +1505,18 @@ export default function App() {
             resultOutputLanguage={result?.output_language ?? null}
             onReextractInLanguage={handleReextractInLanguage}
             isHighlighted={highlightedSection === 'voice-note'}
+            showApiKeyFallback={showApiKeyFallback}
+            tempApiKey={tempApiKey}
+            onTempApiKeyChange={(nextVal) => {
+              setTempApiKey(nextVal);
+              writeSessionTempApiKey(nextVal);
+            }}
+            onRetryWithTempApiKey={(keyToTest) => {
+              const trimmed = keyToTest.trim();
+              setTempApiKey(trimmed);
+              writeSessionTempApiKey(trimmed);
+              void runExtraction({ overrideApiKey: trimmed });
+            }}
           />
         </div>
 

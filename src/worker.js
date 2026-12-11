@@ -6,7 +6,7 @@ const MAX_TEXT_CHARS = 12000;
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, x-session-id',
+  'Access-Control-Allow-Headers': 'Content-Type, x-session-id, x-gemini-api-key',
 };
 
 const SUPPORTED_AUDIO_MIME_MAP = {
@@ -1241,11 +1241,24 @@ async function handleApiExtract(request, env) {
     );
   }
 
-  const apiKey = env?.GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+  const normalizeCandidateKey = (val) => {
+    const trimmed = typeof val === 'string' ? val.trim() : '';
+    return trimmed && trimmed !== 'MY_GEMINI_API_KEY' ? trimmed : '';
+  };
+
+  const apiKey =
+    normalizeCandidateKey(env?.GEMINI_API_KEY) ||
+    normalizeCandidateKey(env?.API_KEY) ||
+    normalizeCandidateKey(env?.VITE_GEMINI_API_KEY) ||
+    normalizeCandidateKey(request.headers.get('x-gemini-api-key'));
+
+  if (!apiKey) {
     return jsonResponse(
-      { error: 'GEMINI_API_KEY is missing in Cloudflare Worker Secrets.' },
-      500,
+      {
+        error: 'MISSING_API_KEY',
+        message: 'Server GEMINI_API_KEY is not configured in Cloudflare Secrets yet.',
+      },
+      401,
     );
   }
 

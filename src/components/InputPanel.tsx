@@ -113,6 +113,10 @@ interface InputPanelProps {
   onReextractInLanguage?: (language: OutputLanguage) => void;
   externalSampleNotice?: { id: number; label: string } | null;
   isHighlighted?: boolean;
+  showApiKeyFallback?: boolean;
+  tempApiKey?: string;
+  onTempApiKeyChange?: (value: string) => void;
+  onRetryWithTempApiKey?: (apiKey: string) => void;
 }
 
 const MODE_PILLS: Array<{
@@ -279,6 +283,10 @@ export function InputPanel({
   onReextractInLanguage,
   externalSampleNotice,
   isHighlighted = false,
+  showApiKeyFallback = false,
+  tempApiKey = '',
+  onTempApiKeyChange,
+  onRetryWithTempApiKey,
 }: InputPanelProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const addMoreImageInputRef = useRef<HTMLInputElement | null>(null);
@@ -2080,6 +2088,75 @@ export function InputPanel({
           </span>
         )}
       </button>
+
+      {/* Conditional Temporary API Key Fallback Card (shown only on MISSING_API_KEY) */}
+      {showApiKeyFallback && (
+        <div
+          role="region"
+          aria-label="Temporary Gemini API key fallback"
+          className="mt-3 rounded-xl border border-amber-200 bg-amber-50/90 p-3.5 text-left dark:border-amber-900/60 dark:bg-amber-950/35 rose:border-[#FECDD3] rose:bg-[#FFF1F2]/90"
+        >
+          <div className="flex items-start gap-2.5">
+            <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200 rose:bg-rose-100 rose:text-[#E11D48]">
+              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h3 className="text-xs font-bold text-[#0F172A] dark:text-[#F8FAFC] rose:text-[#1E1B1E]">
+                Server API Key Not Configured Yet
+              </h3>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-[#475569] dark:text-[#94A3B8] rose:text-[#645359]">
+                Add <code className="rounded bg-white/80 px-1 py-0.5 font-mono text-[10px] font-semibold dark:bg-[#111827]">GEMINI_API_KEY</code> in Cloudflare Worker Settings, or paste a temporary Gemini API key below to test immediately:
+              </p>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!tempApiKey.trim() || isLoading) return;
+                  onRetryWithTempApiKey?.(tempApiKey);
+                }}
+                className="mt-2.5 flex flex-col gap-2 sm:flex-row sm:items-center"
+              >
+                <label htmlFor="temp-gemini-api-key" className="sr-only">
+                  Temporary Gemini API key
+                </label>
+                <input
+                  id="temp-gemini-api-key"
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={tempApiKey}
+                  disabled={isLoading}
+                  onChange={(e) => onTempApiKeyChange?.(e.target.value)}
+                  placeholder="Paste Gemini API key (AIza...)"
+                  className="min-h-[38px] w-full flex-1 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 font-mono text-xs text-[#0F172A] placeholder:font-sans placeholder:text-slate-400 focus:border-[#059669] focus:outline-none focus:ring-2 focus:ring-[#059669]/15 disabled:opacity-60 dark:border-[#1E293B] dark:bg-[#090D16] dark:text-[#F8FAFC] dark:placeholder:text-slate-500 rose:border-[#FECDD3] rose:focus:border-[#E11D48]"
+                />
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={isLoading || !tempApiKey.trim()}
+                    className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-lg bg-[#059669] px-3.5 py-1.5 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#047857] disabled:cursor-not-allowed disabled:opacity-50 rose:bg-[#E11D48] rose:hover:bg-[#BE123C]"
+                  >
+                    Use Key &amp; Extract
+                  </button>
+                  {tempApiKey && (
+                    <button
+                      type="button"
+                      disabled={isLoading}
+                      onClick={() => onTempApiKeyChange?.('')}
+                      className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#475569] transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-[#1E293B] dark:bg-[#111827] dark:text-[#94A3B8] rose:border-[#FECDD3]"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </form>
+              <p className="mt-1.5 text-[10px] text-[#64748B] dark:text-[#94A3B8] rose:text-[#645359]">
+                Stored only in this browser tab&apos;s sessionStorage and sent directly via <code className="font-mono">x-gemini-api-key</code> to your Worker.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Interactive "Preview Masked Text" Modal */}
       {isMaskPreviewOpen && (
