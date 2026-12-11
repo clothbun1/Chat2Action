@@ -886,28 +886,45 @@ export default function App() {
         return;
       }
 
-      const data = (await response.json().catch(() => ({}))) as Partial<ExtractionResult> & {
-        error?: string;
-        message?: string;
-      };
+      const contentType = (response.headers.get('content-type') || '').toLowerCase();
+      const rawResponseText = await response.text();
+
+      if (contentType.includes('text/html') || /^\s*(<!doctype|<html)/i.test(rawResponseText)) {
+        setErrorTone('error');
+        setErrorMessage('Backend endpoint /api/extract not found (received HTML instead of JSON).');
+        return;
+      }
+
+      let data: Partial<ExtractionResult> & { error?: string; message?: string } = {};
+      if (rawResponseText.trim()) {
+        try {
+          data = JSON.parse(rawResponseText) as Partial<ExtractionResult> & {
+            error?: string;
+            message?: string;
+          };
+        } catch {
+          setErrorTone('error');
+          setErrorMessage(
+            !response.ok
+              ? `Request failed (HTTP ${response.status}): ${rawResponseText.trim().slice(0, 180)}`
+              : 'Received malformed JSON from /api/extract. Please try again.',
+          );
+          return;
+        }
+      }
 
       if (!response.ok) {
         setErrorTone('error');
-        if (data.message) {
-          setErrorMessage(data.message);
-        } else if (response.status >= 500) {
-          setErrorMessage(
-            data.error || 'Server error while processing your request. Please try again in a moment.',
-          );
-        } else {
-          setErrorMessage(data.error || 'Failed to process your input. Please check your input and try again.');
-        }
+        const apiError = data.message || data.error;
+        setErrorMessage(
+          apiError || `Request failed with HTTP ${response.status}.`,
+        );
         return;
       }
 
       if (!data.summary || !Array.isArray(data.tasks) || !data.draft_replies) {
         setErrorTone('error');
-        setErrorMessage('Received an incomplete response. Please try extracting again.');
+        setErrorMessage('Received an incomplete response from /api/extract. Please try extracting again.');
         return;
       }
 
