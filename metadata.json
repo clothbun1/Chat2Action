@@ -1,0 +1,6 @@
+{
+  "name": "Chat2Action",
+  "description": "Turn messy Indian/Hinglish WhatsApp chats and voice notes into clean action items, calendar dates, and ready-to-send replies.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

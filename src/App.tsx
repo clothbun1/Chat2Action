@@ -1,0 +1,1655 @@
+import { useEffect, useRef, useState } from 'react';
+import JSZip from 'jszip';
+import { Info, X } from 'lucide-react';
+import { BottomNav } from './components/BottomNav';
+import type { NavSectionId } from './components/BottomNav';
+import { ExportGuideSection } from './components/ExportGuideSection';
+import { FaqSection } from './components/FaqSection';
+import { FeaturesBentoGrid } from './components/FeaturesBentoGrid';
+import { Header } from './components/Header';
+import { HistoryDrawer } from './components/HistoryDrawer';
+import { InputPanel } from './components/InputPanel';
+import type { SelectedAudio, SelectedImage } from './components/InputPanel';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { OutputDashboard } from './components/OutputDashboard';
+import type { NewTaskDraft } from './components/OutputDashboard';
+import { PrivacyShieldBadge } from './components/PrivacyShieldBadge';
+import { ProgrammaticSeoSection } from './components/ProgrammaticSeoSection';
+import { WorkflowToolsHub } from './components/WorkflowToolsHub';
+import {
+  GOA_MANALI_TRIP_SAMPLE_CHAT,
+  SEO_ROUTES,
+  type SeoRoutePath,
+  resolveSeoRouteFromLocation,
+  routePathForContextAndMode,
+  syncDocumentHeadMetadata,
+} from './seo/routes';
+import type {
+  AppTheme,
+  CommandModeHint,
+  DialectPreset,
+  ExtractedTask,
+  ExtractionResult,
+  InputMode,
+  OutputLanguage,
+  PaymentsAndKhata,
+  PaymentTransaction,
+  RecentHistoryEntry,
+} from './types';
+import { blobToBase64, prepareAudioUpload } from './utils/audio';
+import { MAX_ATTACHED_IMAGES, MAX_COMBINED_IMAGES_BYTES, prepareImageUpload } from './utils/image';
+import {
+  appendHistoryEntry,
+  clearRecentHistory,
+  commandHintToHistoryMode,
+  historyModeToCommandHint,
+  loadRecentHistory,
+  updateHistoryEntry,
+} from './utils/historyStorage';
+import {
+  extractUpiHandlesFromText,
+  SAMPLE_KHATA_EXTRACTION_RESULT,
+  SAMPLE_SPLIT_CHAT_TEXT,
+} from './utils/khataSplit';
+import { formatIstReferenceTimestamp, parseIndianDateString } from './utils/temporal';
+import { cleanWhatsAppChatDetailed } from './utils/whatsappCleaner';
+import {
+  parseWhatsAppExport,
+  pickDefaultSlicePreset,
+  sliceWhatsAppExport,
+} from './utils/chatExportSlicer';
+import { redactSensitiveInfo } from './utils/piiRedactor';
+
+const SESSION_STORAGE_KEY = 'chat2action_session_id';
+let memoryFallbackSessionId: string | null = null;
+
+function generateSessionUuid(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `c2a-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function getOrCreateSessionId(): string {
+  if (typeof window === 'undefined') {
+    return generateSessionUuid();
+  }
+  try {
+    const existing = window.localStorage.getItem(SESSION_STORAGE_KEY);
+    if (existing && existing.trim()) {
+      return existing.trim();
+    }
+    const created = generateSessionUuid();
+    window.localStorage.setItem(SESSION_STORAGE_KEY, created);
+    return created;
+  } catch {
+    if (!memoryFallbackSessionId) {
+      memoryFallbackSessionId = generateSessionUuid();
+    }
+    return memoryFallbackSessionId;
+  }
+}
+
+function getInitialRouteResolution() {
+  if (typeof window === 'undefined') {
+    return { route: SEO_ROUTES['/'], isUnknown: false, upgradedFromQuery: false, isShareFlow: false };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const isShareFlow =
+    params.get('shared') === '1' ||
+    Boolean(params.get('title')?.trim() || params.get('text')?.trim() || params.get('url')?.trim());
+  if (isShareFlow) {
+    return { route: SEO_ROUTES['/'], isUnknown: false, upgradedFromQuery: false, isShareFlow: true };
+  }
+  return {
+    ...resolveSeoRouteFromLocation(window.location.pathname, window.location.search),
+    isShareFlow: false,
+  };
+}
+
+export default function App() {
+  const [initialResolution] = useState(() => getInitialRouteResolution());
+
+  const [theme, setTheme] = useState<AppTheme>(() => {
+    if (typeof window === 'undefined') return 'rose';
+    try {
+      const saved =
+        window.localStorage.getItem('chat2action_theme') ||
+        window.localStorage.getItem('chat2action-theme');
+      if (saved === 'light' || saved === 'dark' || saved === 'rose') {
+        return saved;
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+    return 'rose';
+  });
+
+  const [activeRoutePath, setActiveRoutePath] = useState<SeoRoutePath>(
+    initialResolution.route.path,
+  );
+  const [mode, setMode] = useState<InputMode>(initialResolution.route.mode);
+  const [contextHint, setContextHint] = useState<CommandModeHint>(
+    initialResolution.route.contextHint,
+  );
+  const [dialectPreset, setDialectPreset] = useState<DialectPreset>('auto');
+  const [includeNativeScript, setIncludeNativeScript] = useState<boolean>(false);
+  const [outputLanguage, setOutputLanguage] = useState<OutputLanguage>('english');
+  const [maskPiiEnabled, setMaskPiiEnabled] = useState<boolean>(true);
+  const [chatText, setChatText] = useState<string>(() =>
+    initialResolution.route.path === '/whatsapp-khata-split' ? SAMPLE_SPLIT_CHAT_TEXT : '',
+  );
+  const [selectedAudio, setSelectedAudio] = useState<SelectedAudio | null>(null);
+  const [attachedImages, setAttachedImages] = useState<SelectedImage[]>([]);
+  const [lastExtractionInput, setLastExtractionInput] = useState<{
+    mode: InputMode;
+    chatText: string;
+    audio: SelectedAudio | null;
+    images: SelectedImage[];
+  } | null>(null);
+  const prevImageUrlsRef = useRef<Set<string>>(new Set());
+
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorTone, setErrorTone] = useState<'error' | 'warning'>('error');
+  const [result, setResult] = useState<ExtractionResult | null>(() =>
+    initialResolution.route.path === '/whatsapp-khata-split'
+      ? (JSON.parse(JSON.stringify(SAMPLE_KHATA_EXTRACTION_RESULT)) as ExtractionResult)
+      : null,
+  );
+  const [resultRevision, setResultRevision] = useState<number>(0);
+  const [activeHistoryId, setActiveHistoryId] = useState<string | null>(null);
+  const [recentHistory, setRecentHistory] = useState<RecentHistoryEntry[]>(() => loadRecentHistory());
+  const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false);
+  const [activeSection, setActiveSection] = useState<NavSectionId>('voice-note');
+  const [highlightedSection, setHighlightedSection] = useState<NavSectionId | null>(null);
+  const [navToast, setNavToast] = useState<{
+    message: string;
+    undoLabel?: string;
+    onUndo?: () => void;
+  } | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+  const shareHandledRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.remove('light', 'dark', 'rose');
+    root.classList.add(theme);
+    const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute(
+        'content',
+        theme === 'dark' ? '#090D16' : theme === 'light' ? '#F8FAFC' : '#FFF1F2',
+      );
+    }
+    try {
+      window.localStorage.setItem('chat2action_theme', theme);
+    } catch {
+      // Ignore storage quota or private browsing errors
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    return () => {
+      if (selectedAudio?.url) {
+        URL.revokeObjectURL(selectedAudio.url);
+      }
+    };
+  }, [selectedAudio]);
+
+  useEffect(() => {
+    const currentUrls = new Set(attachedImages.map((img) => img.url));
+    prevImageUrlsRef.current.forEach((oldUrl) => {
+      if (!currentUrls.has(oldUrl)) {
+        URL.revokeObjectURL(oldUrl);
+      }
+    });
+    prevImageUrlsRef.current = currentUrls;
+  }, [attachedImages]);
+
+  useEffect(() => {
+    return () => {
+      prevImageUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+      prevImageUrlsRef.current.clear();
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
+  const showNavToast = (
+    message: string,
+    options?: { undoLabel?: string; onUndo?: () => void; durationMs?: number },
+  ) => {
+    setNavToast({
+      message,
+      undoLabel: options?.undoLabel,
+      onUndo: options?.onUndo,
+    });
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    const timeoutMs = options?.durationMs ?? (options?.onUndo ? 6000 : 3500);
+    toastTimerRef.current = window.setTimeout(() => {
+      setNavToast(null);
+      toastTimerRef.current = null;
+    }, timeoutMs);
+  };
+
+  const triggerSectionHighlight = (sectionId: NavSectionId) => {
+    setHighlightedSection(sectionId);
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedSection(null);
+      highlightTimerRef.current = null;
+    }, 1000);
+  };
+
+  const handleJumpToSection = (sectionId: string) => {
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  useEffect(() => {
+    syncDocumentHeadMetadata(SEO_ROUTES[activeRoutePath]);
+  }, [activeRoutePath]);
+
+  useEffect(() => {
+    if (
+      !initialResolution.isShareFlow &&
+      (initialResolution.isUnknown || initialResolution.upgradedFromQuery)
+    ) {
+      window.history.replaceState(null, '', initialResolution.route.path);
+    }
+  }, [initialResolution]);
+
+  const navigateToSeoPath = (nextPath: SeoRoutePath, historyMode: 'push' | 'replace' = 'push') => {
+    setActiveRoutePath(nextPath);
+    if (typeof window !== 'undefined') {
+      const currentNormalized = window.location.pathname.replace(/\/+$/, '') || '/';
+      if (currentNormalized !== nextPath || window.location.search) {
+        if (historyMode === 'push') {
+          window.history.pushState(null, '', nextPath);
+        } else {
+          window.history.replaceState(null, '', nextPath);
+        }
+      }
+    }
+  };
+
+  const handleModeChange = (nextMode: InputMode) => {
+    setMode(nextMode);
+    const nextPath = routePathForContextAndMode(contextHint, nextMode, activeRoutePath);
+    navigateToSeoPath(nextPath, 'push');
+  };
+
+  const handleContextHintChange = (nextHint: CommandModeHint) => {
+    setContextHint(nextHint);
+    const nextMode = mode === 'audio' && nextHint !== 'auto' ? 'text' : mode;
+    if (nextMode !== mode) {
+      setMode(nextMode);
+    }
+    const nextPath = routePathForContextAndMode(nextHint, nextMode, activeRoutePath);
+    navigateToSeoPath(nextPath, 'push');
+  };
+
+  const handleSelectRoute = (
+    targetPath: SeoRoutePath,
+    scrollTarget: 'workspace' | 'modes' = 'workspace',
+  ) => {
+    const config = SEO_ROUTES[targetPath];
+    setErrorMessage(null);
+    setMode(config.mode);
+    setContextHint(config.contextHint);
+    navigateToSeoPath(targetPath, 'push');
+
+    if (targetPath === '/whatsapp-khata-split') {
+      if (selectedAudio?.url) {
+        URL.revokeObjectURL(selectedAudio.url);
+      }
+      setSelectedAudio(null);
+      setAttachedImages([]);
+      setChatText(SAMPLE_SPLIT_CHAT_TEXT);
+      setActiveHistoryId(null);
+      setResult(JSON.parse(JSON.stringify(SAMPLE_KHATA_EXTRACTION_RESULT)) as ExtractionResult);
+      setResultRevision((prev) => prev + 1);
+    }
+
+    setActiveSection('voice-note');
+    showNavToast(config.toastMessage);
+
+    window.requestAnimationFrame(() => {
+      if (scrollTarget === 'modes') {
+        const modeEl = document.getElementById('mode-pill-selector');
+        if (modeEl) {
+          modeEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          handleJumpToSection('voice-note');
+        }
+      } else {
+        handleJumpToSection('voice-note');
+      }
+      triggerSectionHighlight('voice-note');
+
+      if (config.mode === 'audio') {
+        const uploadBtn = document.getElementById('upload-voice-note-btn') as HTMLButtonElement | null;
+        uploadBtn?.focus({ preventScroll: true });
+      } else {
+        const textarea = document.getElementById('chat-input-textarea') as HTMLTextAreaElement | null;
+        textarea?.focus({ preventScroll: true });
+      }
+    });
+  };
+
+  useEffect(() => {
+    const onPopState = () => {
+      const resolved = resolveSeoRouteFromLocation(window.location.pathname, window.location.search);
+      if (resolved.isUnknown || resolved.upgradedFromQuery) {
+        window.history.replaceState(null, '', resolved.route.path);
+      }
+      setActiveRoutePath(resolved.route.path);
+      setMode(resolved.route.mode);
+      setContextHint(resolved.route.contextHint);
+      if (resolved.route.path === '/whatsapp-khata-split') {
+        setChatText(SAMPLE_SPLIT_CHAT_TEXT);
+        setResult(JSON.parse(JSON.stringify(SAMPLE_KHATA_EXTRACTION_RESULT)) as ExtractionResult);
+        setResultRevision((prev) => prev + 1);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const handleTryFeature = () => {
+    setActiveSection('voice-note');
+    handleJumpToSection('voice-note');
+    triggerSectionHighlight('voice-note');
+    window.requestAnimationFrame(() => {
+      const textarea = document.getElementById('chat-input-textarea') as HTMLTextAreaElement | null;
+      textarea?.focus({ preventScroll: true });
+    });
+  };
+
+  const handleLogoClick = () => {
+    setActiveSection('voice-note');
+    navigateToSeoPath('/', 'push');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleResetWorkspace = () => {
+    if (selectedAudio?.url) {
+      URL.revokeObjectURL(selectedAudio.url);
+    }
+    setResult(null);
+    setActiveHistoryId(null);
+    setLastExtractionInput(null);
+    setResultRevision((prev) => prev + 1);
+    setChatText('');
+    setSelectedAudio(null);
+    setAttachedImages([]);
+    setErrorMessage(null);
+    setMode('text');
+    setContextHint('auto');
+    navigateToSeoPath('/', 'push');
+    setActiveSection('voice-note');
+    setHighlightedSection(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.requestAnimationFrame(() => {
+      const textarea = document.getElementById('chat-input-textarea') as HTMLTextAreaElement | null;
+      textarea?.focus({ preventScroll: true });
+    });
+  };
+
+  const handleSelectHistoryEntry = (entry: RecentHistoryEntry) => {
+    setErrorMessage(null);
+    setContextHint(historyModeToCommandHint(entry.mode));
+
+    if (selectedAudio?.url) {
+      URL.revokeObjectURL(selectedAudio.url);
+    }
+    setSelectedAudio(null);
+
+    setAttachedImages([]);
+
+    setOutputLanguage(entry.extractedData.output_language ?? 'english');
+    if (entry.sourceType === 'text') {
+      setMode('text');
+      setChatText(entry.originalInputText);
+      setLastExtractionInput({
+        mode: 'text',
+        chatText: entry.originalInputText,
+        audio: null,
+        images: [],
+      });
+    } else {
+      setMode('text');
+      setChatText('');
+      setLastExtractionInput(null);
+    }
+
+    setResult({ ...entry.extractedData });
+    setActiveHistoryId(entry.id);
+    setResultRevision((prev) => prev + 1);
+    setIsHistoryOpen(false);
+    setActiveSection('action-board');
+    showNavToast('Loaded from local history');
+
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById('results-bento');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
+
+  const handleClearHistory = () => {
+    const cleared = clearRecentHistory();
+    setRecentHistory(cleared);
+    setActiveHistoryId(null);
+  };
+
+  const handleLoadSampleSplit = () => {
+    if (selectedAudio?.url) {
+      URL.revokeObjectURL(selectedAudio.url);
+    }
+    setSelectedAudio(null);
+    setAttachedImages([]);
+    setErrorMessage(null);
+    setMode('text');
+    setContextHint('khata');
+    navigateToSeoPath('/whatsapp-khata-split', 'push');
+    setChatText(SAMPLE_SPLIT_CHAT_TEXT);
+    setActiveHistoryId(null);
+
+    const clonedSample = JSON.parse(
+      JSON.stringify(SAMPLE_KHATA_EXTRACTION_RESULT),
+    ) as ExtractionResult;
+    setResult(clonedSample);
+    setResultRevision((prev) => prev + 1);
+    setActiveSection('khata-upi');
+    showNavToast('Sample split loaded — tap Pay via UPI App or Show QR to test!');
+
+    window.requestAnimationFrame(() => {
+      const khataEl = document.getElementById('khata-upi');
+      khataEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      triggerSectionHighlight('khata-upi');
+    });
+  };
+
+  const handleLoadTripSample = () => {
+    if (selectedAudio?.url) {
+      URL.revokeObjectURL(selectedAudio.url);
+    }
+    setSelectedAudio(null);
+    setAttachedImages([]);
+    setErrorMessage(null);
+    setMode('text');
+    setContextHint('trip');
+    navigateToSeoPath('/whatsapp-trip-planner', 'push');
+    setChatText(GOA_MANALI_TRIP_SAMPLE_CHAT);
+    setResult(null);
+    setActiveHistoryId(null);
+    setActiveSection('voice-note');
+    showNavToast('Goa/Manali trip chat sample loaded — tap Extract Actions & Draft Reply!');
+
+    window.requestAnimationFrame(() => {
+      handleJumpToSection('voice-note');
+      triggerSectionHighlight('voice-note');
+      const textarea = document.getElementById('chat-input-textarea') as HTMLTextAreaElement | null;
+      textarea?.focus({ preventScroll: true });
+    });
+  };
+
+  const handleQuickJump = (sectionId: NavSectionId) => {
+    const SECTION_LABELS: Record<NavSectionId, string> = {
+      'voice-note': 'Upload Voice Note',
+      'action-board': 'Action Board',
+      'khata-upi': 'Khata & UPI',
+      'reply-drafts': 'Reply Drafts',
+    };
+
+    if (sectionId === 'voice-note') {
+      handleModeChange('audio');
+      setErrorMessage(null);
+      setActiveSection('voice-note');
+      handleJumpToSection('voice-note');
+      triggerSectionHighlight('voice-note');
+      window.requestAnimationFrame(() => {
+        const uploadBtn = document.getElementById('upload-voice-note-btn') as HTMLButtonElement | null;
+        uploadBtn?.focus({ preventScroll: true });
+      });
+      return;
+    }
+
+    if (!result) {
+      if (sectionId === 'khata-upi') {
+        showNavToast('Extract a chat or load a sample split to view Khata & UPI', {
+          undoLabel: 'Test Sample Split',
+          onUndo: handleLoadSampleSplit,
+        });
+      } else {
+        showNavToast(`Extract a chat or voice note first to view ${SECTION_LABELS[sectionId]}`);
+      }
+      setActiveSection('voice-note');
+      handleJumpToSection('voice-note');
+      triggerSectionHighlight('voice-note');
+      return;
+    }
+
+    const targetEl = document.getElementById(sectionId);
+    if (targetEl) {
+      setActiveSection(sectionId);
+      window.history.replaceState(null, '', `#${sectionId}`);
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      triggerSectionHighlight(sectionId);
+    }
+  };
+
+  const syncResultWithHistory = (updater: (prev: ExtractionResult) => ExtractionResult) => {
+    setResult((prev) => {
+      if (!prev) return prev;
+      const next = updater(prev);
+      if (activeHistoryId) {
+        const updated = updateHistoryEntry(activeHistoryId, next);
+        setRecentHistory(updated);
+      }
+      return next;
+    });
+  };
+
+  const reconcileKhata = (
+    prevKhata: PaymentsAndKhata | undefined,
+    action: 'add' | 'edit' | 'delete',
+    oldTask?: ExtractedTask,
+    newTask?: ExtractedTask,
+  ): PaymentsAndKhata => {
+    const base: PaymentsAndKhata = prevKhata ?? {
+      has_payment_info: false,
+      settlement_summary: '',
+      transactions: [],
+    };
+    let nextTransactions: PaymentTransaction[] = [...base.transactions];
+
+    if (action === 'add' && newTask) {
+      const newAmt = typeof newTask.amount_inr === 'number' && newTask.amount_inr > 0 ? newTask.amount_inr : 0;
+      if (newAmt > 0) {
+        nextTransactions.push({
+          id: `tx-task-${newTask.id}`,
+          payer: newTask.assignee || 'Self',
+          payee: 'Task Expense',
+          amount: newAmt,
+          type: 'direct_bill',
+          upi_id: null,
+          note: newTask.task_description,
+          settled: false,
+        });
+      }
+    } else if (action === 'edit' && oldTask && newTask) {
+      const linkedId = `tx-task-${oldTask.id}`;
+      const oldAmt = typeof oldTask.amount_inr === 'number' && oldTask.amount_inr > 0 ? oldTask.amount_inr : 0;
+      const newAmt = typeof newTask.amount_inr === 'number' && newTask.amount_inr > 0 ? newTask.amount_inr : 0;
+      const linkedIdx = nextTransactions.findIndex((tx) => tx.id === linkedId);
+
+      if (linkedIdx !== -1) {
+        if (newAmt > 0) {
+          nextTransactions[linkedIdx] = {
+            ...nextTransactions[linkedIdx],
+            payer: newTask.assignee || 'Self',
+            amount: newAmt,
+            note: newTask.task_description,
+          };
+        } else {
+          nextTransactions = nextTransactions.filter((tx) => tx.id !== linkedId);
+        }
+      } else if (oldAmt !== newAmt) {
+        const matchIdx =
+          oldAmt > 0
+            ? nextTransactions.findIndex(
+                (tx) =>
+                  tx.amount === oldAmt &&
+                  (tx.payer.toLowerCase() === (oldTask.assignee || '').toLowerCase() ||
+                    tx.payee.toLowerCase() === (oldTask.assignee || '').toLowerCase() ||
+                    tx.note.toLowerCase().includes(oldTask.task_description.slice(0, 12).toLowerCase())),
+              )
+            : -1;
+        const fallbackIdx =
+          matchIdx !== -1
+            ? matchIdx
+            : oldAmt > 0
+              ? nextTransactions.findIndex((tx) => tx.amount === oldAmt)
+              : -1;
+
+        if (fallbackIdx !== -1) {
+          if (newAmt > 0) {
+            nextTransactions[fallbackIdx] = {
+              ...nextTransactions[fallbackIdx],
+              amount: newAmt,
+            };
+          } else {
+            nextTransactions = nextTransactions.filter((_, idx) => idx !== fallbackIdx);
+          }
+        } else if (newAmt > 0) {
+          nextTransactions.push({
+            id: linkedId,
+            payer: newTask.assignee || 'Self',
+            payee: 'Task Expense',
+            amount: newAmt,
+            type: 'direct_bill',
+            upi_id: null,
+            note: newTask.task_description,
+            settled: false,
+          });
+        }
+      }
+    } else if (action === 'delete' && oldTask) {
+      const linkedId = `tx-task-${oldTask.id}`;
+      const hasLinked = nextTransactions.some((tx) => tx.id === linkedId);
+      if (hasLinked) {
+        nextTransactions = nextTransactions.filter((tx) => tx.id !== linkedId);
+      } else if (typeof oldTask.amount_inr === 'number' && oldTask.amount_inr > 0) {
+        const matchIdx = nextTransactions.findIndex(
+          (tx) =>
+            tx.amount === oldTask.amount_inr &&
+            (tx.payer.toLowerCase() === (oldTask.assignee || '').toLowerCase() ||
+              tx.payee.toLowerCase() === (oldTask.assignee || '').toLowerCase() ||
+              nextTransactions.length === 1),
+        );
+        if (matchIdx !== -1) {
+          nextTransactions = nextTransactions.filter((_, idx) => idx !== matchIdx);
+        }
+      }
+    }
+
+    return {
+      ...base,
+      has_payment_info: nextTransactions.length > 0,
+      transactions: nextTransactions,
+    };
+  };
+
+  const handleToggleTask = (taskId: string) => {
+    syncResultWithHistory((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((task) =>
+        task.id === taskId ? { ...task, completed: !task.completed } : task,
+      ),
+    }));
+  };
+
+  const handleEditTask = (updatedTask: ExtractedTask) => {
+    syncResultWithHistory((prev) => {
+      const oldTask = prev.tasks.find((t) => t.id === updatedTask.id);
+      const parsedDeadline = parseIndianDateString(updatedTask.deadline_standardized);
+      const enrichedTask: ExtractedTask = {
+        ...updatedTask,
+        deadline_iso: parsedDeadline?.isoString ?? updatedTask.deadline_iso,
+        deadline_relative_label: updatedTask.deadline_standardized,
+      };
+      return {
+        ...prev,
+        tasks: prev.tasks.map((t) => (t.id === updatedTask.id ? enrichedTask : t)),
+        payments_and_khata: reconcileKhata(prev.payments_and_khata, 'edit', oldTask, enrichedTask),
+      };
+    });
+  };
+
+  const handleAddTask = (draft: NewTaskDraft) => {
+    const parsedDeadline = parseIndianDateString(draft.deadline_standardized);
+    const createdTask: ExtractedTask = {
+      id: `task-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      task_description: draft.task_description,
+      assignee: draft.assignee || 'Self',
+      amount_inr: draft.amount_inr,
+      deadline_raw: '',
+      deadline_standardized: draft.deadline_standardized || 'Not specified',
+      deadline_relative_label: draft.deadline_standardized || 'Not specified',
+      deadline_iso: parsedDeadline?.isoString,
+      priority: draft.priority,
+      dependencies: 'None',
+      completed: false,
+    };
+
+    syncResultWithHistory((prev) => ({
+      ...prev,
+      tasks: [...prev.tasks, createdTask],
+      payments_and_khata: reconcileKhata(prev.payments_and_khata, 'add', undefined, createdTask),
+    }));
+  };
+
+  const handleDeleteTask = (taskId: string) => {
+    syncResultWithHistory((prev) => {
+      const oldTask = prev.tasks.find((t) => t.id === taskId);
+      return {
+        ...prev,
+        tasks: prev.tasks.filter((t) => t.id !== taskId),
+        payments_and_khata: reconcileKhata(prev.payments_and_khata, 'delete', oldTask),
+      };
+    });
+  };
+
+  const handleToggleTransactionSettled = (txId: string) => {
+    syncResultWithHistory((prev) => ({
+      ...prev,
+      payments_and_khata: {
+        ...prev.payments_and_khata,
+        transactions: prev.payments_and_khata.transactions.map((tx) =>
+          tx.id === txId ? { ...tx, settled: !tx.settled } : tx,
+        ),
+      },
+    }));
+  };
+
+  const handleUpdateKhata = (nextKhata: PaymentsAndKhata) => {
+    syncResultWithHistory((prev) => ({
+      ...prev,
+      payments_and_khata: nextKhata,
+    }));
+  };
+
+  const runExtraction = async (overrides?: {
+    mode?: InputMode;
+    chatText?: string;
+    audio?: SelectedAudio | null;
+    images?: SelectedImage[];
+    outputLanguage?: OutputLanguage;
+  }) => {
+    if (isLoading) return;
+
+    const effectiveMode = overrides?.mode ?? mode;
+    const effectiveChatText = overrides?.chatText ?? chatText;
+    const effectiveAudio =
+      overrides && 'audio' in overrides ? (overrides.audio ?? null) : selectedAudio;
+    const effectiveImages =
+      overrides && 'images' in overrides ? (overrides.images ?? []) : attachedImages;
+    const effectiveOutputLanguage = overrides?.outputLanguage ?? outputLanguage;
+
+    setErrorMessage(null);
+    setErrorTone('error');
+
+    if (effectiveMode === 'text' && !effectiveChatText.trim()) {
+      setErrorMessage('Please paste a WhatsApp chat message, press Ctrl+V with a screenshot, or upload a file before extracting.');
+      return;
+    }
+
+    if (effectiveMode === 'text' && effectiveChatText.length > 12000) {
+      setErrorMessage('Chat message exceeds the 12,000-character limit. Please shorten it and try again.');
+      return;
+    }
+
+    if (effectiveMode === 'audio' && !effectiveAudio) {
+      setErrorMessage('Please select or drop a WhatsApp voice note (.opus, .m4a, .mp3) before extracting.');
+      return;
+    }
+
+    if (effectiveMode === 'image' && effectiveImages.length === 0) {
+      setErrorMessage('Please paste (Ctrl+V) or upload 1 to 5 screenshots before extracting.');
+      return;
+    }
+
+    if (effectiveMode === 'image') {
+      const combinedBytes = effectiveImages.reduce((sum, img) => sum + img.size, 0);
+      if (combinedBytes > MAX_COMBINED_IMAGES_BYTES) {
+        setErrorMessage('Combined screenshots exceed the 18 MB limit. Please remove a screenshot and try again.');
+        return;
+      }
+    }
+
+    setIsLoading(true);
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById('results-bento');
+      el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    try {
+      const now = new Date();
+      const clientDateIso = now.toISOString();
+      const istReferenceTimestamp = formatIstReferenceTimestamp(now);
+
+      let payload: Record<string, unknown>;
+      const textToSend =
+        maskPiiEnabled && effectiveChatText
+          ? redactSensitiveInfo(effectiveChatText).maskedText
+          : effectiveChatText;
+
+      if (effectiveMode === 'text') {
+        payload = {
+          mode: 'text',
+          text: textToSend,
+          contextHint,
+          dialectPreset,
+          includeNativeScript,
+          outputLanguage: effectiveOutputLanguage,
+          clientDateIso,
+          istReferenceTimestamp,
+        };
+      } else if (effectiveMode === 'image' && effectiveImages.length > 0) {
+        const encodedImages = await Promise.all(
+          effectiveImages.slice(0, MAX_ATTACHED_IMAGES).map(async (img) => ({
+            imageBase64: await blobToBase64(img.blob),
+            mimeType: img.mimeType,
+          })),
+        );
+        payload = {
+          mode: 'image',
+          images: encodedImages,
+          ...(textToSend.trim() ? { text: textToSend.trim() } : {}),
+          contextHint,
+          dialectPreset,
+          includeNativeScript,
+          outputLanguage: effectiveOutputLanguage,
+          clientDateIso,
+          istReferenceTimestamp,
+        };
+      } else if (effectiveAudio) {
+        const audioBase64 = await blobToBase64(effectiveAudio.blob);
+        payload = {
+          mode: 'audio',
+          audioBase64,
+          mimeType: effectiveAudio.mimeType,
+          contextHint,
+          dialectPreset,
+          includeNativeScript,
+          outputLanguage: effectiveOutputLanguage,
+          clientDateIso,
+          istReferenceTimestamp,
+        };
+      } else {
+        setErrorMessage('No input available.');
+        return;
+      }
+
+      const sessionId = getOrCreateSessionId();
+      let response: Response;
+      try {
+        response = await fetch('/api/extract', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-session-id': sessionId,
+          },
+          body: JSON.stringify(payload),
+        });
+      } catch {
+        setErrorTone('error');
+        setErrorMessage('Network error — unable to reach the server. Check your connection and try again.');
+        return;
+      }
+
+      const data = (await response.json().catch(() => ({}))) as Partial<ExtractionResult> & {
+        error?: string;
+        message?: string;
+      };
+
+      if (!response.ok) {
+        setErrorTone('error');
+        if (data.message) {
+          setErrorMessage(data.message);
+        } else if (response.status >= 500) {
+          setErrorMessage(
+            data.error || 'Server error while processing your request. Please try again in a moment.',
+          );
+        } else {
+          setErrorMessage(data.error || 'Failed to process your input. Please check your input and try again.');
+        }
+        return;
+      }
+
+      if (!data.summary || !Array.isArray(data.tasks) || !data.draft_replies) {
+        setErrorTone('error');
+        setErrorMessage('Received an incomplete response. Please try extracting again.');
+        return;
+      }
+
+      const rawSummary = data.summary as unknown;
+      const resolvedDetectedLang = data.detected_language || 'Hinglish';
+      const normalizedSummary =
+        rawSummary && typeof rawSummary === 'object' && 'english' in rawSummary
+          ? {
+              english:
+                String((rawSummary as { english?: unknown }).english ?? '').trim() ||
+                'No summary generated.',
+              original_language:
+                typeof (rawSummary as { original_language?: unknown }).original_language === 'string' &&
+                String((rawSummary as { original_language?: unknown }).original_language).trim() &&
+                String((rawSummary as { original_language?: unknown }).original_language).trim().toLowerCase() !== 'null'
+                  ? String((rawSummary as { original_language?: unknown }).original_language).trim()
+                  : null,
+              detected_language:
+                typeof (rawSummary as { detected_language?: unknown }).detected_language === 'string' &&
+                String((rawSummary as { detected_language?: unknown }).detected_language).trim()
+                  ? String((rawSummary as { detected_language?: unknown }).detected_language).trim()
+                  : resolvedDetectedLang,
+            }
+          : {
+              english: typeof rawSummary === 'string' ? rawSummary.trim() : 'No summary generated.',
+              original_language: null,
+              detected_language: resolvedDetectedLang,
+            };
+
+      const rawKhataData: PaymentsAndKhata = data.payments_and_khata ?? {
+        has_payment_info: false,
+        settlement_summary: '',
+        participants_all: [],
+        transactions: [],
+        expenses: [],
+        upi_contacts: [],
+      };
+      const textToScanForUpi = [effectiveChatText, data.transcript || ''].filter(Boolean).join('\n');
+      const fallbackUpiMap = extractUpiHandlesFromText(textToScanForUpi);
+      const existingContacts = Array.isArray(rawKhataData.upi_contacts)
+        ? [...rawKhataData.upi_contacts]
+        : [];
+      for (const [lowerName, handle] of Object.entries(fallbackUpiMap)) {
+        const alreadyListed = existingContacts.some(
+          (c) =>
+            c.upi_id?.toLowerCase() === handle.toLowerCase() ||
+            c.name.toLowerCase() === lowerName,
+        );
+        if (!alreadyListed) {
+          const prettyName = lowerName
+            .split(' ')
+            .map((part) => (part ? part[0].toUpperCase() + part.slice(1) : ''))
+            .join(' ');
+          existingContacts.push({ name: prettyName, upi_id: handle, phone: null });
+        }
+      }
+
+      const extractedPayload: ExtractionResult = {
+        detected_category: data.detected_category || 'General Chat',
+        detected_language: resolvedDetectedLang,
+        output_language:
+          (data.output_language as OutputLanguage | undefined) ?? effectiveOutputLanguage,
+        language_confidence_signals: Array.isArray(data.language_confidence_signals)
+          ? data.language_confidence_signals
+          : [],
+        summary: normalizedSummary,
+        transcript: data.transcript || '',
+        tasks: data.tasks,
+        key_dates_events: Array.isArray(data.key_dates_events) ? data.key_dates_events : [],
+        unresolved_decisions: Array.isArray(data.unresolved_decisions)
+          ? data.unresolved_decisions
+          : [],
+        ...(data.group_vibe_stats ? { group_vibe_stats: data.group_vibe_stats } : {}),
+        draft_replies: data.draft_replies,
+        payments_and_khata: {
+          ...rawKhataData,
+          upi_contacts: existingContacts,
+        },
+        document_highlights: data.document_highlights,
+        dukan_data: data.dukan_data,
+        society_data: data.society_data,
+        office_data: data.office_data,
+        student_data: data.student_data,
+      };
+
+      setLastExtractionInput({
+        mode: effectiveMode,
+        chatText: effectiveChatText,
+        audio: effectiveAudio,
+        images: effectiveImages,
+      });
+      setResult(extractedPayload);
+      setResultRevision((prev) => prev + 1);
+
+      const imageLabel =
+        effectiveImages.length > 1
+          ? `${effectiveImages.length} Screenshots (${effectiveImages[0]?.name || 'Screenshot'})`
+          : effectiveImages[0]?.name;
+
+      const updatedHistory = appendHistoryEntry({
+        mode: commandHintToHistoryMode(contextHint),
+        sourceType:
+          effectiveMode === 'image'
+            ? 'image'
+            : effectiveMode === 'audio'
+              ? 'voice'
+              : 'text',
+        chatText: effectiveChatText,
+        audioFileName:
+          effectiveMode === 'image' ? imageLabel : effectiveAudio?.name,
+        extractedData: extractedPayload,
+      });
+      setRecentHistory(updatedHistory);
+      setActiveHistoryId(updatedHistory[0]?.id ?? null);
+
+      window.requestAnimationFrame(() => {
+        const el = document.getElementById('results-bento');
+        el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    } catch (err) {
+      setErrorTone('error');
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Something went wrong while extracting actions. Please try again.';
+      setErrorMessage(msg);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleReextractInLanguage = (targetLang: OutputLanguage) => {
+    setOutputLanguage(targetLang);
+    if (lastExtractionInput) {
+      void runExtraction({
+        mode: lastExtractionInput.mode,
+        chatText: lastExtractionInput.chatText,
+        audio: lastExtractionInput.audio,
+        images: lastExtractionInput.images,
+        outputLanguage: targetLang,
+      });
+      return;
+    }
+    if (chatText.trim() || selectedAudio || attachedImages.length > 0) {
+      void runExtraction({ outputLanguage: targetLang });
+    }
+  };
+
+  useEffect(() => {
+    if (shareHandledRef.current || typeof window === 'undefined') return;
+
+    const params = new URLSearchParams(window.location.search);
+    const hasSharedFlag = params.get('shared') === '1';
+    const paramTitle = params.get('title')?.trim() || '';
+    const paramText = params.get('text')?.trim() || '';
+    const paramUrl = params.get('url')?.trim() || '';
+    const hasQueryShare = Boolean(paramTitle || paramText || paramUrl);
+
+    if (!hasSharedFlag && !hasQueryShare) return;
+
+    shareHandledRef.current = true;
+    window.history.replaceState({}, '', '/');
+
+    const consumeSharePayload = async () => {
+      let metaParts: string[] = [];
+
+      if ('caches' in window) {
+        try {
+          const cache = await window.caches.open('chat2action-share-target-v1');
+          const countRes = await cache.match('/shared-files-count');
+          const sharedFilesCount = countRes
+            ? Math.min(MAX_ATTACHED_IMAGES, Math.max(0, Number(await countRes.text()) || 0))
+            : 0;
+
+          const sharedFiles: File[] = [];
+          if (sharedFilesCount > 0) {
+            for (let i = 0; i < sharedFilesCount; i++) {
+              const fileRes = await cache.match(`/shared-file-${i}`);
+              if (fileRes) {
+                const blob = await fileRes.blob();
+                const rawHeaderName =
+                  fileRes.headers.get('X-File-Name') || `shared_file_${i + 1}`;
+                let decodedName = rawHeaderName;
+                try {
+                  decodedName = decodeURIComponent(rawHeaderName);
+                } catch {
+                  decodedName = rawHeaderName;
+                }
+                const fileType =
+                  fileRes.headers.get('Content-Type') || blob.type || 'application/octet-stream';
+                sharedFiles.push(new File([blob], decodedName, { type: fileType }));
+              }
+              await cache.delete(`/shared-file-${i}`);
+            }
+            await cache.delete('/shared-files-count');
+            await cache.delete('/shared-audio');
+          } else {
+            const audioRes = await cache.match('/shared-audio');
+            if (audioRes) {
+              const blob = await audioRes.blob();
+              const rawHeaderName =
+                audioRes.headers.get('X-File-Name') || 'whatsapp_voice_note.opus';
+              let decodedName = rawHeaderName;
+              try {
+                decodedName = decodeURIComponent(rawHeaderName);
+              } catch {
+                decodedName = rawHeaderName;
+              }
+              const fileType = audioRes.headers.get('Content-Type') || blob.type || 'audio/ogg';
+              sharedFiles.push(new File([blob], decodedName, { type: fileType }));
+              await cache.delete('/shared-audio');
+            }
+          }
+
+          if (sharedFiles.length > 0) {
+            await cache.delete('/shared-meta');
+
+            const sharedImageFiles = sharedFiles.filter(
+              (f) => f.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(f.name),
+            );
+
+            if (sharedImageFiles.length > 0) {
+              const preparedImages: SelectedImage[] = [];
+              let lastImgError: string | null = null;
+              for (const imgFile of sharedImageFiles.slice(0, MAX_ATTACHED_IMAGES)) {
+                const preparedImg = await prepareImageUpload(imgFile);
+                if (preparedImg.error || !preparedImg.image) {
+                  lastImgError = preparedImg.error || null;
+                  continue;
+                }
+                preparedImages.push({
+                  id: `shared-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+                  blob: preparedImg.image.blob,
+                  name: preparedImg.image.name,
+                  mimeType: preparedImg.image.mimeType,
+                  size: preparedImg.image.size,
+                  url: URL.createObjectURL(preparedImg.image.blob),
+                  width: preparedImg.image.width,
+                  height: preparedImg.image.height,
+                  wasCompressed: preparedImg.image.wasCompressed,
+                  formatLabel: preparedImg.image.formatLabel,
+                  source: 'upload',
+                });
+              }
+
+              if (preparedImages.length === 0) {
+                const msg =
+                  lastImgError ||
+                  'Unable to process shared screenshot(s). Please upload PNG, JPG, or WebP images.';
+                setErrorTone('error');
+                setErrorMessage(msg);
+                showNavToast(msg);
+                return;
+              }
+
+              setMode('image');
+              setAttachedImages(preparedImages);
+              setErrorMessage(null);
+              showNavToast(
+                preparedImages.length > 1
+                  ? `${preparedImages.length} shared screenshots imported!`
+                  : 'Shared screenshot imported!',
+              );
+              void runExtraction({ mode: 'image', images: preparedImages });
+              return;
+            }
+
+            const firstFile = sharedFiles[0];
+            const lowerSharedName = firstFile.name.toLowerCase();
+            const lowerSharedType = (firstFile.type || '').toLowerCase();
+
+            if (lowerSharedName.endsWith('.zip') || lowerSharedType.includes('zip')) {
+              try {
+                const zip = await JSZip.loadAsync(firstFile);
+                const entries = Object.values(zip.files).filter((entry) => {
+                  if (entry.dir) return false;
+                  const normalized = entry.name.replace(/\\/g, '/');
+                  return !normalized.startsWith('__MACOSX/') && !normalized.includes('/__MACOSX/');
+                });
+                const txtEntries = entries.filter((entry) => {
+                  const base = entry.name.split('/').pop() || entry.name;
+                  return base.toLowerCase().endsWith('.txt');
+                });
+                const chatEntry =
+                  txtEntries.find((e) => (e.name.split('/').pop() || e.name).toLowerCase() === '_chat.txt') ||
+                  txtEntries.find((e) => /^whatsapp chat.*\.txt$/i.test(e.name.split('/').pop() || e.name)) ||
+                  txtEntries[0];
+
+                if (!chatEntry) {
+                  const msg = 'No chat .txt file found inside this shared zip archive.';
+                  setErrorTone('error');
+                  setErrorMessage(msg);
+                  showNavToast(msg);
+                  return;
+                }
+
+                const rawText = await chatEntry.async('string');
+                const parsedZipChat = parseWhatsAppExport(rawText, {
+                  fileName: chatEntry.name.split('/').pop() || chatEntry.name,
+                  source: 'zip',
+                });
+                const finalText =
+                  parsedZipChat.totalMessages > 0
+                    ? sliceWhatsAppExport(
+                        parsedZipChat,
+                        pickDefaultSlicePreset(parsedZipChat),
+                      ).slicedText
+                    : '';
+                if (!finalText.trim()) {
+                  const msg = 'No readable WhatsApp messages found in this shared zip archive.';
+                  setErrorTone('error');
+                  setErrorMessage(msg);
+                  showNavToast(msg);
+                  return;
+                }
+
+                setMode('text');
+                setChatText(finalText);
+                setErrorMessage(null);
+                showNavToast('Shared WhatsApp archive extracted!');
+                void runExtraction({ mode: 'text', chatText: finalText });
+                return;
+              } catch {
+                const msg = 'Unable to open this shared ZIP archive.';
+                setErrorTone('error');
+                setErrorMessage(msg);
+                showNavToast(msg);
+                return;
+              }
+            }
+
+            if (lowerSharedName.endsWith('.txt') || lowerSharedType === 'text/plain') {
+              try {
+                const rawText = await firstFile.text();
+                const parsedTxtChat = parseWhatsAppExport(rawText, {
+                  fileName: firstFile.name,
+                  source: 'txt',
+                });
+                const finalText =
+                  parsedTxtChat.totalMessages > 0
+                    ? sliceWhatsAppExport(
+                        parsedTxtChat,
+                        pickDefaultSlicePreset(parsedTxtChat),
+                      ).slicedText
+                    : '';
+                if (!finalText.trim()) {
+                  const msg = 'No readable messages found in this shared text file.';
+                  setErrorTone('error');
+                  setErrorMessage(msg);
+                  showNavToast(msg);
+                  return;
+                }
+
+                setMode('text');
+                setChatText(finalText);
+                setErrorMessage(null);
+                showNavToast('Shared WhatsApp chat imported!');
+                void runExtraction({ mode: 'text', chatText: finalText });
+                return;
+              } catch {
+                const msg = 'Unable to read this shared text file.';
+                setErrorTone('error');
+                setErrorMessage(msg);
+                showNavToast(msg);
+                return;
+              }
+            }
+
+            const prepared = await prepareAudioUpload(firstFile);
+            if (prepared.error || !prepared.audio) {
+              const msg =
+                prepared.error ||
+                'Unable to process this shared audio file. Please convert it to .mp3, .m4a, or .wav and upload again.';
+              setErrorTone(prepared.tone ?? 'error');
+              setErrorMessage(msg);
+              showNavToast(msg);
+              return;
+            }
+
+            const audioObj: SelectedAudio = {
+              blob: prepared.audio.blob,
+              name: prepared.audio.name,
+              mimeType: prepared.audio.mimeType,
+              size: prepared.audio.size,
+              url: URL.createObjectURL(prepared.audio.blob),
+              formatLabel: prepared.audio.formatLabel,
+              source: 'upload',
+            };
+
+            setMode('audio');
+            setSelectedAudio(audioObj);
+            setErrorMessage(null);
+            showNavToast(
+              prepared.audio.wasConvertedFrom
+                ? `Imported & converted ${prepared.audio.wasConvertedFrom.toUpperCase()} to WAV!`
+                : 'WhatsApp voice note imported!',
+            );
+            void runExtraction({ mode: 'audio', audio: audioObj });
+            return;
+          }
+
+          const metaRes = await cache.match('/shared-meta');
+          if (metaRes) {
+            const metaJson = (await metaRes.json().catch(() => ({}))) as {
+              title?: string;
+              text?: string;
+              url?: string;
+            };
+            await cache.delete('/shared-meta');
+            metaParts = [metaJson.title, metaJson.text, metaJson.url]
+              .map((part) => (typeof part === 'string' ? part.trim() : ''))
+              .filter(Boolean);
+          }
+        } catch {
+          // Fall back to query parameters below if Cache Storage is unavailable
+        }
+      }
+
+      const combinedParts =
+        metaParts.length > 0
+          ? metaParts
+          : [paramTitle, paramText, paramUrl].filter(Boolean);
+      const uniqueParts = Array.from(new Set(combinedParts));
+      const rawSharedText = uniqueParts.join('\n').trim();
+
+      if (!rawSharedText) {
+        showNavToast('Shared item was empty — paste your WhatsApp text or attach audio.');
+        return;
+      }
+
+      const cleanedResult = cleanWhatsAppChatDetailed(rawSharedText);
+      const finalSharedText = cleanedResult.cleanedText || rawSharedText;
+
+      setMode('text');
+      setChatText(finalSharedText);
+      setErrorMessage(null);
+
+      if (cleanedResult.didStripClutter) {
+        showNavToast('WhatsApp chat imported & timestamps cleaned (saved tokens!)', {
+          undoLabel: 'Undo Clean',
+          onUndo: () => {
+            setMode('text');
+            setChatText(rawSharedText);
+          },
+        });
+      } else {
+        showNavToast('WhatsApp chat imported!');
+      }
+
+      void runExtraction({ mode: 'text', chatText: finalSharedText });
+    };
+
+    void consumeSharePayload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div
+      id="top"
+      className="relative flex min-h-screen flex-col bg-[#F8FAFC] bg-dot-canvas text-[#0F172A] transition-colors duration-200 dark:bg-[#090D16] dark:text-[#F8FAFC] rose:bg-[#FFF1F2] rose:text-[#1E1B1E]"
+    >
+      {/* Subtle Top Radial Ambient Glow (Non-blocking) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[400px] bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.12),rgba(79,70,229,0.05)_45%,transparent_75%)] dark:bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.14),rgba(79,70,229,0.08)_45%,transparent_75%)] rose:bg-[radial-gradient(ellipse_at_top,#FFE4E6_0%,rgba(255,228,230,0.55)_45%,transparent_75%)]"
+      />
+
+      <Header
+        theme={theme}
+        onSelectTheme={setTheme}
+        hasResult={Boolean(result)}
+        onReset={handleResetWorkspace}
+        onLogoClick={handleLogoClick}
+        historyCount={recentHistory.length}
+        onOpenHistory={() => setIsHistoryOpen(true)}
+      />
+
+      <main className="relative z-10 mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-[env(safe-area-inset-bottom)] sm:px-6 sm:pt-7">
+        {/* Compact, High-Impact Hero Lead-in */}
+        <section aria-label="Workspace overview" className="mx-auto mb-5 max-w-3xl text-center sm:mb-6">
+          <h1 className="text-xl font-bold tracking-tight text-[#0F172A] sm:text-2xl dark:text-[#F8FAFC] rose:text-[#1E1B1E]">
+            {SEO_ROUTES[activeRoutePath].h1Lead}
+            <span className="bg-gradient-to-r from-[#059669] to-[#10B981] bg-clip-text text-transparent rose:from-[#E11D48] rose:to-[#FB7185]">
+              {SEO_ROUTES[activeRoutePath].h1Highlight}
+            </span>
+          </h1>
+          <p className="mx-auto mt-1.5 max-w-xl text-xs leading-relaxed text-[#475569] sm:text-sm dark:text-[#94A3B8] rose:text-[#645359]">
+            {SEO_ROUTES[activeRoutePath].subtitle}
+          </p>
+          <PrivacyShieldBadge />
+        </section>
+
+        {/* Centered Elevated Command Input Box */}
+        <div
+          id="voice-note"
+          className="mx-auto max-w-4xl scroll-mt-20 scroll-mb-28"
+        >
+          <InputPanel
+            mode={mode}
+            onModeChange={handleModeChange}
+            contextHint={contextHint}
+            onContextHintChange={handleContextHintChange}
+            dialectPreset={dialectPreset}
+            onDialectPresetChange={setDialectPreset}
+            includeNativeScript={includeNativeScript}
+            onIncludeNativeScriptChange={setIncludeNativeScript}
+            chatText={chatText}
+            onChatTextChange={setChatText}
+            selectedAudio={selectedAudio}
+            onSelectAudio={setSelectedAudio}
+            attachedImages={attachedImages}
+            onAttachedImagesChange={setAttachedImages}
+            isLoading={isLoading}
+            errorMessage={errorMessage}
+            errorTone={errorTone}
+            onDismissError={() => setErrorMessage(null)}
+            onReportError={(msg, tone) => {
+              setErrorTone(tone ?? 'error');
+              setErrorMessage(msg);
+            }}
+            onExtract={() => void runExtraction()}
+            onNotify={(msg) => showNavToast(msg)}
+            onAutoCleaned={(rawBefore, toastMsg) => {
+              showNavToast(
+                toastMsg || 'Cleaned WhatsApp timestamps automatically (saved tokens!)',
+                {
+                  undoLabel: 'Undo Clean',
+                  onUndo: () => {
+                    setMode('text');
+                    setChatText(rawBefore);
+                  },
+                },
+              );
+            }}
+            maskPiiEnabled={maskPiiEnabled}
+            onMaskPiiEnabledChange={setMaskPiiEnabled}
+            outputLanguage={outputLanguage}
+            onOutputLanguageChange={setOutputLanguage}
+            hasExistingResult={Boolean(result)}
+            resultOutputLanguage={result?.output_language ?? null}
+            onReextractInLanguage={handleReextractInLanguage}
+            isHighlighted={highlightedSection === 'voice-note'}
+          />
+        </div>
+
+        {/* Bento-Grid Results Dashboard */}
+        {(isLoading || result) && (
+          <div className="mt-8">
+            <OutputDashboard
+              result={result}
+              resultKey={resultRevision}
+              isLoading={isLoading}
+              onToggleTask={handleToggleTask}
+              onEditTask={handleEditTask}
+              onAddTask={handleAddTask}
+              onDeleteTask={handleDeleteTask}
+              onToggleTransactionSettled={handleToggleTransactionSettled}
+              onUpdateKhata={handleUpdateKhata}
+              onLoadSampleSplit={handleLoadSampleSplit}
+              onShowToast={(msg) => showNavToast(msg)}
+              contextHint={contextHint}
+              outputLanguage={outputLanguage}
+              onSwitchOutputLanguageAndReextract={handleReextractInLanguage}
+              highlightedSection={highlightedSection}
+            />
+          </div>
+        )}
+
+        {/* Focused Programmatic SEO Copy for Dedicated Tool Routes */}
+        <ProgrammaticSeoSection
+          activeRoutePath={activeRoutePath}
+          onFocusWorkspace={() => handleSelectRoute('/whatsapp-voice-note-to-text', 'workspace')}
+          onLoadTripSample={handleLoadTripSample}
+          onLoadKhataSample={handleLoadSampleSplit}
+        />
+
+        {/* Visual WhatsApp Group Chat Export Guide */}
+        <ExportGuideSection onGoToUpload={handleTryFeature} />
+
+        {/* Key Features Bento Grid */}
+        <FeaturesBentoGrid onTryFeature={handleTryFeature} />
+
+        {/* Use-Case Solutions & Free Tools Hub */}
+        <WorkflowToolsHub onSelectRoute={handleSelectRoute} />
+
+        {/* Frequently Asked Questions */}
+        <FaqSection />
+      </main>
+
+      <footer className="relative z-10 mx-auto mt-12 w-full max-w-6xl border-t border-[#E2E8F0] px-4 pt-6 pb-28 text-xs text-[#475569] sm:px-6 md:pb-12 dark:border-[#1E293B] dark:text-[#94A3B8] rose:border-[#FECDD3] rose:text-[#645359]">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-center sm:text-left">
+            <strong className="font-semibold text-[#0F172A] dark:text-[#F8FAFC] rose:text-[#1E1B1E]">
+              Chat2Action
+            </strong>{' '}
+            · 100% Ephemeral — Zero Chats Stored on Server
+          </p>
+
+          <div className="flex flex-col items-center gap-2 sm:items-end">
+            <span className="text-[11px] font-semibold tracking-wide text-[#0F172A] dark:text-[#F8FAFC] rose:text-[#1E1B1E]">
+              Popular Tools &amp; Guides
+            </span>
+            <nav
+              aria-label="Popular Tools & Guides"
+              className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:justify-end"
+            >
+              <a
+                href="/"
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleSelectRoute('/', 'workspace');
+                }}
+                className="hover:text-[#059669] hover:underline dark:hover:text-[#34D399] rose:hover:text-[#E11D48]"
+              >
+                Home
+              </a>
+              <a
+                href="/whatsapp-voice-note-to-text"
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleSelectRoute('/whatsapp-voice-note-to-text', 'workspace');
+                }}
+                className="hover:text-[#059669] hover:underline dark:hover:text-[#34D399] rose:hover:text-[#E11D48]"
+              >
+                Voice Note to Text
+              </a>
+              <a
+                href="/whatsapp-trip-planner"
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleSelectRoute('/whatsapp-trip-planner', 'modes');
+                }}
+                className="hover:text-[#059669] hover:underline dark:hover:text-[#34D399] rose:hover:text-[#E11D48]"
+              >
+                Trip Planner
+              </a>
+              <a
+                href="/whatsapp-khata-split"
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleSelectRoute('/whatsapp-khata-split', 'modes');
+                }}
+                className="hover:text-[#059669] hover:underline dark:hover:text-[#34D399] rose:hover:text-[#E11D48]"
+              >
+                Khata Split Calculator
+              </a>
+              <a
+                href="/whatsapp-chat-summarizer"
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleSelectRoute('/whatsapp-chat-summarizer', 'workspace');
+                }}
+                className="hover:text-[#059669] hover:underline dark:hover:text-[#34D399] rose:hover:text-[#E11D48]"
+              >
+                Chat Summarizer
+              </a>
+              <a
+                href="/whatsapp-vyapar-order"
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleSelectRoute('/whatsapp-vyapar-order', 'modes');
+                }}
+                className="hover:text-[#059669] hover:underline dark:hover:text-[#34D399] rose:hover:text-[#E11D48]"
+              >
+                Vyapar Orders
+              </a>
+              <a
+                href="/whatsapp-group-roast"
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleSelectRoute('/whatsapp-group-roast', 'modes');
+                }}
+                className="hover:text-[#059669] hover:underline dark:hover:text-[#34D399] rose:hover:text-[#E11D48]"
+              >
+                Group Roast
+              </a>
+            </nav>
+          </div>
+        </div>
+      </footer>
+
+      {/* Friendly Toast Notification */}
+      {navToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 z-50 mx-auto flex max-w-lg items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-slate-900 px-4 py-3 text-xs font-medium text-white shadow-lg md:bottom-6 dark:border-emerald-800 dark:bg-slate-800"
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Info className="h-4 w-4 shrink-0 text-[#25D366]" aria-hidden="true" />
+            <span className="leading-snug">{navToast.message}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {navToast.onUndo && (
+              <button
+                type="button"
+                onClick={() => {
+                  const undoFn = navToast.onUndo;
+                  if (toastTimerRef.current !== null) {
+                    window.clearTimeout(toastTimerRef.current);
+                    toastTimerRef.current = null;
+                  }
+                  setNavToast(null);
+                  undoFn?.();
+                }}
+                className="cursor-pointer rounded-lg border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-[#25D366] whitespace-nowrap transition-colors hover:bg-emerald-500/30"
+              >
+                {navToast.undoLabel || 'Undo'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (toastTimerRef.current !== null) {
+                  window.clearTimeout(toastTimerRef.current);
+                  toastTimerRef.current = null;
+                }
+                setNavToast(null);
+              }}
+              aria-label="Dismiss message"
+              className="shrink-0 cursor-pointer rounded-md p-1 text-slate-300 transition-colors hover:bg-slate-800 hover:text-white dark:hover:bg-slate-700"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      <BottomNav
+        activeSection={activeSection}
+        onQuickJump={handleQuickJump}
+      />
+
+      <HistoryDrawer
+        isOpen={isHistoryOpen}
+        entries={recentHistory}
+        onClose={() => setIsHistoryOpen(false)}
+        onSelectEntry={handleSelectHistoryEntry}
+        onClearAll={handleClearHistory}
+      />
+
+      <OfflineIndicator />
+    </div>
+  );
+}
