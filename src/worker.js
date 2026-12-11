@@ -1256,7 +1256,8 @@ async function handleApiExtract(request, env) {
     return jsonResponse(
       {
         error: 'MISSING_API_KEY',
-        message: 'Server GEMINI_API_KEY is not configured in Cloudflare Secrets yet.',
+        message: 'GEMINI_API_KEY not found in Worker env.',
+        available_bindings: Object.keys(env || {}),
       },
       401,
     );

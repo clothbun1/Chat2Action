@@ -928,12 +928,17 @@ export default function App() {
         return;
       }
 
-      let data: Partial<ExtractionResult> & { error?: string; message?: string } = {};
+      let data: Partial<ExtractionResult> & {
+        error?: string;
+        message?: string;
+        available_bindings?: string[];
+      } = {};
       if (rawResponseText.trim()) {
         try {
           data = JSON.parse(rawResponseText) as Partial<ExtractionResult> & {
             error?: string;
             message?: string;
+            available_bindings?: string[];
           };
         } catch {
           setErrorTone('error');
@@ -952,8 +957,11 @@ export default function App() {
         }
         setErrorTone('error');
         const apiError = data.message || data.error;
+        const bindingsNote = Array.isArray(data.available_bindings)
+          ? ` (Worker env bindings: ${data.available_bindings.length > 0 ? data.available_bindings.join(', ') : 'none'})`
+          : '';
         setErrorMessage(
-          apiError || `Request failed with HTTP ${response.status}.`,
+          (apiError || `Request failed with HTTP ${response.status}.`) + bindingsNote,
         );
         return;
       }
