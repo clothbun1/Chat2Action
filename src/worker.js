@@ -1248,6 +1248,7 @@ async function handleApiExtract(request, env) {
 
   const apiKey =
     normalizeCandidateKey(env?.GEMINI_API_KEY) ||
+    normalizeCandidateKey(env?.Secret) ||
     normalizeCandidateKey(env?.API_KEY) ||
     normalizeCandidateKey(env?.VITE_GEMINI_API_KEY) ||
     normalizeCandidateKey(request.headers.get('x-gemini-api-key'));
