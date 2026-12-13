@@ -436,7 +436,13 @@ COLLOQUIAL INDIAN TEMPORAL LEXICON & RESOLUTION RULES
       - \`topic\`: Short title of the undecided debate (e.g., "Destination: Goa vs. Manali", "Dinner Meetup Time").
       - \`context\`: Crisp 1-sentence summary of who wants what or what is blocking the decision.
       - \`poll_question\`: Punchy, natural Indian WhatsApp group poll question (e.g., "Final destination lock karte hain — kahan chalna hai?").
-      - \`poll_options\`: Array of 2 to 5 concrete voting choices extracted directly from the chat (include a practical fallback like "Drop plan / Reschedule" only when natural).
+      - \`poll_options\`: Array of 2 to 5 concrete voting choices extracted directly from the chat as plain text (no leading numbers, no multi-codepoint keycap number emojis, and no broken characters).
+    - Whenever formatting WhatsApp poll draft text, use clean \`\\n\` line breaks and standard numbered options (\`1.\`, \`2.\`, \`3.\`):
+      📊 *POLL: [Question]*
+      1. [Option 1]
+      2. [Option 2]
+      3. [Option 3]
+      _Reply with option number or react to lock it!_
     - If there are NO open debates or undecided questions (e.g., a straightforward 1-on-1 confirmation or already-decided order), return an empty array \`[]\`.
 13. GROUP VIBE & MVP STATS (\`group_vibe_stats\` — ONLY WHEN Workspace Mode Focus IS Friends Gossip Mode):
     - When Workspace Mode Focus is **Friends Gossip Mode**, you MUST populate \`group_vibe_stats\`:
@@ -1907,17 +1913,18 @@ async function startServer() {
             document_highlights.bill_vendor,
         );
 
+      const cleanUtf8 = (val: unknown) => String(val ?? '').replace(/\uFFFD/g, '•').trim();
       const rawUnresolved = Array.isArray(parsed.unresolved_decisions)
         ? parsed.unresolved_decisions
         : [];
       const unresolved_decisions = rawUnresolved
         .map((item: Record<string, unknown>) => {
-          const topic = String(item?.topic ?? '').trim();
-          const context = String(item?.context ?? '').trim();
-          const poll_question = String(item?.poll_question ?? '').trim();
+          const topic = cleanUtf8(item?.topic);
+          const context = cleanUtf8(item?.context);
+          const poll_question = cleanUtf8(item?.poll_question);
           const rawOptions = Array.isArray(item?.poll_options) ? item.poll_options : [];
           const poll_options = rawOptions
-            .map((opt) => String(opt ?? '').trim())
+            .map((opt) => cleanUtf8(opt))
             .filter(Boolean)
             .slice(0, 5);
           if (!poll_question || poll_options.length < 2) {

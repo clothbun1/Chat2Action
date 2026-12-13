@@ -12,6 +12,7 @@ import {
   buildWhatsAppPollShareUrl,
   formatAllWhatsAppPollsText,
   formatWhatsAppPollText,
+  sanitizePollText,
 } from '../utils/pollFormatter';
 
 interface DecisionsPollsCardProps {
@@ -33,7 +34,7 @@ export function DecisionsPollsCard({
   }
 
   const handleCopy = async (key: string, text: string, toastMessage: string) => {
-    const ok = await copyToClipboard(text);
+    const ok = await copyToClipboard(sanitizePollText(text));
     if (ok) {
       setCopiedKey(key);
       onShowToast?.(toastMessage);
@@ -125,33 +126,34 @@ export function DecisionsPollsCard({
                 <div className="space-y-1">
                   <div className="flex items-start justify-between gap-2">
                     <h3 className="text-sm font-bold text-[#0F172A] dark:text-[#F8FAFC] rose:text-[#1E1B1E]">
-                      {decision.topic}
+                      {sanitizePollText(decision.topic)}
                     </h3>
                     <span className="shrink-0 font-mono text-[11px] font-semibold text-amber-700 tabular-nums dark:text-amber-300">
                       #{idx + 1}
                     </span>
                   </div>
                   <p className="text-xs leading-relaxed text-[#475569] dark:text-[#94A3B8] rose:text-[#645359]">
-                    {decision.context}
+                    {sanitizePollText(decision.context)}
                   </p>
                 </div>
 
                 {/* 2. Visual Poll Preview Box */}
                 <div className="mt-3.5 rounded-xl border border-[#E2E8F0] bg-white p-3.5 dark:border-[#1E293B] dark:bg-[#111827] rose:border-[#FECDD3]/80">
                   <p className="text-xs font-semibold text-[#0F172A] dark:text-[#F8FAFC] rose:text-[#1E1B1E]">
-                    {decision.poll_question}
+                    {sanitizePollText(decision.poll_question)}
                   </p>
 
                   <div
                     role="radiogroup"
-                    aria-label={`Poll preview for ${decision.topic}`}
+                    aria-label={`Poll preview for ${sanitizePollText(decision.topic)}`}
                     className="mt-2.5 space-y-1.5"
                   >
                     {decision.poll_options.slice(0, 5).map((option, optIdx) => {
                       const isSelected = selectedOptIdx === optIdx;
+                      const cleanOption = sanitizePollText(option);
                       return (
                         <button
-                          key={`${optIdx}-${option}`}
+                          key={`${optIdx}-${cleanOption}`}
                           type="button"
                           role="radio"
                           aria-checked={isSelected}
@@ -179,7 +181,7 @@ export function DecisionsPollsCard({
                               <span className="h-1.5 w-1.5 rounded-full bg-white" />
                             )}
                           </span>
-                          <span className="flex-1 leading-snug">{option}</span>
+                          <span className="flex-1 leading-snug">{cleanOption}</span>
                         </button>
                       );
                     })}

@@ -315,6 +315,12 @@ COLLOQUIAL INDIAN TEMPORAL LEXICON & RESOLUTION RULES
    - Preserve [PHONE_MASKED], [ACCOUNT_MASKED], or [EMAIL_MASKED] as-is and never invent fake phone numbers or emails.
 12. GROUP CATCH-UP, UNRESOLVED DEBATES & POLL GENERATION (\`unresolved_decisions\`):
    - Convert genuine open group questions or debates into ready-to-paste WhatsApp polls inside \`unresolved_decisions\`, or return \`[]\` if none.
+   - Use clean UTF-8 characters only (never complex multi-codepoint keycap number emojis or broken replacement glyphs). Keep \`poll_options\` plain choice text (without leading numbers), and format any WhatsApp poll draft text with clean \`\\n\` line breaks and standard numbered options (\`1.\`, \`2.\`, \`3.\`):
+     📊 *POLL: [Question]*
+     1. [Option 1]
+     2. [Option 2]
+     3. [Option 3]
+     _Reply with option number or react to lock it!_
 13. GROUP VIBE & MVP STATS (\`group_vibe_stats\` — ONLY WHEN Workspace Mode Focus IS Friends Gossip Mode):
    - When Workspace Mode Focus is **Friends Gossip Mode**, populate \`group_vibe_stats\` with \`drama_score\` (1-10), \`drama_verdict\`, and 3 \`mvp_awards\` ("🗣️ Most Active Yapper", "🚫 Plan Canceller Alert", "👻 Silent Lurker / Late Replier").
    - For ALL OTHER Workspace Modes, omit \`group_vibe_stats\` or set it to \`null\`.`;
@@ -1134,14 +1140,15 @@ function normalizeExtractionResponse(parsed, resolvedOutputLanguage, resolvedNat
         document_highlights.bill_vendor,
     );
 
+  const cleanUtf8 = (val) => String(val ?? '').replace(/\uFFFD/g, '•').trim();
   const rawUnresolved = Array.isArray(parsed.unresolved_decisions) ? parsed.unresolved_decisions : [];
   const unresolved_decisions = rawUnresolved
     .map((item) => {
-      const topic = String(item?.topic ?? '').trim();
-      const context = String(item?.context ?? '').trim();
-      const poll_question = String(item?.poll_question ?? '').trim();
+      const topic = cleanUtf8(item?.topic);
+      const context = cleanUtf8(item?.context);
+      const poll_question = cleanUtf8(item?.poll_question);
       const rawOptions = Array.isArray(item?.poll_options) ? item.poll_options : [];
-      const poll_options = rawOptions.map((opt) => String(opt ?? '').trim()).filter(Boolean).slice(0, 5);
+      const poll_options = rawOptions.map((opt) => cleanUtf8(opt)).filter(Boolean).slice(0, 5);
       if (!poll_question || poll_options.length < 2) return null;
       return {
         topic: topic || poll_question,
