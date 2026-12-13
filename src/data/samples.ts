@@ -75,15 +75,43 @@ export interface SampleChatPreset {
 
 export const MODE_SAMPLE_PRESETS: SampleChatPreset[] = [
   {
-    id: 'trip-goa-plan',
-    label: 'Trip Group',
+    id: 'trip-kasol-chaos',
+    label: 'Kasol Trip Chaos',
     mode: 'trip',
     dialect: 'auto',
-    text: `Kabir: Guys final kar lo yaar, Goa ya Kasol? 18th Dec Friday night nikalna hai aur Monday morning wapas.
-Rohan: Goa done hai bro! Vande Bharat ki 4 tickets main book kar raha hu aaj shaam 7 PM tak. Confirmed log apna Aadhaar bhej do.
-Meera: Anjuna wala Airbnb ₹14,400 mein lock ho gaya hai 3 nights ka (₹3,600 per head). Maine ₹4,000 advance diya hai, baaki log GPay kar dena.
-Siddharth: Main JBL speaker aur travel medical kit le aunga. Cab booking North Goa ke liye abhi undecided hai, kal subah confirm karta hu.
-Ananya: Guys mera Sunday night return flight hai, cab Airport drop ke liye 5:30 PM pe chahiye hogi!`,
+    text: `[10:14 PM] Rohan: Bhai log final batao, Friday night Majnu Ka Tilla se Volvo pakadni hai ya self-drive Creta leke chalein?
+[10:15 PM] Kabir: Creta mein 5 log + luggage nahi aayega yaar, Volvo hi best hai. Maine RedBus pe dekha ₹1,450 per head pad raha hai.
+[10:16 PM] Ananya: Main aur Priya in hain! Par hotel booking kaun kar raha hai? Last time ki tarah spot pe mat dhundhna please.
+[10:17 PM] Siddharth: Guys mera thoda dicey lag raha hai, kal manager se leave approve karwake subah 11 baje tak confirm karta hoon.
+[10:18 PM] Rohan: Classic Sid 😂 Chal kal 12 PM tak bata dena warna teri seat skip karke tickets book kar dunga. Ananya tu Kasol homestay check kar le ₹3,000/night ke andar.`,
+  },
+  {
+    id: 'khata-koramangala-flat',
+    label: 'Koramangala Flat & Khata',
+    mode: 'khata',
+    dialect: 'auto',
+    text: `[8:42 PM] Vikram: Guys Blinkit aur Zepto ka hisab clear kar lete hain weekend se pehle. Maine kal groceries aur filter coffee mangwayi thi ₹1,680 ki.
+[8:44 PM] Neha: Maine Friday night Truffles se dinner order kiya tha sabka, ₹2,400 total tha.
+[8:45 PM] Arjun: Aur aaj subah maid aunty ko ₹3,000 aur Wi-Fi bill ₹1,199 maine GPay kar diya hai.
+[8:47 PM] Vikram: Badhiya, sab equally 3 mein divide kar lete hain. Koi total nikal ke UPI id bhej do, main abhi settle kar deta hoon.`,
+  },
+  {
+    id: 'vyapar-chandni-chowk-order',
+    label: 'Chandni Chowk Wholesale Order',
+    mode: 'dukan',
+    dialect: 'auto',
+    text: `[2:15 PM] Sharma Traders: Namaste ji, Shaadi season ke liye 25 box Kaju Katli (500g pack) aur 15 tin Gulab Jamun chahiye Thursday sham tak.
+[2:18 PM] Gupta Sweets: Ji bilkul ho jayega. Kaju Katli ₹420/box aur Gulab Jamun ₹280/tin lagega. Transport tempo ka ₹600 extra rahega.
+[2:20 PM] Sharma Traders: Done bhaiya, rate sahi hai. Abhi ₹5,000 advance UPI kar raha hoon, baaki delivery pe cash/UPI ho jayega. Bill GST wala bana dena.`,
+  },
+  {
+    id: 'office-bangalore-escalation',
+    label: 'Bangalore Tech Team Escalation',
+    mode: 'office',
+    dialect: 'auto',
+    text: `[4:50 PM] Karthik (PM): Hi team, client demo kal subah 10:30 AM ko pre-pone ho gaya hai. Staging pe checkout flow abhi bhi 500 error de raha hai.
+[4:52 PM] Sneha: Looking into it Karthik, payment webhook timeout ho raha hai. Fix push karke 7 PM EOD tak update deti hoon.
+[4:54 PM] Karthik (PM): Thanks Sneha. Rahul please update the deck slides with the new metrics and share on email before 8 PM tonight. Please do the needful.`,
   },
   {
     id: 'family-shaadi-pickup',
@@ -98,20 +126,6 @@ Ritu Didi: Dadi ki blood sugar checkup appointment Friday 10:30 AM Max Hospital 
 Mama ji: 🙏🌺 Shubh Prabhat sabko!`,
   },
   {
-    id: 'vyapar-kirana-order',
-    label: 'Vyapar Order',
-    mode: 'dukan',
-    dialect: 'auto',
-    text: TEST_SAMPLES.dukan.text,
-  },
-  {
-    id: 'office-corporate-sla',
-    label: 'Office Group',
-    mode: 'office',
-    dialect: 'auto',
-    text: TEST_SAMPLES.office.text,
-  },
-  {
     id: 'friends-gossip-tldr',
     label: 'Friends Gossip',
     mode: 'gossip',
@@ -121,16 +135,6 @@ Aryan: Wait WHAT?! Kal tak toh bol raha tha increment wait kar raha hu 🤣
 Zoya: Haha classic Rohan! Chhodo usko, Saturday shaam 7 PM Bandra Third Wave Coffee pe mil rahe hain na sab?
 Kabir: Main aur Neha 100% aa rahe hain. Sameer bol raha tha uska shaadi invite aaya hai toh shayad flake karega.
 Aryan: Main bhi in hu! Aur Zoya tera pichle dinner ka ₹650 pending tha, Saturday pe coffee ke saath clear kar dunga.`,
-  },
-  {
-    id: 'khata-trip-split',
-    label: 'Khata & Splits',
-    mode: 'khata',
-    dialect: 'auto',
-    text: `Amit: Bhai log, kal Lonavala site visit mein petrol ke ₹900 maine diye the aur lunch bill ₹1,360 tha, toh total ₹2,260 hua. Rohit aur main 50-50 kar lenge, par Rohit ne toll ke ₹450 diye the. Mera hisaab clear kar dena sham tak!
-Rohit: Haan Amit main adjust karke bhej deta hu. Mera UPI id nahi hai abhi, apna GPay bhej.
-Amit: Mera UPI hai amit.sharma@okhdfcbank — petrol aur lunch split likh dena note mein.
-Priya: Aur haan guys, Sharma printers ko banner ke liye ₹1,500 advance aaj hi bhejna hai kal subah 10 baje se pehle, urgent hai!`,
   },
 ];
 

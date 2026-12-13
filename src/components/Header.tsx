@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, History, Lock, Moon, Palette, Plus, Sun } from 'lucide-react';
+import { Check, History, Lock, Moon, Plus, Sun } from 'lucide-react';
 import type { AppTheme } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -21,21 +21,15 @@ const THEME_OPTIONS: Array<{
 }> = [
   {
     id: 'light',
-    label: 'Crisp Light',
-    swatchClass: 'bg-[#F8FAFC] border-slate-300',
+    label: 'Warm Paper',
+    swatchClass: 'bg-[#FAF9F6] border-[#E5E2DC]',
     Icon: Sun,
   },
   {
     id: 'dark',
-    label: 'Midnight Dark',
-    swatchClass: 'bg-[#090D16] border-slate-600',
+    label: 'Charcoal Dark',
+    swatchClass: 'bg-[#121214] border-[#3F3F46]',
     Icon: Moon,
-  },
-  {
-    id: 'rose',
-    label: 'Soft Rose',
-    swatchClass: 'bg-[#FB7185] border-rose-400',
-    Icon: Palette,
   },
 ];
 
@@ -74,24 +68,24 @@ export function Header({
     };
   }, [themeMenuOpen]);
 
-  const activeThemeMeta = THEME_OPTIONS.find((t) => t.id === theme) ?? THEME_OPTIONS[2];
+  const activeThemeMeta = THEME_OPTIONS.find((t) => t.id === theme) ?? THEME_OPTIONS[0];
   const ActiveThemeIcon = activeThemeMeta.Icon;
 
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/85 backdrop-blur-md transition-colors duration-200 dark:border-[#1E293B] dark:bg-slate-900/85 rose:border-[#FECDD3] rose:bg-white/90">
-      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-4">
-        {/* Left Side: Clickable Custom SVG Emblem + Brand Wordmark */}
+    <header className="sticky top-0 z-50 border-b border-[#E5E2DC] bg-[#FAF9F6]/95 backdrop-blur-sm transition-colors duration-200 dark:border-[#27272A] dark:bg-[#121214]/95">
+      <div className="mx-auto flex h-14 max-w-[780px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6">
+        {/* Left Side: Crisp SVG Mark + Brand Wordmark */}
         <button
           type="button"
           onClick={onLogoClick}
-          className="group flex shrink-0 cursor-pointer items-center gap-2 rounded-xl py-1 pr-1 text-left transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#059669] sm:gap-3 sm:pr-2 rose:focus-visible:outline-[#E11D48]"
+          className="group flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg py-1 pr-1 text-left transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 shadow-sm shadow-emerald-500/20 transition-transform duration-150 group-hover:scale-[1.03] sm:h-10 sm:w-10">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#15803D] text-white">
             <svg
               viewBox="0 0 24 24"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
-              className="h-5 w-5 text-white"
+              className="h-4.5 w-4.5 text-white"
               aria-hidden="true"
             >
               <path
@@ -117,38 +111,26 @@ export function Header({
             </svg>
           </span>
 
-          <span className="flex flex-col">
-            <span className="font-display text-base leading-tight font-bold tracking-tight text-[#0F172A] whitespace-nowrap sm:text-lg dark:text-[#F8FAFC] rose:text-[#1E1B1E]">
-              Chat
-              <span className="text-[#059669] dark:text-[#10B981] rose:text-[#E11D48]">2</span>
-              Action
-            </span>
-            <span className="hidden text-[11px] leading-tight font-medium text-[#475569] sm:block dark:text-[#94A3B8] rose:text-[#645359]">
-              WhatsApp &amp; Voice Note Engine
-            </span>
+          <span className="font-display text-base leading-tight font-bold tracking-tight text-[#18181B] whitespace-nowrap dark:text-[#F4F4F5]">
+            Chat<span className="text-[#15803D] dark:text-[#4ADE80]">2</span>Action
           </span>
         </button>
 
         {/* Right Side: Compact Utility Controls */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
-          {/* Privacy / Client-Side Trust Pill (Desktop) */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <span
             title="Chats and voice notes are processed ephemerally and never stored on a public server"
-            className="hidden items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-slate-50/90 px-3 py-1.5 text-[11px] font-medium text-[#475569] whitespace-nowrap transition-colors duration-200 md:inline-flex dark:border-[#1E293B] dark:bg-[#111827] dark:text-[#94A3B8] rose:border-[#FECDD3] rose:bg-white/90 rose:text-[#645359]"
+            className="hidden items-center gap-1.5 px-2 py-1 text-[11px] font-medium text-[#57534E] whitespace-nowrap md:inline-flex dark:text-[#A1A1AA]"
           >
-            <Lock
-              className="h-3 w-3 shrink-0 text-[#059669] dark:text-[#10B981] rose:text-[#E11D48]"
-              aria-hidden="true"
-            />
-            <span>Zero-Storage · Private</span>
+            <Lock className="h-3 w-3 shrink-0 text-[#15803D] dark:text-[#4ADE80]" aria-hidden="true" />
+            <span>Zero-Storage</span>
           </span>
 
-          {/* New Chat / Reset Action Button (visible when results exist) */}
           {hasResult && (
             <button
               type="button"
               onClick={onReset}
-              className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50/80 px-2.5 py-1.5 text-xs font-semibold text-[#059669] whitespace-nowrap shadow-2xs transition-colors duration-200 hover:bg-emerald-100/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#059669] sm:gap-1.5 sm:px-3 dark:border-emerald-900/60 dark:bg-emerald-950/60 dark:text-[#10B981] dark:hover:bg-emerald-950 rose:border-rose-300 rose:bg-rose-100/70 rose:text-[#E11D48] rose:hover:bg-rose-100"
+              className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#15803D]/30 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#15803D] whitespace-nowrap shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors hover:bg-[#FAF9F6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] sm:gap-1.5 sm:px-3 dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#4ADE80] dark:hover:bg-[#27272A]"
             >
               <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="sm:hidden">New</span>
@@ -156,24 +138,22 @@ export function Header({
             </button>
           )}
 
-          {/* In-App PWA Install Pill (visible when installable or on iOS Safari) */}
           <PWAInstallButton />
 
-          {/* Recent History Button */}
           <button
             type="button"
             onClick={onOpenHistory}
             aria-label={`Open recent history (${historyCount} saved)`}
-            className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A] whitespace-nowrap shadow-2xs transition-colors duration-200 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#059669] dark:border-[#1E293B] dark:bg-[#111827] dark:text-[#F8FAFC] dark:hover:bg-slate-800 rose:border-[#FECDD3] rose:bg-white rose:text-[#1E1B1E] rose:hover:bg-rose-50 rose:focus-visible:outline-[#E11D48]"
+            className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 text-xs font-medium text-[#18181B] whitespace-nowrap shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors hover:bg-[#FAF9F6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#F4F4F5] dark:hover:bg-[#27272A]"
           >
             <History
-              className="h-3.5 w-3.5 shrink-0 text-[#059669] dark:text-[#10B981] rose:text-[#E11D48]"
+              className="h-3.5 w-3.5 shrink-0 text-[#57534E] dark:text-[#A1A1AA]"
               aria-hidden="true"
             />
-            <span>History ({historyCount})</span>
+            <span className="tabular-nums">History ({historyCount})</span>
           </button>
 
-          {/* 3-Way Theme Selector Button + Popover */}
+          {/* Theme Switcher */}
           <div ref={menuContainerRef} className="relative">
             <button
               type="button"
@@ -181,14 +161,10 @@ export function Header({
               aria-haspopup="menu"
               aria-expanded={themeMenuOpen}
               aria-label={`Change theme (current: ${activeThemeMeta.label})`}
-              className="inline-flex min-h-[38px] min-w-[38px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A] whitespace-nowrap shadow-2xs transition-colors duration-200 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#059669] dark:border-[#1E293B] dark:bg-[#111827] dark:text-[#F8FAFC] dark:hover:bg-slate-800 rose:border-[#FECDD3] rose:bg-white rose:text-[#1E1B1E] rose:hover:bg-rose-50 rose:focus-visible:outline-[#E11D48]"
+              className="inline-flex min-h-[36px] min-w-[36px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 text-xs font-medium text-[#18181B] whitespace-nowrap shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors hover:bg-[#FAF9F6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#F4F4F5] dark:hover:bg-[#27272A]"
             >
-              <span
-                aria-hidden="true"
-                className={`h-2.5 w-2.5 shrink-0 rounded-full border ${activeThemeMeta.swatchClass}`}
-              />
               <ActiveThemeIcon
-                className="h-3.5 w-3.5 shrink-0 text-[#475569] dark:text-[#10B981] rose:text-[#E11D48]"
+                className="h-3.5 w-3.5 shrink-0 text-[#57534E] dark:text-[#A1A1AA]"
                 aria-hidden="true"
               />
               <span className="hidden sm:inline">{activeThemeMeta.label}</span>
@@ -198,7 +174,7 @@ export function Header({
               <div
                 role="menu"
                 aria-label="Theme options"
-                className="absolute right-0 mt-2 w-48 origin-top-right rounded-xl border border-[#E2E8F0] bg-white p-1.5 shadow-lg transition-colors duration-200 dark:border-[#1E293B] dark:bg-[#111827] rose:border-[#FECDD3] rose:bg-white"
+                className="absolute right-0 mt-1.5 w-44 origin-top-right rounded-[10px] border border-[#E5E2DC] bg-white p-1 shadow-[0_2px_8px_rgba(24,24,27,0.08)] dark:border-[#27272A] dark:bg-[#18181B]"
               >
                 {THEME_OPTIONS.map((option) => {
                   const OptionIcon = option.Icon;
@@ -213,10 +189,10 @@ export function Header({
                         onSelectTheme(option.id);
                         setThemeMenuOpen(false);
                       }}
-                      className={`flex min-h-[36px] w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-150 ${
+                      className={`flex min-h-[36px] w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
                         selected
-                          ? 'bg-emerald-50 text-[#059669] dark:bg-emerald-950/60 dark:text-[#10B981] rose:bg-rose-100/80 rose:text-[#E11D48]'
-                          : 'text-[#0F172A] hover:bg-slate-100 dark:text-[#F8FAFC] dark:hover:bg-slate-800 rose:text-[#1E1B1E] rose:hover:bg-rose-50'
+                          ? 'bg-[#FAF9F6] font-semibold text-[#15803D] dark:bg-[#27272A] dark:text-[#4ADE80]'
+                          : 'text-[#18181B] hover:bg-[#FAF9F6] dark:text-[#F4F4F5] dark:hover:bg-[#27272A]'
                       }`}
                     >
                       <span className="flex items-center gap-2">

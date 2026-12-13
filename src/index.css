@@ -4,7 +4,7 @@
 
 @theme {
   --font-display: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
-  --font-sans: "Inter", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -19,9 +19,20 @@
     text-wrap: balance;
   }
 
-  html.light body {
-    background-color: #F8FAFC;
-    color: #0F172A;
+  kbd {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  html.light body,
+  html.rose body {
+    background-color: #FAF9F6;
+    color: #18181B;
+  }
+
+  html.dark body {
+    background-color: #121214;
+    color: #F4F4F5;
   }
 }
 
@@ -41,21 +52,6 @@
   100% {
     transform: translateX(100%);
   }
-}
-
-.bg-dot-canvas {
-  background-image: radial-gradient(rgba(15, 23, 42, 0.065) 1px, transparent 1px);
-  background-size: 22px 22px;
-}
-
-.dark .bg-dot-canvas {
-  background-image: radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px);
-  background-size: 22px 22px;
-}
-
-.rose .bg-dot-canvas {
-  background-image: radial-gradient(rgba(225, 29, 72, 0.085) 1px, transparent 1px);
-  background-size: 22px 22px;
 }
 
 .animate-eq-1 {

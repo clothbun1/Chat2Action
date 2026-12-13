@@ -11,6 +11,7 @@ export interface ParsedChatMessage {
 export interface ParsedWhatsAppExport {
   fileName: string;
   source: 'txt' | 'zip';
+  fileSizeBytes?: number;
   totalRawLines: number;
   totalRawChars: number;
   totalMessages: number;
@@ -294,7 +295,7 @@ export function formatShortDateSpan(startMs: number | null, endMs: number | null
 
 export function parseWhatsAppExport(
   rawText: string,
-  meta: { fileName: string; source: 'txt' | 'zip' },
+  meta: { fileName: string; source: 'txt' | 'zip'; fileSizeBytes?: number },
 ): ParsedWhatsAppExport {
   const normalized = rawText
     .replace(/\r\n?/g, '\n')
@@ -369,6 +370,7 @@ export function parseWhatsAppExport(
   return {
     fileName: meta.fileName,
     source: meta.source,
+    fileSizeBytes: meta.fileSizeBytes,
     totalRawLines: rawLines.filter((l) => l.trim().length > 0).length,
     totalRawChars: rawText.length,
     totalMessages: messages.length,

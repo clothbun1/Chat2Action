@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="en" class="rose">
+<html lang="en" class="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Chat2Action — Convert WhatsApp Voice Notes &amp; Chats into Tasks, Splits &amp; Replies</title>
     <meta
       name="description"
-      content="Free, zero-login AI tool to turn messy Hinglish WhatsApp voice notes (.opus, .m4a), exported group chats (.txt, .zip), and screenshots into clean task lists, UPI splits, and smart replies."
+      content="Free, zero-login tool to turn messy WhatsApp chats, voice notes (.opus, .m4a), exported chats (.txt, .zip), and screenshots into clear tasks, ₹ splits, and ready replies."
     />
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <link rel="canonical" href="https://chat2action.app/" />
@@ -16,7 +16,7 @@
     />
     <meta
       property="og:description"
-      content="Free, zero-login AI tool to turn messy Hinglish WhatsApp voice notes (.opus, .m4a), exported group chats (.txt, .zip), and screenshots into clean task lists, UPI splits, and smart replies."
+      content="Free, zero-login tool to turn messy WhatsApp chats, voice notes (.opus, .m4a), exported chats (.txt, .zip), and screenshots into clear tasks, ₹ splits, and ready replies."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://chat2action.app/" />
@@ -29,10 +29,10 @@
     />
     <meta
       name="twitter:description"
-      content="Free, zero-login AI tool to turn messy Hinglish WhatsApp voice notes (.opus, .m4a), exported group chats (.txt, .zip), and screenshots into clean task lists, UPI splits, and smart replies."
+      content="Free, zero-login tool to turn messy WhatsApp chats, voice notes (.opus, .m4a), exported chats (.txt, .zip), and screenshots into clear tasks, ₹ splits, and ready replies."
     />
     <meta name="twitter:image" content="https://chat2action.app/icon-512.png" />
-    <meta name="theme-color" content="#FFF1F2" />
+    <meta name="theme-color" content="#FAF9F6" />
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -43,7 +43,7 @@
             "url": "https://chat2action.app/",
             "applicationCategory": "UtilitiesApplication",
             "operatingSystem": "Web, Android, iOS",
-            "description": "Free, zero-login AI tool to turn messy Hinglish WhatsApp voice notes (.opus, .m4a), exported group chats (.txt, .zip), and screenshots into clean task lists, UPI splits, and smart replies.",
+            "description": "Free, zero-login tool to turn messy WhatsApp chats, voice notes (.opus, .m4a), exported chats (.txt, .zip), and screenshots into clear tasks, ₹ splits, and ready replies.",
             "offers": {
               "@type": "Offer",
               "price": "0",
@@ -51,11 +51,11 @@
             },
             "featureList": [
               "WhatsApp .opus and .m4a voice note transcription in Hinglish, Hindi, Tamil, Marathi, Bengali, and English",
-              "Exported WhatsApp .txt and .zip group chat analyzer with Last 24 Hours / Last 7 Days / Last 200 Messages time slicer",
+              "Exported WhatsApp .txt and .zip group chat reader with Last 24 Hours / Last 7 Days / Last 200 Messages time slicer",
               "WhatsApp Group Trip Planner for dates, booking owners, polls, and packing checklists",
               "WhatsApp Khata and expense split calculator in INR (₹) with 1-tap UPI settlement links",
               "Vyapar and shop order parser for quantities, rates, and pending balances",
-              "100% ephemeral memory processing with client-side PII redaction"
+              "Zero server storage with client-side PII redaction"
             ]
           },
           {
@@ -102,7 +102,7 @@
                 "name": "Are my WhatsApp chats stored on your server?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "No. Chat2Action is 100% ephemeral—your pasted chats, voice notes, and screenshots are processed in memory and immediately discarded without being written to any server database. Your extracted boards live only in your browser's localStorage, and you can toggle on Auto-Mask Sensitive Info to redact phone numbers, bank accounts, and emails locally before AI processing."
+                  "text": "No. Nothing is saved on our servers—your pasted chats, voice notes, and screenshots are handled in memory and immediately discarded without being written to any database. Your extracted items live only in your browser's localStorage, and you can toggle on Auto-Mask Sensitive Info to redact phone numbers, bank accounts, and emails locally before sending."
                 }
               },
               {
@@ -135,7 +135,7 @@
           if (t === 'light' || t === 'dark' || t === 'rose') {
             root.classList.add(t);
           } else {
-            root.classList.add('rose');
+            root.classList.add('light');
           }
         } catch (e) {}
       })();
@@ -150,11 +150,11 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#FFF1F2] text-[#1E1B1E] antialiased transition-colors duration-200 dark:bg-[#090D16] dark:text-[#F8FAFC] rose:bg-[#FFF1F2] rose:text-[#1E1B1E]">
+  <body class="bg-[#FAF9F6] text-[#18181B] antialiased transition-colors duration-200 dark:bg-[#121214] dark:text-[#F4F4F5] rose:bg-[#FAF9F6] rose:text-[#18181B]">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

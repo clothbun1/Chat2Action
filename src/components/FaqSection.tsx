@@ -9,7 +9,7 @@ const FAQ_ITEMS = [
   {
     question: 'Are my WhatsApp chats stored on your server?',
     answer:
-      "No. Chat2Action is 100% ephemeral—your pasted chats, voice notes, and screenshots are processed in memory and immediately discarded without being written to any server database. Your extracted boards live only in your browser's localStorage, and you can toggle on Auto-Mask Sensitive Info to redact phone numbers, bank accounts, and emails locally before AI processing.",
+      "No. Nothing is saved on our servers—your pasted chats, voice notes, and screenshots are handled in memory and immediately discarded without being written to any database. Your extracted items live only in your browser's localStorage, and you can toggle on Auto-Mask Sensitive Info to redact phone numbers, bank accounts, and emails locally before sending.",
   },
   {
     question: 'Does Chat2Action understand Hinglish and Indian currency (₹)?',
@@ -28,31 +28,31 @@ export function FaqSection() {
     <section
       id="faq"
       aria-labelledby="faq-heading"
-      className="mx-auto mt-12 max-w-4xl scroll-mt-20 sm:mt-14"
+      className="mx-auto mt-10 max-w-[780px] scroll-mt-20"
     >
-      <div className="text-center">
+      <div>
         <h2
           id="faq-heading"
-          className="font-[var(--font-display)] text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl dark:text-[#F8FAFC] rose:text-[#1E1B1E]"
+          className="text-base font-bold tracking-tight text-[#18181B] dark:text-[#F4F4F5]"
         >
-          Frequently Asked Questions
+          Frequently asked questions
         </h2>
-        <p className="mt-2 text-sm text-[#475569] dark:text-[#94A3B8] rose:text-[#645359]">
-          Quick answers about WhatsApp voice notes, ephemeral zero-server privacy, Hinglish &amp; INR (₹) splits, and chat exports.
+        <p className="mt-0.5 text-xs text-[#57534E] dark:text-[#A1A1AA]">
+          Answers about voice notes, zero-server privacy, Hinglish &amp; ₹ splits, and exports.
         </p>
       </div>
 
-      <div className="mt-6 divide-y divide-slate-200/80 rounded-2xl border border-[#E2E8F0] bg-white shadow-sm dark:divide-[#1E293B] dark:border-[#1E293B] dark:bg-[#111827] rose:divide-[#FECDD3]/70 rose:border-[#FECDD3] rose:bg-white">
+      <div className="mt-3 divide-y divide-[#E5E2DC] rounded-[10px] border border-[#E5E2DC] bg-white shadow-[0_1px_2px_rgba(24,24,27,0.04)] dark:divide-[#27272A] dark:border-[#27272A] dark:bg-[#18181B]">
         {FAQ_ITEMS.map((item) => (
-          <details key={item.question} className="group px-5 py-4">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-left text-sm font-semibold text-[#0F172A] transition-colors hover:text-[#059669] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#059669] dark:text-[#F8FAFC] dark:hover:text-[#34D399] rose:text-[#1E1B1E] rose:hover:text-[#E11D48]">
+          <details key={item.question} className="group px-4 py-3.5">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-left text-sm font-semibold text-[#18181B] transition-colors hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#F4F4F5] dark:hover:text-[#4ADE80]">
               <span>{item.question}</span>
               <ChevronDown
-                className="h-4 w-4 shrink-0 text-[#475569] transition-transform duration-200 group-open:rotate-180 dark:text-[#94A3B8] rose:text-[#645359]"
+                className="h-4 w-4 shrink-0 text-[#57534E] transition-transform duration-200 group-open:rotate-180 dark:text-[#A1A1AA]"
                 aria-hidden="true"
               />
             </summary>
-            <p className="mt-2.5 pr-6 text-sm leading-relaxed text-[#475569] dark:text-[#94A3B8] rose:text-[#645359]">
+            <p className="mt-2 pr-6 text-xs leading-relaxed text-[#57534E] sm:text-sm dark:text-[#A1A1AA]">
               {item.answer}
             </p>
           </details>

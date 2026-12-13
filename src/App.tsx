@@ -3,9 +3,9 @@ import JSZip from 'jszip';
 import { Info, X } from 'lucide-react';
 import { BottomNav } from './components/BottomNav';
 import type { NavSectionId } from './components/BottomNav';
+import { BeforeAfterShowcase } from './components/BeforeAfterShowcase';
 import { ExportGuideSection } from './components/ExportGuideSection';
 import { FaqSection } from './components/FaqSection';
-import { FeaturesBentoGrid } from './components/FeaturesBentoGrid';
 import { Header } from './components/Header';
 import { HistoryDrawer } from './components/HistoryDrawer';
 import { InputPanel } from './components/InputPanel';
@@ -15,7 +15,6 @@ import { OutputDashboard } from './components/OutputDashboard';
 import type { NewTaskDraft } from './components/OutputDashboard';
 import { PrivacyShieldBadge } from './components/PrivacyShieldBadge';
 import { ProgrammaticSeoSection } from './components/ProgrammaticSeoSection';
-import { WorkflowToolsHub } from './components/WorkflowToolsHub';
 import {
   GOA_MANALI_TRIP_SAMPLE_CHAT,
   SEO_ROUTES,
@@ -135,18 +134,18 @@ export default function App() {
   const [initialResolution] = useState(() => getInitialRouteResolution());
 
   const [theme, setTheme] = useState<AppTheme>(() => {
-    if (typeof window === 'undefined') return 'rose';
+    if (typeof window === 'undefined') return 'light';
     try {
       const saved =
         window.localStorage.getItem('chat2action_theme') ||
         window.localStorage.getItem('chat2action-theme');
-      if (saved === 'light' || saved === 'dark' || saved === 'rose') {
-        return saved;
+      if (saved === 'dark') {
+        return 'dark';
       }
     } catch {
       // Ignore storage access errors
     }
-    return 'rose';
+    return 'light';
   });
 
   const [activeRoutePath, setActiveRoutePath] = useState<SeoRoutePath>(
@@ -206,7 +205,7 @@ export default function App() {
     if (themeColorMeta) {
       themeColorMeta.setAttribute(
         'content',
-        theme === 'dark' ? '#090D16' : theme === 'light' ? '#F8FAFC' : '#FFF1F2',
+        theme === 'dark' ? '#121214' : '#FAF9F6',
       );
     }
     try {
@@ -527,7 +526,28 @@ export default function App() {
     setResult(null);
     setActiveHistoryId(null);
     setActiveSection('voice-note');
-    showNavToast('Goa/Manali trip chat sample loaded — tap Extract Actions & Draft Reply!');
+    showNavToast('Goa/Manali trip chat sample loaded — tap Extract Tasks & Draft Reply!');
+
+    window.requestAnimationFrame(() => {
+      handleJumpToSection('voice-note');
+      triggerSectionHighlight('voice-note');
+      const textarea = document.getElementById('chat-input-textarea') as HTMLTextAreaElement | null;
+      textarea?.focus({ preventScroll: true });
+    });
+  };
+
+  const handleLoadBeforeAfterExample = (sampleText: string) => {
+    if (selectedAudio?.url) {
+      URL.revokeObjectURL(selectedAudio.url);
+    }
+    setSelectedAudio(null);
+    setAttachedImages([]);
+    setErrorMessage(null);
+    setMode('text');
+    setContextHint('trip');
+    setChatText(sampleText);
+    setActiveSection('voice-note');
+    showNavToast('Example loaded — tap Extract Tasks & Draft Reply to run live!');
 
     window.requestAnimationFrame(() => {
       handleJumpToSection('voice-note');
@@ -540,9 +560,9 @@ export default function App() {
   const handleQuickJump = (sectionId: NavSectionId) => {
     const SECTION_LABELS: Record<NavSectionId, string> = {
       'voice-note': 'Upload Voice Note',
-      'action-board': 'Action Board',
-      'khata-upi': 'Khata & UPI',
-      'reply-drafts': 'Reply Drafts',
+      'action-board': 'Action Items & Deadlines',
+      'khata-upi': 'Khata & ₹ Splits',
+      'reply-drafts': 'Ready-to-Send Replies',
     };
 
     if (sectionId === 'voice-note') {
@@ -1430,14 +1450,8 @@ export default function App() {
   return (
     <div
       id="top"
-      className="relative flex min-h-screen flex-col bg-[#F8FAFC] bg-dot-canvas text-[#0F172A] transition-colors duration-200 dark:bg-[#090D16] dark:text-[#F8FAFC] rose:bg-[#FFF1F2] rose:text-[#1E1B1E]"
+      className="relative flex min-h-screen flex-col bg-[#FAF9F6] text-[#18181B] transition-colors duration-200 dark:bg-[#121214] dark:text-[#F4F4F5]"
     >
-      {/* Subtle Top Radial Ambient Glow (Non-blocking) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[400px] bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.12),rgba(79,70,229,0.05)_45%,transparent_75%)] dark:bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.14),rgba(79,70,229,0.08)_45%,transparent_75%)] rose:bg-[radial-gradient(ellipse_at_top,#FFE4E6_0%,rgba(255,228,230,0.55)_45%,transparent_75%)]"
-      />
-
       <Header
         theme={theme}
         onSelectTheme={setTheme}
@@ -1448,25 +1462,40 @@ export default function App() {
         onOpenHistory={() => setIsHistoryOpen(true)}
       />
 
-      <main className="relative z-10 mx-auto w-full max-w-6xl flex-1 px-4 pt-5 pb-[env(safe-area-inset-bottom)] sm:px-6 sm:pt-7">
-        {/* Compact, High-Impact Hero Lead-in */}
-        <section aria-label="Workspace overview" className="mx-auto mb-5 max-w-3xl text-center sm:mb-6">
-          <h1 className="text-xl font-bold tracking-tight text-[#0F172A] sm:text-2xl dark:text-[#F8FAFC] rose:text-[#1E1B1E]">
+      <main className="relative z-10 mx-auto w-full max-w-[780px] flex-1 px-4 pt-6 pb-[env(safe-area-inset-bottom)] sm:px-6 sm:pt-8">
+        {/* Asymmetric Left-Aligned Hero Lead-in above centered 780px workspace */}
+        <section aria-label="Workspace overview" className="mb-5 text-left sm:mb-6">
+          <h1 className="text-xl font-bold tracking-tight text-[#18181B] sm:text-2xl dark:text-[#F4F4F5]">
             {SEO_ROUTES[activeRoutePath].h1Lead}
-            <span className="bg-gradient-to-r from-[#059669] to-[#10B981] bg-clip-text text-transparent rose:from-[#E11D48] rose:to-[#FB7185]">
+            <span className="relative inline-block text-[#15803D] dark:text-[#4ADE80]">
               {SEO_ROUTES[activeRoutePath].h1Highlight}
+              <svg
+                viewBox="0 0 180 12"
+                aria-hidden="true"
+                preserveAspectRatio="none"
+                className="pointer-events-none absolute -bottom-1.5 left-0 h-2.5 w-full -rotate-1"
+              >
+                <path
+                  d="M3 8.5C38 3.5 92 2.5 177 7.5"
+                  stroke="#15803D"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  fill="none"
+                  className="dark:stroke-[#4ADE80]"
+                />
+              </svg>
             </span>
           </h1>
-          <p className="mx-auto mt-1.5 max-w-xl text-xs leading-relaxed text-[#475569] sm:text-sm dark:text-[#94A3B8] rose:text-[#645359]">
+          <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#57534E] sm:text-sm dark:text-[#A1A1AA]">
             {SEO_ROUTES[activeRoutePath].subtitle}
           </p>
-          <PrivacyShieldBadge />
+          <PrivacyShieldBadge align="left" />
         </section>
 
-        {/* Centered Elevated Command Input Box */}
+        {/* Centered Focused Input Workspace (max-width: 780px) */}
         <div
           id="voice-note"
-          className="mx-auto max-w-4xl scroll-mt-20 scroll-mb-28"
+          className="mx-auto max-w-[780px] scroll-mt-20 scroll-mb-28"
         >
           <InputPanel
             mode={mode}
@@ -1528,7 +1557,7 @@ export default function App() {
           />
         </div>
 
-        {/* Bento-Grid Results Dashboard */}
+        {/* Structured Results Workspace */}
         {(isLoading || result) && (
           <div className="mt-8">
             <OutputDashboard
@@ -1559,31 +1588,44 @@ export default function App() {
           onLoadKhataSample={handleLoadSampleSplit}
         />
 
-        {/* Visual WhatsApp Group Chat Export Guide */}
+        {/* Compact Before -> After Real Example Showcase */}
+        <BeforeAfterShowcase onLoadExample={handleLoadBeforeAfterExample} />
+
+        {/* WhatsApp Group Chat Export Guide */}
         <ExportGuideSection onGoToUpload={handleTryFeature} />
-
-        {/* Key Features Bento Grid */}
-        <FeaturesBentoGrid onTryFeature={handleTryFeature} />
-
-        {/* Use-Case Solutions & Free Tools Hub */}
-        <WorkflowToolsHub onSelectRoute={handleSelectRoute} />
 
         {/* Frequently Asked Questions */}
         <FaqSection />
+
+        {/* Maker's Note */}
+        <section
+          aria-labelledby="makers-note-heading"
+          className="mx-auto mt-10 max-w-[780px] rounded-[10px] border border-[#E5E2DC] bg-white p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] sm:p-6 dark:border-[#27272A] dark:bg-[#18181B]"
+        >
+          <h2
+            id="makers-note-heading"
+            className="text-base font-bold tracking-tight text-[#18181B] dark:text-[#F4F4F5]"
+          >
+            Why I built this
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-[#57534E] dark:text-[#A1A1AA]">
+            I built Chat2Action because I kept missing deadlines, train timings, and bill splits buried inside 300-message family, trip, and work WhatsApp groups. Existing tools either required an account login, stored personal chats on their servers, or failed completely on Hinglish voice notes. This runs straight in your browser with zero sign-up—paste your chat, grab your tasks, and get back to your day.
+          </p>
+        </section>
       </main>
 
-      <footer className="relative z-10 mx-auto mt-12 w-full max-w-6xl border-t border-[#E2E8F0] px-4 pt-6 pb-28 text-xs text-[#475569] sm:px-6 md:pb-12 dark:border-[#1E293B] dark:text-[#94A3B8] rose:border-[#FECDD3] rose:text-[#645359]">
+      <footer className="relative z-10 mx-auto mt-12 w-full max-w-[780px] border-t border-[#E5E2DC] px-4 pt-6 pb-28 text-xs text-[#57534E] sm:px-6 md:pb-12 dark:border-[#27272A] dark:text-[#A1A1AA]">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-center sm:text-left">
-            <strong className="font-semibold text-[#0F172A] dark:text-[#F8FAFC] rose:text-[#1E1B1E]">
+            <strong className="font-semibold text-[#18181B] dark:text-[#F4F4F5]">
               Chat2Action
             </strong>{' '}
-            · 100% Ephemeral — Zero Chats Stored on Server
+            · Runs in your browser — nothing stored on our servers
           </p>
 
           <div className="flex flex-col items-center gap-2 sm:items-end">
-            <span className="text-[11px] font-semibold tracking-wide text-[#0F172A] dark:text-[#F8FAFC] rose:text-[#1E1B1E]">
-              Popular Tools &amp; Guides
+            <span className="text-[11px] font-semibold tracking-wide text-[#18181B] dark:text-[#F4F4F5]">
+              Quick Tools
             </span>
             <nav
               aria-label="Popular Tools & Guides"
@@ -1595,7 +1637,7 @@ export default function App() {
                   e.preventDefault();
                   handleSelectRoute('/', 'workspace');
                 }}
-                className="hover:text-[#059669] hover:underline dark:hover:text-[#34D399] rose:hover:text-[#E11D48]"
+                className="hover:text-[#15803D] hover:underline dark:hover:text-[#4ADE80]"
               >
                 Home
               </a>
@@ -1605,7 +1647,7 @@ export default function App() {
                   e.preventDefault();
                   handleSelectRoute('/whatsapp-voice-note-to-text', 'workspace');
                 }}
-                className="hover:text-[#059669] hover:underline dark:hover:text-[#34D399] rose:hover:text-[#E11D48]"
+                className="hover:text-[#15803D] hover:underline dark:hover:text-[#4ADE80]"
               >
                 Voice Note to Text
               </a>
@@ -1615,7 +1657,7 @@ export default function App() {
                   e.preventDefault();
                   handleSelectRoute('/whatsapp-trip-planner', 'modes');
                 }}
-                className="hover:text-[#059669] hover:underline dark:hover:text-[#34D399] rose:hover:text-[#E11D48]"
+                className="hover:text-[#15803D] hover:underline dark:hover:text-[#4ADE80]"
               >
                 Trip Planner
               </a>
@@ -1625,7 +1667,7 @@ export default function App() {
                   e.preventDefault();
                   handleSelectRoute('/whatsapp-khata-split', 'modes');
                 }}
-                className="hover:text-[#059669] hover:underline dark:hover:text-[#34D399] rose:hover:text-[#E11D48]"
+                className="hover:text-[#15803D] hover:underline dark:hover:text-[#4ADE80]"
               >
                 Khata Split Calculator
               </a>
@@ -1635,7 +1677,7 @@ export default function App() {
                   e.preventDefault();
                   handleSelectRoute('/whatsapp-chat-summarizer', 'workspace');
                 }}
-                className="hover:text-[#059669] hover:underline dark:hover:text-[#34D399] rose:hover:text-[#E11D48]"
+                className="hover:text-[#15803D] hover:underline dark:hover:text-[#4ADE80]"
               >
                 Chat Summarizer
               </a>
@@ -1645,7 +1687,7 @@ export default function App() {
                   e.preventDefault();
                   handleSelectRoute('/whatsapp-vyapar-order', 'modes');
                 }}
-                className="hover:text-[#059669] hover:underline dark:hover:text-[#34D399] rose:hover:text-[#E11D48]"
+                className="hover:text-[#15803D] hover:underline dark:hover:text-[#4ADE80]"
               >
                 Vyapar Orders
               </a>
@@ -1655,7 +1697,7 @@ export default function App() {
                   e.preventDefault();
                   handleSelectRoute('/whatsapp-group-roast', 'modes');
                 }}
-                className="hover:text-[#059669] hover:underline dark:hover:text-[#34D399] rose:hover:text-[#E11D48]"
+                className="hover:text-[#15803D] hover:underline dark:hover:text-[#4ADE80]"
               >
                 Group Roast
               </a>
@@ -1669,10 +1711,10 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 z-50 mx-auto flex max-w-lg items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-slate-900 px-4 py-3 text-xs font-medium text-white shadow-lg md:bottom-6 dark:border-emerald-800 dark:bg-slate-800"
+          className="fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 z-50 mx-auto flex max-w-lg items-center justify-between gap-3 rounded-lg border border-[#27272A] bg-[#18181B] px-4 py-3 text-xs font-medium text-white shadow-[0_4px_16px_rgba(24,24,27,0.16)] md:bottom-6"
         >
           <div className="flex min-w-0 items-center gap-2.5">
-            <Info className="h-4 w-4 shrink-0 text-[#25D366]" aria-hidden="true" />
+            <Info className="h-4 w-4 shrink-0 text-[#4ADE80]" aria-hidden="true" />
             <span className="leading-snug">{navToast.message}</span>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
@@ -1688,7 +1730,7 @@ export default function App() {
                   setNavToast(null);
                   undoFn?.();
                 }}
-                className="cursor-pointer rounded-lg border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-[#25D366] whitespace-nowrap transition-colors hover:bg-emerald-500/30"
+                className="cursor-pointer rounded-md border border-[#4ADE80]/40 bg-[#15803D]/30 px-2.5 py-1 text-[11px] font-semibold text-[#4ADE80] whitespace-nowrap transition-colors hover:bg-[#15803D]/50"
               >
                 {navToast.undoLabel || 'Undo'}
               </button>

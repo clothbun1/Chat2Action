@@ -34,11 +34,11 @@ export const SEO_ROUTES: Record<SeoRoutePath, SeoRouteConfig> = {
     path: '/',
     title: 'Chat2Action — Convert WhatsApp Voice Notes & Chats into Tasks, Splits & Replies',
     description:
-      'Free, zero-login AI tool to turn messy Hinglish WhatsApp voice notes (.opus, .m4a), exported group chats (.txt, .zip), and screenshots into clean task lists, UPI splits, and smart replies.',
-    h1Lead: 'Turn messy Hinglish chats into ',
-    h1Highlight: 'clean actions & replies.',
+      'Free, zero-login tool to turn messy WhatsApp chats, voice notes (.opus, .m4a), exported chats (.txt, .zip), and screenshots into clear tasks, ₹ splits, and ready replies.',
+    h1Lead: 'Turn messy WhatsApp chats & voice notes into ',
+    h1Highlight: 'clear actions.',
     subtitle:
-      'Extract owners, Indian dates, Khata & UPI splits, Excel tables, and WhatsApp drafts in seconds.',
+      'Dumped into a 400-message Goa trip group or received a 3-minute voice note while driving? Paste it here. Get the actual tasks, ₹ splits, and a ready reply in 5 seconds.',
     mode: 'text',
     contextHint: 'auto',
     toastMessage: 'Workspace ready — paste any WhatsApp chat or drop a voice note.',
@@ -116,10 +116,10 @@ export const SEO_ROUTES: Record<SeoRoutePath, SeoRouteConfig> = {
     h1Lead: 'WhatsApp Group Roast & ',
     h1Highlight: 'Drama Meter Generator',
     subtitle:
-      'Paste your Friends Gossip chat to unlock a 1-to-10 Drama Score, witty Hinglish roast verdict, group MVP awards, and a shareable WhatsApp Story Card.',
+      'Paste your Friends Gossip chat to get a 1-to-10 Drama Score, witty Hinglish roast verdict, group MVP awards, and a shareable WhatsApp Story Card.',
     mode: 'text',
     contextHint: 'gossip',
-    toastMessage: 'Friends Gossip mode active — paste a group chat to unlock Group Vibe & MVP Stats!',
+    toastMessage: 'Friends Gossip mode active — paste a group chat to get Group Vibe & MVP Stats!',
   },
 };
 

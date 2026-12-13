@@ -1,7 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Lock, ShieldCheck } from 'lucide-react';
 
-export function PrivacyShieldBadge() {
+interface PrivacyShieldBadgeProps {
+  align?: 'left' | 'center';
+}
+
+export function PrivacyShieldBadge({ align = 'center' }: PrivacyShieldBadgeProps) {
   const [isPinnedOpen, setIsPinnedOpen] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -38,7 +42,7 @@ export function PrivacyShieldBadge() {
       ref={containerRef}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className="relative mt-3 inline-flex justify-center"
+      className={`relative mt-3 inline-flex ${align === 'left' ? 'justify-start' : 'justify-center'}`}
     >
       <button
         type="button"
@@ -47,24 +51,25 @@ export function PrivacyShieldBadge() {
         onClick={() => setIsPinnedOpen((prev) => !prev)}
         onFocus={() => setIsHovered(true)}
         onBlur={() => setIsHovered(false)}
-        className="inline-flex min-h-[34px] cursor-pointer items-center gap-2 rounded-full border border-emerald-300/80 bg-emerald-50/75 px-3.5 py-1.5 text-xs font-semibold text-[#047857] shadow-2xs backdrop-blur-sm transition-all duration-150 hover:border-emerald-400 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#059669] dark:border-emerald-500/35 dark:bg-emerald-950/50 dark:text-[#34D399] dark:hover:border-emerald-400/50 dark:hover:bg-emerald-950/75 rose:border-emerald-300/85 rose:bg-emerald-50/85 rose:text-[#047857] rose:hover:bg-emerald-100/75"
+        className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-white px-3 py-1 text-xs font-medium text-[#57534E] shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors hover:border-[#15803D]/50 hover:text-[#18181B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#A1A1AA] dark:hover:text-[#F4F4F5]"
       >
-        <Lock className="h-3.5 w-3.5 shrink-0 text-[#059669] dark:text-[#25D366]" aria-hidden="true" />
+        <Lock className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#4ADE80]" aria-hidden="true" />
         <span className="whitespace-nowrap">100% Ephemeral — Zero Chats Stored on Server</span>
-        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[#059669] opacity-85 dark:text-[#25D366]" aria-hidden="true" />
       </button>
 
       {isOpen && (
         <div
           id={popoverId}
           role="tooltip"
-          className="absolute top-full left-1/2 z-40 mt-2 w-[min(90vw,21rem)] -translate-x-1/2 rounded-xl border border-emerald-200 bg-white p-3.5 text-left shadow-lg transition-opacity duration-150 dark:border-emerald-800/70 dark:bg-[#111827] rose:border-emerald-200 rose:bg-white"
+          className={`absolute top-full z-40 mt-2 w-[min(90vw,21rem)] rounded-[10px] border border-[#E5E2DC] bg-white p-3.5 text-left shadow-[0_2px_8px_rgba(24,24,27,0.08)] dark:border-[#27272A] dark:bg-[#18181B] ${
+            align === 'left' ? 'left-0' : 'left-1/2 -translate-x-1/2'
+          }`}
         >
           <div className="flex items-start gap-2.5">
-            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-[#059669] dark:bg-emerald-950/80 dark:text-[#25D366]">
+            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] text-[#15803D] dark:border-[#27272A] dark:bg-[#121214] dark:text-[#4ADE80]">
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
-            <p className="text-xs leading-relaxed text-[#334155] dark:text-[#CBD5E1] rose:text-[#374151]">
+            <p className="text-xs leading-relaxed text-[#57534E] dark:text-[#A1A1AA]">
               Your chats and voice notes are processed in memory and immediately discarded. Nothing is saved to any database.
             </p>
           </div>
