@@ -7,6 +7,7 @@ import type {
   PaymentTransaction,
   PaymentTransactionType,
 } from '../types';
+import { buildAttributedShareUrl } from './attribution';
 
 export interface ComputedSettlement {
   id: string;
@@ -105,6 +106,8 @@ export function buildWhatsAppPaymentReminderUrl(params: {
   if (params.upiUri) {
     lines.push(`• *Pay via UPI:* ${params.upiUri}`);
   }
+  lines.push('');
+  lines.push(buildAttributedShareUrl('summary_footer'));
   return `https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`;
 }
 
@@ -177,6 +180,7 @@ export function buildKhataWhatsAppGroupSummary(
 
   lines.push('');
   lines.push('_Calculated via Chat2Action_');
+  lines.push(buildAttributedShareUrl('summary_footer'));
   return lines.join('\n');
 }
 

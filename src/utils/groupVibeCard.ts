@@ -1,4 +1,5 @@
 import type { GroupVibeStats } from '../types';
+import { buildAttributedShareUrl } from './attribution';
 
 export function getShareOriginUrl(): string {
   if (typeof window !== 'undefined' && window.location?.origin) {
@@ -18,6 +19,9 @@ export function formatGroupVibeWhatsAppText(
   stats: GroupVibeStats,
   shareUrl = getShareOriginUrl(),
 ): string {
+  const attributedUrl = shareUrl.includes('utm_source=')
+    ? shareUrl
+    : buildAttributedShareUrl('roast_card', shareUrl);
   const score = Math.max(1, Math.min(10, Math.round(stats.drama_score || 5)));
   const lines: string[] = [
     `*🔥 Group Drama Meter: ${score}/10*`,
@@ -31,7 +35,7 @@ export function formatGroupVibeWhatsAppText(
   }
 
   lines.push('');
-  lines.push(`Roast your own group chat 👉 ${shareUrl}`);
+  lines.push(`Roast your own group chat 👉 ${attributedUrl}`);
   return lines.join('\n');
 }
 

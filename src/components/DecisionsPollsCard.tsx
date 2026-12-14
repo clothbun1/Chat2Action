@@ -53,28 +53,28 @@ export function DecisionsPollsCard({
     <section
       id="decisions-polls"
       aria-label="Decisions and Unresolved Questions"
-      className={`rounded-[12px] border bg-[#FFFFFF] p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors duration-150 sm:p-6 dark:bg-[#18181B] ${
+      className={`no-print rounded-[12px] border bg-[#FFFFFF] p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors duration-150 sm:p-6 dark:bg-[#1E1D1B] ${
         isGroupModeHighlighted
           ? 'border-[#D97706] ring-1 ring-[#D97706]/30 dark:border-amber-600/70'
-          : 'border-[#E4E2DD] dark:border-[#27272A]'
+          : 'border-[#E4E2DD] dark:border-[#2E2C29]'
       }`}
     >
       {/* Card Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ECEAE4] pb-3.5 dark:border-[#27272A]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ECEAE4] pb-3.5 dark:border-[#2E2C29]">
         <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-[#E4E2DD] bg-[#FDFCFA] text-[#57534E] dark:border-[#27272A] dark:bg-[#121214] dark:text-[#A1A1AA]">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-[#E4E2DD] bg-[#FDFCFA] text-[#57534E] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]">
             <Vote className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A1A1AA]">
+              <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
                 Decisions &amp; Unresolved Questions
               </h2>
-              <span className="inline-flex items-center rounded-[5px] bg-[#F4F3EF] px-2 py-0.5 font-mono text-[11px] font-medium text-[#44403C] tabular-nums whitespace-nowrap dark:bg-[#27272A] dark:text-[#E4E4E7]">
+              <span className="inline-flex items-center rounded-[5px] bg-[#F4F3EF] px-2 py-0.5 font-mono text-[11px] font-medium text-[#44403C] tabular-nums whitespace-nowrap dark:bg-[#272522] dark:text-[#E4E4E7]">
                 {openCountLabel}
               </span>
             </div>
-            <p className="mt-0.5 text-xs text-[#78716C] dark:text-[#A1A1AA]">
+            <p className="mt-0.5 text-xs text-[#78716C] dark:text-[#A8A29E]">
               Turn open debates into ready-to-paste WhatsApp polls to lock final plans.
             </p>
           </div>
@@ -90,7 +90,7 @@ export function DecisionsPollsCard({
                 `Copied all ${decisions.length} WhatsApp polls!`,
               )
             }
-            className="inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#E4E2DD] bg-[#FDFCFA] px-3 py-1 text-xs font-semibold text-[#18181B] whitespace-nowrap transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#27272A] dark:bg-[#121214] dark:text-[#F4F4F5] dark:hover:bg-[#27272A]"
+            className="inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#E4E2DD] bg-[#FDFCFA] px-3 py-1 text-xs font-semibold text-[#18181B] whitespace-nowrap transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
           >
             {copiedKey === 'copy-all-polls' ? (
               <>
@@ -119,27 +119,27 @@ export function DecisionsPollsCard({
           return (
             <article
               key={`${decision.topic}-${idx}`}
-              className="flex flex-col justify-between rounded-[10px] border border-[#E4E2DD] bg-[#FDFCFA] p-4 transition-colors duration-150 dark:border-[#27272A] dark:bg-[#121214]"
+              className="flex flex-col justify-between rounded-[10px] border border-[#E4E2DD] bg-[#FDFCFA] p-4 transition-colors duration-150 dark:border-[#2E2C29] dark:bg-[#141413]"
             >
               <div>
                 {/* 1. Topic & Context */}
                 <div className="space-y-1">
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="text-sm font-bold text-[#18181B] dark:text-[#F4F4F5]">
+                    <h3 className="text-sm font-bold text-[#18181B] dark:text-[#F4F3EF]">
                       {sanitizePollText(decision.topic)}
                     </h3>
-                    <span className="shrink-0 font-mono text-[11px] font-medium text-[#78716C] tabular-nums dark:text-[#A1A1AA]">
+                    <span className="shrink-0 font-mono text-[11px] font-medium text-[#78716C] tabular-nums dark:text-[#A8A29E]">
                       #{idx + 1}
                     </span>
                   </div>
-                  <p className="text-xs leading-relaxed text-[#57534E] dark:text-[#A1A1AA]">
+                  <p className="text-xs leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
                     {sanitizePollText(decision.context)}
                   </p>
                 </div>
 
                 {/* 2. Visual Poll Preview Box */}
-                <div className="mt-3.5 rounded-[8px] border border-[#E4E2DD] bg-white p-3.5 dark:border-[#27272A] dark:bg-[#18181B]">
-                  <p className="text-xs font-semibold text-[#18181B] dark:text-[#F4F4F5]">
+                <div className="mt-3.5 rounded-[8px] border border-[#E4E2DD] bg-white p-3.5 dark:border-[#2E2C29] dark:bg-[#1E1D1B]">
+                  <p className="text-xs font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                     {sanitizePollText(decision.poll_question)}
                   </p>
 
@@ -165,8 +165,8 @@ export function DecisionsPollsCard({
                           }
                           className={`flex min-h-[34px] w-full cursor-pointer items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors ${
                             isSelected
-                              ? 'border-[#15803D] bg-[#F0FDF4] font-semibold text-[#15803D] dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-[#4ADE80]'
-                              : 'border-[#E5E2DC] bg-[#FAF9F6] text-[#18181B] hover:border-[#D6D3CD] hover:bg-white dark:border-[#27272A] dark:bg-[#121214] dark:text-[#E4E4E7] dark:hover:bg-[#18181B]'
+                              ? 'border-[#15803D] bg-[#F0FDF4] font-semibold text-[#15803D] dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-[#22C55E]'
+                              : 'border-[#E4E2DD] bg-[#FAF9F6] text-[#18181B] hover:border-[#D6D3CD] hover:bg-white dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#E4E4E7] dark:hover:bg-[#1E1D1B]'
                           }`}
                         >
                           <span
@@ -174,7 +174,7 @@ export function DecisionsPollsCard({
                             className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
                               isSelected
                                 ? 'border-[#15803D] bg-[#15803D] dark:border-[#16A34A] dark:bg-[#16A34A]'
-                                : 'border-[#D6D3CD] bg-white dark:border-[#3F3F46] dark:bg-[#18181B]'
+                                : 'border-[#D6D3CD] bg-white dark:border-[#3F3F46] dark:bg-[#1E1D1B]'
                             }`}
                           >
                             {isSelected && (
@@ -196,19 +196,19 @@ export function DecisionsPollsCard({
                   onClick={() =>
                     void handleCopy(copyBtnKey, pollText, 'WhatsApp poll copied!')
                   }
-                  className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-white px-3 py-2 text-xs font-semibold text-[#18181B] whitespace-nowrap transition-colors hover:border-[#15803D]/50 hover:bg-[#FAF9F6] hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#F4F4F5] dark:hover:border-emerald-700 dark:hover:text-[#4ADE80]"
+                  className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#E4E2DD] bg-white px-3 py-2 text-xs font-semibold text-[#18181B] whitespace-nowrap transition-colors hover:border-[#15803D]/50 hover:bg-[#FAF9F6] hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF] dark:hover:border-emerald-700 dark:hover:text-[#22C55E]"
                 >
                   {isCopied ? (
                     <>
                       <Check
-                        className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#4ADE80]"
+                        className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]"
                         aria-hidden="true"
                       />
                       <span>Copied!</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="h-3.5 w-3.5 shrink-0 text-[#57534E] dark:text-[#A1A1AA]" aria-hidden="true" />
+                      <Copy className="h-3.5 w-3.5 shrink-0 text-[#57534E] dark:text-[#A8A29E]" aria-hidden="true" />
                       <span>Copy WhatsApp Poll Text</span>
                     </>
                   )}

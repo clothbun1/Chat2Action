@@ -130,12 +130,18 @@
       (function () {
         try {
           var t = localStorage.getItem('chat2action_theme') || localStorage.getItem('chat2action-theme');
+          var resolved =
+            t === 'light' || t === 'dark'
+              ? t
+              : window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light';
           var root = document.documentElement;
           root.classList.remove('light', 'dark', 'rose');
-          if (t === 'light' || t === 'dark' || t === 'rose') {
-            root.classList.add(t);
-          } else {
-            root.classList.add('light');
+          root.classList.add(resolved);
+          var metaTheme = document.querySelector('meta[name="theme-color"]');
+          if (metaTheme) {
+            metaTheme.setAttribute('content', resolved === 'dark' ? '#141413' : '#FAF9F6');
           }
         } catch (e) {}
       })();
@@ -154,7 +160,13 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#FAF9F6] text-[#18181B] antialiased transition-colors duration-200 dark:bg-[#121214] dark:text-[#F4F4F5] rose:bg-[#FAF9F6] rose:text-[#18181B]">
+  <body class="bg-[#FAF9F6] text-[#18181B] antialiased transition-colors duration-200 dark:bg-[#141413] dark:text-[#F4F3EF]">
+    <a
+      href="#main-workspace"
+      class="no-print sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:rounded-md focus:border focus:border-[#E4E2DD] focus:bg-white focus:px-3 focus:py-2 focus:text-xs focus:font-semibold focus:text-[#18181B] focus:shadow-md focus:outline-2 focus:outline-[#15803D] dark:focus:border-[#2E2C29] dark:focus:bg-[#1E1D1B] dark:focus:text-[#F4F3EF]"
+    >
+      Skip to main tool
+    </a>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

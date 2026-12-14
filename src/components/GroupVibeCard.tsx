@@ -43,12 +43,12 @@ export function GroupVibeCard({ stats, onShowToast }: GroupVibeCardProps) {
     <section
       id="group-vibe-roast"
       aria-label="Group Vibe and MVP Stats"
-      className="scroll-mt-20 scroll-mb-28 rounded-[10px] border border-[#27272A] bg-[#18181B] p-5 text-[#F4F4F5] shadow-[0_1px_2px_rgba(24,24,27,0.08)] sm:p-6"
+      className="no-print scroll-mt-20 scroll-mb-28 rounded-[10px] border border-[#2E2C29] bg-[#1E1D1B] p-5 text-[#F4F3EF] shadow-[0_1px_2px_rgba(24,24,27,0.08)] sm:p-6"
     >
       {/* Header Row */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="text-[11px] font-semibold tracking-wide text-[#A1A1AA]">
+          <p className="text-[11px] font-semibold tracking-wide text-[#A8A29E]">
             Friends Gossip Recap · Roast &amp; Drama Meter
           </p>
           <h2 className="mt-0.5 text-lg font-bold tracking-tight text-white">
@@ -63,7 +63,7 @@ export function GroupVibeCard({ stats, onShowToast }: GroupVibeCardProps) {
       </div>
 
       {/* Visual 10-Step Drama Meter Gauge + Verdict */}
-      <div className="mt-4 rounded-lg border border-[#27272A] bg-[#121214] p-4">
+      <div className="mt-4 rounded-lg border border-[#2E2C29] bg-[#141413] p-4">
         <div
           role="meter"
           aria-label="Group Drama Meter"
@@ -75,7 +75,7 @@ export function GroupVibeCard({ stats, onShowToast }: GroupVibeCardProps) {
           {Array.from({ length: 10 }, (_, idx) => {
             const filled = idx < score;
             const toneClass = !filled
-              ? 'bg-[#27272A]'
+              ? 'bg-[#272522]'
               : idx < 4
                 ? 'bg-[#16A34A]'
                 : idx < 7
@@ -107,7 +107,7 @@ export function GroupVibeCard({ stats, onShowToast }: GroupVibeCardProps) {
                 : 'border-amber-500/35';
           const titleColor =
             idx === 0
-              ? 'text-[#4ADE80]'
+              ? 'text-[#22C55E]'
               : idx === 1
                 ? 'text-rose-300'
                 : 'text-amber-300';
@@ -115,14 +115,14 @@ export function GroupVibeCard({ stats, onShowToast }: GroupVibeCardProps) {
           return (
             <article
               key={`${award.title}-${idx}`}
-              className={`flex flex-col justify-between rounded-lg border ${accentBorder} bg-[#121214] p-3.5`}
+              className={`flex flex-col justify-between rounded-lg border ${accentBorder} bg-[#141413] p-3.5`}
             >
               <div>
                 <p className={`text-xs font-bold ${titleColor}`}>{award.title}</p>
                 <p className="mt-1.5 text-sm font-extrabold tracking-tight text-white">
                   {award.winner || 'Mystery Member'}
                 </p>
-                <p className="mt-1 text-xs leading-relaxed text-[#A1A1AA]">{award.reason}</p>
+                <p className="mt-1 text-xs leading-relaxed text-[#A8A29E]">{award.reason}</p>
               </div>
             </article>
           );
@@ -130,8 +130,8 @@ export function GroupVibeCard({ stats, onShowToast }: GroupVibeCardProps) {
       </div>
 
       {/* Footer: Viral Watermark + Share & Download Actions */}
-      <div className="mt-5 flex flex-col gap-3 border-t border-[#27272A] pt-4 sm:flex-row sm:items-center sm:justify-between">
-        <p className="font-mono text-[11px] text-[#A1A1AA]">
+      <div className="mt-5 flex flex-col gap-3 border-t border-[#2E2C29] pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="font-mono text-[11px] text-[#A8A29E]">
           Analyzed by Chat2Action · {brandHost}
         </p>
 
@@ -157,7 +157,7 @@ export function GroupVibeCard({ stats, onShowToast }: GroupVibeCardProps) {
             type="button"
             onClick={() => void handleDownloadPng()}
             disabled={isExportingPng}
-            className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#3F3F46] bg-[#27272A] px-4 py-2 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:border-[#52525B] hover:bg-[#3F3F46] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-60"
+            className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#3F3F46] bg-[#272522] px-4 py-2 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:border-[#52525B] hover:bg-[#3F3F46] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-60"
           >
             {isExportingPng ? (
               <>
@@ -166,7 +166,7 @@ export function GroupVibeCard({ stats, onShowToast }: GroupVibeCardProps) {
               </>
             ) : savedPng ? (
               <>
-                <Check className="h-3.5 w-3.5 shrink-0 text-[#4ADE80]" aria-hidden="true" />
+                <Check className="h-3.5 w-3.5 shrink-0 text-[#22C55E]" aria-hidden="true" />
                 <span>Saved Story Card!</span>
               </>
             ) : (

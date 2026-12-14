@@ -1,5 +1,3 @@
-import { ChevronDown } from 'lucide-react';
-
 const FAQ_ITEMS = [
   {
     question: 'How do I convert a WhatsApp .opus or .m4a voice note into tasks?',
@@ -28,36 +26,45 @@ export function FaqSection() {
     <section
       id="faq"
       aria-labelledby="faq-heading"
-      className="mx-auto mt-10 max-w-[780px] scroll-mt-20"
+      className="no-print mx-auto mt-10 max-w-[780px] scroll-mt-20"
     >
       <div>
         <h2
           id="faq-heading"
-          className="text-base font-bold tracking-tight text-[#18181B] dark:text-[#F4F4F5]"
+          className="text-base font-bold tracking-tight text-[#18181B] dark:text-[#F4F3EF]"
         >
           Frequently asked questions
         </h2>
-        <p className="mt-0.5 text-xs text-[#57534E] dark:text-[#A1A1AA]">
+        <p className="mt-0.5 text-xs text-[#57534E] dark:text-[#A8A29E]">
           Answers about voice notes, zero-server privacy, Hinglish &amp; ₹ splits, and exports.
         </p>
       </div>
 
-      <div className="mt-3 divide-y divide-[#E5E2DC] rounded-[10px] border border-[#E5E2DC] bg-white shadow-[0_1px_2px_rgba(24,24,27,0.04)] dark:divide-[#27272A] dark:border-[#27272A] dark:bg-[#18181B]">
+      <div className="mt-3 space-y-2">
         {FAQ_ITEMS.map((item) => (
-          <details key={item.question} className="group px-4 py-3.5">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-left text-sm font-semibold text-[#18181B] transition-colors hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#F4F4F5] dark:hover:text-[#4ADE80]">
+          <details
+            key={item.question}
+            className="group rounded-[10px] border border-[#E4E2DD] bg-white shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
+          >
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-[10px] px-4 py-3.5 text-left text-sm font-semibold text-[#18181B] transition-colors hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#F4F3EF] dark:hover:text-[#22C55E] [&::-webkit-details-marker]:hidden">
               <span>{item.question}</span>
-              <ChevronDown
-                className="h-4 w-4 shrink-0 text-[#57534E] transition-transform duration-200 group-open:rotate-180 dark:text-[#A1A1AA]"
+              <span
                 aria-hidden="true"
-              />
+                className="relative flex h-4 w-4 shrink-0 items-center justify-center text-[#57534E] transition-transform duration-200 group-open:rotate-180 dark:text-[#A8A29E]"
+              >
+                <span className="h-[1.5px] w-3 rounded-full bg-current" />
+                <span className="absolute h-3 w-[1.5px] rounded-full bg-current transition-all duration-200 group-open:rotate-90 group-open:opacity-0" />
+              </span>
             </summary>
-            <p className="mt-2 pr-6 text-xs leading-relaxed text-[#57534E] sm:text-sm dark:text-[#A1A1AA]">
-              {item.answer}
-            </p>
+            <div className="border-t border-[#E4E2DD]/70 px-4 pt-2.5 pb-3.5 dark:border-[#2E2C29]">
+              <p className="pr-4 text-xs leading-relaxed text-[#57534E] sm:text-sm dark:text-[#A8A29E]">
+                {item.answer}
+              </p>
+            </div>
           </details>
         ))}
       </div>
     </section>
   );
 }
+

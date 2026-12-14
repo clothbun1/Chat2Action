@@ -34,18 +34,18 @@ export function ExportGuideSection({ onGoToUpload }: ExportGuideSectionProps) {
     <section
       id="export-guide"
       aria-labelledby="export-guide-heading"
-      className="mx-auto mt-10 max-w-[780px] scroll-mt-20"
+      className="no-print mx-auto mt-10 max-w-[780px] scroll-mt-20"
     >
-      <div className="rounded-[10px] border border-[#E5E2DC] bg-white p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] dark:border-[#27272A] dark:bg-[#18181B]">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E2DC] pb-3.5 dark:border-[#27272A]">
+      <div className="rounded-[10px] border border-[#E4E2DD] bg-white p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] dark:border-[#2E2C29] dark:bg-[#1E1D1B]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E4E2DD] pb-3.5 dark:border-[#2E2C29]">
           <div>
             <h2
               id="export-guide-heading"
-              className="text-base font-bold tracking-tight text-[#18181B] dark:text-[#F4F4F5]"
+              className="text-base font-bold tracking-tight text-[#18181B] dark:text-[#F4F3EF]"
             >
               How to export a WhatsApp group chat
             </h2>
-            <p className="mt-0.5 text-xs text-[#57534E] dark:text-[#A1A1AA]">
+            <p className="mt-0.5 text-xs text-[#57534E] dark:text-[#A8A29E]">
               Download the lightweight .txt file in 3 taps and drop it into the box above.
             </p>
           </div>
@@ -63,27 +63,27 @@ export function ExportGuideSection({ onGoToUpload }: ExportGuideSectionProps) {
           </a>
         </div>
 
-        <ol className="mt-4 divide-y divide-[#E5E2DC] dark:divide-[#27272A]">
+        <ol className="mt-4 divide-y divide-[#E4E2DD] dark:divide-[#2E2C29]">
           {EXPORT_STEPS.map((step) => (
             <li
               key={step.number}
               className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex items-start gap-3">
-                <span className="inline-flex h-6 min-w-[1.75rem] shrink-0 items-center justify-center rounded-md border border-[#E5E2DC] bg-[#FAF9F6] font-mono text-[11px] font-bold text-[#15803D] tabular-nums dark:border-[#27272A] dark:bg-[#121214] dark:text-[#4ADE80]">
+                <span className="inline-flex h-6 min-w-[1.75rem] shrink-0 items-center justify-center rounded-md border border-[#E4E2DD] bg-[#FAF9F6] font-mono text-[11px] font-bold text-[#15803D] tabular-nums dark:border-[#2E2C29] dark:bg-[#272522] dark:text-[#22C55E]">
                   {step.number}
                 </span>
                 <div>
-                  <h3 className="text-sm font-semibold text-[#18181B] dark:text-[#F4F4F5]">
+                  <h3 className="text-sm font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                     {step.title}
                   </h3>
-                  <p className="mt-0.5 text-xs leading-relaxed text-[#57534E] dark:text-[#A1A1AA]">
+                  <p className="mt-0.5 text-xs leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
                     {step.description}
                   </p>
                 </div>
               </div>
 
-              <div className="w-full shrink-0 overflow-hidden rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] sm:w-44 dark:border-[#27272A] dark:bg-[#121214]">
+              <div className="w-full shrink-0 overflow-hidden rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] sm:w-44 dark:border-[#2E2C29] dark:bg-[#141413]">
                 <img
                   src={step.image}
                   alt={step.alt}

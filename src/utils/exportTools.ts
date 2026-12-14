@@ -1,4 +1,5 @@
 import type { ExtractedTask, ExtractionResult, KeyDateEvent } from '../types';
+import { buildAttributedShareUrl } from './attribution';
 import { parseIndianDateString } from './temporal';
 
 export async function copyToClipboard(text: string): Promise<boolean> {
@@ -213,6 +214,7 @@ export function formatChecklistForWhatsApp(result: ExtractionResult): string {
   lines.push('');
   lines.push('---------------------------');
   lines.push('_Generated via Chat2Action_');
+  lines.push(buildAttributedShareUrl('summary_footer'));
 
   return lines.join('\n');
 }

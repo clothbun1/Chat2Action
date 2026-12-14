@@ -58,6 +58,7 @@ import {
   sliceWhatsAppExport,
 } from './utils/chatExportSlicer';
 import { redactSensitiveInfo } from './utils/piiRedactor';
+import { captureInitialUtmAttribution } from './utils/attribution';
 
 const SESSION_STORAGE_KEY = 'chat2action_session_id';
 const TEMP_GEMINI_KEY_SESSION_STORAGE = 'chat2action_temp_gemini_key';
@@ -131,6 +132,7 @@ function getInitialRouteResolution() {
 }
 
 export default function App() {
+  useState(() => captureInitialUtmAttribution());
   const [initialResolution] = useState(() => getInitialRouteResolution());
 
   const [theme, setTheme] = useState<AppTheme>(() => {
@@ -139,11 +141,17 @@ export default function App() {
       const saved =
         window.localStorage.getItem('chat2action_theme') ||
         window.localStorage.getItem('chat2action-theme');
-      if (saved === 'dark') {
-        return 'dark';
+      if (saved === 'dark' || saved === 'light') {
+        return saved;
       }
     } catch {
       // Ignore storage access errors
+    }
+    if (
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches
+    ) {
+      return 'dark';
     }
     return 'light';
   });
@@ -186,6 +194,8 @@ export default function App() {
   const [activeHistoryId, setActiveHistoryId] = useState<string | null>(null);
   const [recentHistory, setRecentHistory] = useState<RecentHistoryEntry[]>(() => loadRecentHistory());
   const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false);
+  const [isResetConfirmOpen, setIsResetConfirmOpen] = useState<boolean>(false);
+  const [showBackToTop, setShowBackToTop] = useState<boolean>(false);
   const [activeSection, setActiveSection] = useState<NavSectionId>('voice-note');
   const [highlightedSection, setHighlightedSection] = useState<NavSectionId | null>(null);
   const [navToast, setNavToast] = useState<{
@@ -205,7 +215,7 @@ export default function App() {
     if (themeColorMeta) {
       themeColorMeta.setAttribute(
         'content',
-        theme === 'dark' ? '#121214' : '#FAF9F6',
+        theme === 'dark' ? '#141413' : '#FAF9F6',
       );
     }
     try {
@@ -214,6 +224,27 @@ export default function App() {
       // Ignore storage quota or private browsing errors
     }
   }, [theme]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onScroll = () => {
+      setShowBackToTop(window.scrollY > 400);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!isResetConfirmOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsResetConfirmOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isResetConfirmOpen]);
 
   useEffect(() => {
     return () => {
@@ -418,6 +449,7 @@ export default function App() {
     if (selectedAudio?.url) {
       URL.revokeObjectURL(selectedAudio.url);
     }
+    setIsResetConfirmOpen(false);
     setResult(null);
     setActiveHistoryId(null);
     setLastExtractionInput(null);
@@ -436,6 +468,14 @@ export default function App() {
       const textarea = document.getElementById('chat-input-textarea') as HTMLTextAreaElement | null;
       textarea?.focus({ preventScroll: true });
     });
+  };
+
+  const handleRequestReset = () => {
+    if (result !== null) {
+      setIsResetConfirmOpen(true);
+      return;
+    }
+    handleResetWorkspace();
   };
 
   const handleSelectHistoryEntry = (entry: RecentHistoryEntry) => {
@@ -1450,13 +1490,13 @@ export default function App() {
   return (
     <div
       id="top"
-      className="relative flex min-h-screen flex-col bg-[#FAF9F6] text-[#18181B] transition-colors duration-200 dark:bg-[#121214] dark:text-[#F4F4F5]"
+      className="relative flex min-h-screen flex-col bg-[#FAF9F6] text-[#18181B] transition-colors duration-200 dark:bg-[#141413] dark:text-[#F4F3EF]"
     >
       <Header
         theme={theme}
         onSelectTheme={setTheme}
         hasResult={Boolean(result)}
-        onReset={handleResetWorkspace}
+        onReset={handleRequestReset}
         onLogoClick={handleLogoClick}
         historyCount={recentHistory.length}
         onOpenHistory={() => setIsHistoryOpen(true)}
@@ -1464,10 +1504,10 @@ export default function App() {
 
       <main className="relative z-10 mx-auto w-full max-w-[780px] flex-1 px-4 pt-6 pb-[env(safe-area-inset-bottom)] sm:px-6 sm:pt-8">
         {/* Asymmetric Left-Aligned Hero Lead-in above centered 780px workspace */}
-        <section aria-label="Workspace overview" className="mb-5 text-left sm:mb-6">
-          <h1 className="text-xl font-bold tracking-tight text-[#18181B] sm:text-2xl dark:text-[#F4F4F5]">
+        <section aria-label="Workspace overview" className="no-print mb-5 text-left sm:mb-6">
+          <h1 className="text-xl font-bold tracking-tight text-[#18181B] sm:text-2xl dark:text-[#F4F3EF]">
             {SEO_ROUTES[activeRoutePath].h1Lead}
-            <span className="relative inline-block text-[#15803D] dark:text-[#4ADE80]">
+            <span className="relative inline-block text-[#15803D] dark:text-[#22C55E]">
               {SEO_ROUTES[activeRoutePath].h1Highlight}
               <svg
                 viewBox="0 0 180 12"
@@ -1481,81 +1521,96 @@ export default function App() {
                   strokeWidth="3"
                   strokeLinecap="round"
                   fill="none"
-                  className="dark:stroke-[#4ADE80]"
+                  className="dark:stroke-[#22C55E]"
                 />
               </svg>
             </span>
           </h1>
-          <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#57534E] sm:text-sm dark:text-[#A1A1AA]">
+          <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#57534E] sm:text-sm dark:text-[#A8A29E]">
             {SEO_ROUTES[activeRoutePath].subtitle}
           </p>
-          <PrivacyShieldBadge align="left" />
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <PrivacyShieldBadge align="left" />
+            {activeRoutePath !== '/' && (
+              <span className="mt-2 font-mono text-xs text-[#57534E] dark:text-[#A8A29E]">
+                Updated Dec 2026
+              </span>
+            )}
+          </div>
         </section>
 
         {/* Centered Focused Input Workspace (max-width: 780px) */}
-        <div
-          id="voice-note"
-          className="mx-auto max-w-[780px] scroll-mt-20 scroll-mb-28"
+        <section
+          id="main-workspace"
+          tabIndex={-1}
+          aria-label="WhatsApp input workspace"
+          className="no-print mx-auto max-w-[780px] scroll-mt-20 outline-none"
         >
-          <InputPanel
-            mode={mode}
-            onModeChange={handleModeChange}
-            contextHint={contextHint}
-            onContextHintChange={handleContextHintChange}
-            dialectPreset={dialectPreset}
-            onDialectPresetChange={setDialectPreset}
-            includeNativeScript={includeNativeScript}
-            onIncludeNativeScriptChange={setIncludeNativeScript}
-            chatText={chatText}
-            onChatTextChange={setChatText}
-            selectedAudio={selectedAudio}
-            onSelectAudio={setSelectedAudio}
-            attachedImages={attachedImages}
-            onAttachedImagesChange={setAttachedImages}
-            isLoading={isLoading}
-            errorMessage={errorMessage}
-            errorTone={errorTone}
-            onDismissError={() => setErrorMessage(null)}
-            onReportError={(msg, tone) => {
-              setErrorTone(tone ?? 'error');
-              setErrorMessage(msg);
-            }}
-            onExtract={() => void runExtraction()}
-            onNotify={(msg) => showNavToast(msg)}
-            onAutoCleaned={(rawBefore, toastMsg) => {
-              showNavToast(
-                toastMsg || 'Cleaned WhatsApp timestamps automatically (saved tokens!)',
-                {
-                  undoLabel: 'Undo Clean',
-                  onUndo: () => {
-                    setMode('text');
-                    setChatText(rawBefore);
+          <div
+            id="voice-note"
+            className="scroll-mt-20 scroll-mb-28"
+          >
+            <InputPanel
+              mode={mode}
+              onModeChange={handleModeChange}
+              contextHint={contextHint}
+              onContextHintChange={handleContextHintChange}
+              dialectPreset={dialectPreset}
+              onDialectPresetChange={setDialectPreset}
+              includeNativeScript={includeNativeScript}
+              onIncludeNativeScriptChange={setIncludeNativeScript}
+              chatText={chatText}
+              onChatTextChange={setChatText}
+              selectedAudio={selectedAudio}
+              onSelectAudio={setSelectedAudio}
+              attachedImages={attachedImages}
+              onAttachedImagesChange={setAttachedImages}
+              isLoading={isLoading}
+              errorMessage={errorMessage}
+              errorTone={errorTone}
+              onDismissError={() => setErrorMessage(null)}
+              onReportError={(msg, tone) => {
+                setErrorTone(tone ?? 'error');
+                setErrorMessage(msg);
+              }}
+              onExtract={() => void runExtraction()}
+              onNotify={(msg) => showNavToast(msg)}
+              onAutoCleaned={(rawBefore, toastMsg) => {
+                showNavToast(
+                  toastMsg || 'Cleaned WhatsApp timestamps automatically (saved tokens!)',
+                  {
+                    undoLabel: 'Undo Clean',
+                    onUndo: () => {
+                      setMode('text');
+                      setChatText(rawBefore);
+                    },
                   },
-                },
-              );
-            }}
-            maskPiiEnabled={maskPiiEnabled}
-            onMaskPiiEnabledChange={setMaskPiiEnabled}
-            outputLanguage={outputLanguage}
-            onOutputLanguageChange={setOutputLanguage}
-            hasExistingResult={Boolean(result)}
-            resultOutputLanguage={result?.output_language ?? null}
-            onReextractInLanguage={handleReextractInLanguage}
-            isHighlighted={highlightedSection === 'voice-note'}
-            showApiKeyFallback={showApiKeyFallback}
-            tempApiKey={tempApiKey}
-            onTempApiKeyChange={(nextVal) => {
-              setTempApiKey(nextVal);
-              writeSessionTempApiKey(nextVal);
-            }}
-            onRetryWithTempApiKey={(keyToTest) => {
-              const trimmed = keyToTest.trim();
-              setTempApiKey(trimmed);
-              writeSessionTempApiKey(trimmed);
-              void runExtraction({ overrideApiKey: trimmed });
-            }}
-          />
-        </div>
+                );
+              }}
+              maskPiiEnabled={maskPiiEnabled}
+              onMaskPiiEnabledChange={setMaskPiiEnabled}
+              outputLanguage={outputLanguage}
+              onOutputLanguageChange={setOutputLanguage}
+              hasExistingResult={Boolean(result)}
+              onRequestResetWorkspace={handleRequestReset}
+              resultOutputLanguage={result?.output_language ?? null}
+              onReextractInLanguage={handleReextractInLanguage}
+              isHighlighted={highlightedSection === 'voice-note'}
+              showApiKeyFallback={showApiKeyFallback}
+              tempApiKey={tempApiKey}
+              onTempApiKeyChange={(nextVal) => {
+                setTempApiKey(nextVal);
+                writeSessionTempApiKey(nextVal);
+              }}
+              onRetryWithTempApiKey={(keyToTest) => {
+                const trimmed = keyToTest.trim();
+                setTempApiKey(trimmed);
+                writeSessionTempApiKey(trimmed);
+                void runExtraction({ overrideApiKey: trimmed });
+              }}
+            />
+          </div>
+        </section>
 
         {/* Structured Results Workspace */}
         {(isLoading || result) && (
@@ -1600,31 +1655,36 @@ export default function App() {
         {/* Maker's Note */}
         <section
           aria-labelledby="makers-note-heading"
-          className="mx-auto mt-10 max-w-[780px] rounded-[10px] border border-[#E5E2DC] bg-white p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] sm:p-6 dark:border-[#27272A] dark:bg-[#18181B]"
+          className="no-print mx-auto mt-10 max-w-[780px] rounded-[10px] border border-[#E4E2DD] bg-white p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] sm:p-6 dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
         >
           <h2
             id="makers-note-heading"
-            className="text-base font-bold tracking-tight text-[#18181B] dark:text-[#F4F4F5]"
+            className="text-base font-bold tracking-tight text-[#18181B] dark:text-[#F4F3EF]"
           >
             Why I built this
           </h2>
-          <p className="mt-2 text-sm leading-relaxed text-[#57534E] dark:text-[#A1A1AA]">
+          <p className="mt-2 text-sm leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
             I built Chat2Action because I kept missing deadlines, train timings, and bill splits buried inside 300-message family, trip, and work WhatsApp groups. Existing tools either required an account login, stored personal chats on their servers, or failed completely on Hinglish voice notes. This runs straight in your browser with zero sign-up—paste your chat, grab your tasks, and get back to your day.
           </p>
         </section>
       </main>
 
-      <footer className="relative z-10 mx-auto mt-12 w-full max-w-[780px] border-t border-[#E5E2DC] px-4 pt-6 pb-28 text-xs text-[#57534E] sm:px-6 md:pb-12 dark:border-[#27272A] dark:text-[#A1A1AA]">
+      <footer className="no-print relative z-10 mx-auto mt-12 w-full max-w-[780px] border-t border-[#E4E2DD] px-4 pt-6 pb-28 text-xs text-[#57534E] sm:px-6 md:pb-12 dark:border-[#2E2C29] dark:text-[#A8A29E]">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-center sm:text-left">
-            <strong className="font-semibold text-[#18181B] dark:text-[#F4F4F5]">
-              Chat2Action
-            </strong>{' '}
-            · Runs in your browser — nothing stored on our servers
-          </p>
+          <div className="space-y-1 text-center sm:text-left">
+            <p>
+              <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">
+                Chat2Action
+              </strong>{' '}
+              · Runs in your browser — nothing stored on our servers
+            </p>
+            <p className="font-mono text-xs text-[#57534E] dark:text-[#A8A29E]">
+              Updated Dec 2026
+            </p>
+          </div>
 
           <div className="flex flex-col items-center gap-2 sm:items-end">
-            <span className="text-[11px] font-semibold tracking-wide text-[#18181B] dark:text-[#F4F4F5]">
+            <span className="text-[11px] font-semibold tracking-wide text-[#18181B] dark:text-[#F4F3EF]">
               Quick Tools
             </span>
             <nav
@@ -1637,7 +1697,7 @@ export default function App() {
                   e.preventDefault();
                   handleSelectRoute('/', 'workspace');
                 }}
-                className="hover:text-[#15803D] hover:underline dark:hover:text-[#4ADE80]"
+                className="hover:text-[#15803D] hover:underline dark:hover:text-[#22C55E]"
               >
                 Home
               </a>
@@ -1647,7 +1707,7 @@ export default function App() {
                   e.preventDefault();
                   handleSelectRoute('/whatsapp-voice-note-to-text', 'workspace');
                 }}
-                className="hover:text-[#15803D] hover:underline dark:hover:text-[#4ADE80]"
+                className="hover:text-[#15803D] hover:underline dark:hover:text-[#22C55E]"
               >
                 Voice Note to Text
               </a>
@@ -1657,7 +1717,7 @@ export default function App() {
                   e.preventDefault();
                   handleSelectRoute('/whatsapp-trip-planner', 'modes');
                 }}
-                className="hover:text-[#15803D] hover:underline dark:hover:text-[#4ADE80]"
+                className="hover:text-[#15803D] hover:underline dark:hover:text-[#22C55E]"
               >
                 Trip Planner
               </a>
@@ -1667,7 +1727,7 @@ export default function App() {
                   e.preventDefault();
                   handleSelectRoute('/whatsapp-khata-split', 'modes');
                 }}
-                className="hover:text-[#15803D] hover:underline dark:hover:text-[#4ADE80]"
+                className="hover:text-[#15803D] hover:underline dark:hover:text-[#22C55E]"
               >
                 Khata Split Calculator
               </a>
@@ -1677,7 +1737,7 @@ export default function App() {
                   e.preventDefault();
                   handleSelectRoute('/whatsapp-chat-summarizer', 'workspace');
                 }}
-                className="hover:text-[#15803D] hover:underline dark:hover:text-[#4ADE80]"
+                className="hover:text-[#15803D] hover:underline dark:hover:text-[#22C55E]"
               >
                 Chat Summarizer
               </a>
@@ -1687,7 +1747,7 @@ export default function App() {
                   e.preventDefault();
                   handleSelectRoute('/whatsapp-vyapar-order', 'modes');
                 }}
-                className="hover:text-[#15803D] hover:underline dark:hover:text-[#4ADE80]"
+                className="hover:text-[#15803D] hover:underline dark:hover:text-[#22C55E]"
               >
                 Vyapar Orders
               </a>
@@ -1697,7 +1757,7 @@ export default function App() {
                   e.preventDefault();
                   handleSelectRoute('/whatsapp-group-roast', 'modes');
                 }}
-                className="hover:text-[#15803D] hover:underline dark:hover:text-[#4ADE80]"
+                className="hover:text-[#15803D] hover:underline dark:hover:text-[#22C55E]"
               >
                 Group Roast
               </a>
@@ -1706,15 +1766,80 @@ export default function App() {
         </div>
       </footer>
 
+      {/* Back to Top Floating Button */}
+      {showBackToTop && (
+        <button
+          type="button"
+          onClick={() => {
+            const workspaceEl = document.getElementById('main-workspace');
+            if (workspaceEl && window.scrollY > 500) {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            } else {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+          }}
+          aria-label="Back to top"
+          className="no-print fixed right-5 bottom-20 z-20 inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-[8px] border border-[#E4E2DD] bg-[#FFFFFF]/95 px-3 py-1.5 font-mono text-xs font-semibold text-[#18181B] shadow-[0_2px_8px_rgba(24,24,27,0.08)] backdrop-blur-xs transition-all hover:border-[#15803D]/40 hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] md:bottom-5 dark:border-[#2E2C29] dark:bg-[#1E1D1B]/95 dark:text-[#F4F3EF] dark:hover:border-[#22C55E]/40 dark:hover:bg-[#272522]"
+        >
+          ↑ Top
+        </button>
+      )}
+
+      {/* Workspace Reset Confirmation Modal */}
+      {isResetConfirmOpen && (
+        <div
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+          onClick={() => setIsResetConfirmOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reset-workspace-title"
+            aria-describedby="reset-workspace-desc"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-[12px] border border-[#E4E2DD] bg-[#FFFFFF] p-5 shadow-xl dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
+          >
+            <h2
+              id="reset-workspace-title"
+              className="text-base font-bold text-[#18181B] dark:text-[#F4F3EF]"
+            >
+              Clear current workspace?
+            </h2>
+            <p
+              id="reset-workspace-desc"
+              className="mt-1.5 text-xs leading-relaxed text-[#57534E] dark:text-[#A8A29E]"
+            >
+              This will remove your current input and extracted summary.
+            </p>
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsResetConfirmOpen(false)}
+                className="inline-flex min-h-[36px] cursor-pointer items-center justify-center rounded-[8px] border border-[#E4E2DD] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-semibold text-[#18181B] transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#272522] dark:text-[#F4F3EF] dark:hover:bg-[#2E2C29]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleResetWorkspace}
+                className="inline-flex min-h-[36px] cursor-pointer items-center justify-center rounded-[8px] bg-[#B91C1C] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#991B1B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B91C1C]"
+              >
+                Yes, Clear All
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Friendly Toast Notification */}
       {navToast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 z-50 mx-auto flex max-w-lg items-center justify-between gap-3 rounded-lg border border-[#27272A] bg-[#18181B] px-4 py-3 text-xs font-medium text-white shadow-[0_4px_16px_rgba(24,24,27,0.16)] md:bottom-6"
+          className="no-print fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 z-50 mx-auto flex max-w-lg items-center justify-between gap-3 rounded-lg border border-[#2E2C29] bg-[#1E1D1B] px-4 py-3 text-xs font-medium text-[#F4F3EF] shadow-[0_4px_16px_rgba(24,24,27,0.16)] md:bottom-6"
         >
           <div className="flex min-w-0 items-center gap-2.5">
-            <Info className="h-4 w-4 shrink-0 text-[#4ADE80]" aria-hidden="true" />
+            <Info className="h-4 w-4 shrink-0 text-[#22C55E]" aria-hidden="true" />
             <span className="leading-snug">{navToast.message}</span>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
@@ -1730,7 +1855,7 @@ export default function App() {
                   setNavToast(null);
                   undoFn?.();
                 }}
-                className="cursor-pointer rounded-md border border-[#4ADE80]/40 bg-[#15803D]/30 px-2.5 py-1 text-[11px] font-semibold text-[#4ADE80] whitespace-nowrap transition-colors hover:bg-[#15803D]/50"
+                className="cursor-pointer rounded-md border border-[#22C55E]/40 bg-[#15803D]/30 px-2.5 py-1 text-[11px] font-semibold text-[#22C55E] whitespace-nowrap transition-colors hover:bg-[#15803D]/50"
               >
                 {navToast.undoLabel || 'Undo'}
               </button>
@@ -1745,7 +1870,7 @@ export default function App() {
                 setNavToast(null);
               }}
               aria-label="Dismiss message"
-              className="shrink-0 cursor-pointer rounded-md p-1 text-slate-300 transition-colors hover:bg-slate-800 hover:text-white dark:hover:bg-slate-700"
+              className="shrink-0 cursor-pointer rounded-md p-1 text-[#A8A29E] transition-colors hover:bg-[#272522] hover:text-[#F4F3EF]"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>

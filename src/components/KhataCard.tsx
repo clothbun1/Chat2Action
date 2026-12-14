@@ -61,26 +61,26 @@ function getTypeLabel(type: PaymentTransactionType): { label: string; classes: s
       return {
         label: 'Split',
         classes:
-          'border-[#E4E2DD] bg-white text-[#15803D] dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#4ADE80]',
+          'border-[#E4E2DD] bg-white text-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#22C55E]',
       };
     case 'advance':
       return {
         label: 'Advance',
         classes:
-          'border-[#E4E2DD] bg-white text-[#57534E] dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#D4D4D8]',
+          'border-[#E4E2DD] bg-white text-[#57534E] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#D4D4D8]',
       };
     case 'reimbursement':
       return {
         label: 'Reimburse',
         classes:
-          'border-[#E4E2DD] bg-white text-[#57534E] dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#D4D4D8]',
+          'border-[#E4E2DD] bg-white text-[#57534E] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#D4D4D8]',
       };
     case 'direct_bill':
     default:
       return {
         label: 'Bill',
         classes:
-          'border-[#E4E2DD] bg-white text-[#57534E] dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#D4D4D8]',
+          'border-[#E4E2DD] bg-white text-[#57534E] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#D4D4D8]',
       };
   }
 }
@@ -538,24 +538,24 @@ export function KhataCard({
       <section
         id="khata-upi"
         aria-label="Khata and ₹ Splits"
-        className={`scroll-mt-20 scroll-mb-28 flex h-full flex-col overflow-hidden rounded-[12px] border bg-[#FFFFFF] shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors duration-200 dark:bg-[#18181B] ${
+        className={`scroll-mt-20 scroll-mb-28 flex h-full flex-col overflow-hidden rounded-[12px] border bg-[#FFFFFF] shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors duration-200 dark:bg-[#1E1D1B] ${
           isHighlighted
             ? 'border-[#15803D] ring-2 ring-[#15803D]/25 dark:border-[#22C55E] dark:ring-[#22C55E]/25'
-            : 'border-[#E4E2DD] dark:border-[#27272A]'
+            : 'border-[#E4E2DD] dark:border-[#2E2C29]'
         }`}
       >
         {/* Stationery Ledger Header */}
-        <div className="border-b border-[#ECEAE4] bg-[#FDFCFA] px-5 py-4 transition-colors duration-200 dark:border-[#27272A] dark:bg-[#121214]">
+        <div className="border-b border-[#ECEAE4] bg-[#FDFCFA] px-5 py-4 transition-colors duration-200 dark:border-[#2E2C29] dark:bg-[#141413]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-[#E4E2DD] bg-white text-[#15803D] dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#4ADE80]">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-[#E4E2DD] bg-white text-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#22C55E]">
                 <IndianRupee className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               <div>
-                <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A1A1AA]">
+                <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
                   Khata &amp; ₹ Splits
                 </h2>
-                <p className="mt-0.5 text-xs text-[#78716C] dark:text-[#A1A1AA]">
+                <p className="mt-0.5 text-xs text-[#78716C] dark:text-[#A8A29E]">
                   Itemized exclusions, unequal splits &amp; minimum UPI settlements
                 </p>
               </div>
@@ -566,32 +566,32 @@ export function KhataCard({
                 <button
                   type="button"
                   onClick={onLoadSampleSplit}
-                  className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#E4E2DD] bg-white px-2.5 py-1 text-xs font-medium text-[#44403C] whitespace-nowrap transition-colors hover:border-[#D6D3CD] hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#E4E4E7]"
+                  className="no-print inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#E4E2DD] bg-white px-2.5 py-1 text-xs font-medium text-[#44403C] whitespace-nowrap transition-colors hover:border-[#D6D3CD] hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#E4E4E7]"
                 >
-                  <FlaskConical className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#4ADE80]" aria-hidden="true" />
+                  <FlaskConical className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
                   <span>Sample Split</span>
                 </button>
               )}
 
               {hasAnyKhataData ? (
-                <div className="flex items-center gap-3 rounded-[7px] border border-[#E4E2DD] bg-white px-3 py-1 dark:border-[#27272A] dark:bg-[#18181B]">
+                <div className="flex items-center gap-3 rounded-[7px] border border-[#E4E2DD] bg-white px-3 py-1 dark:border-[#2E2C29] dark:bg-[#1E1D1B]">
                   <div>
-                    <span className="block font-mono text-[10px] font-medium uppercase tracking-wider text-[#78716C] dark:text-[#A1A1AA]">
+                    <span className="block font-mono text-[10px] font-medium uppercase tracking-wider text-[#78716C] dark:text-[#A8A29E]">
                       Total Spend
                     </span>
-                    <span className="font-mono text-sm font-bold text-[#15803D] tabular-nums dark:text-[#4ADE80]">
+                    <span className="font-mono text-sm font-bold text-[#15803D] tabular-nums dark:text-[#22C55E]">
                       {formatInrAmount(ledger.totalGroupSpendInr)}
                     </span>
                   </div>
 
                   {ledger.perPersonFairShareInr !== null && ledger.participantsAll.length > 1 && (
                     <>
-                      <span className="h-6 w-px bg-[#ECEAE4] dark:bg-[#27272A]" aria-hidden="true" />
+                      <span className="h-6 w-px bg-[#ECEAE4] dark:bg-[#272522]" aria-hidden="true" />
                       <div>
-                        <span className="block font-mono text-[10px] font-medium uppercase tracking-wider text-[#78716C] dark:text-[#A1A1AA]">
+                        <span className="block font-mono text-[10px] font-medium uppercase tracking-wider text-[#78716C] dark:text-[#A8A29E]">
                           Fair Share ({ledger.participantsAll.length})
                         </span>
-                        <span className="font-mono text-sm font-semibold text-[#18181B] tabular-nums dark:text-[#F4F4F5]">
+                        <span className="font-mono text-sm font-semibold text-[#18181B] tabular-nums dark:text-[#F4F3EF]">
                           {formatInrAmount(ledger.perPersonFairShareInr)}/ea
                         </span>
                       </div>
@@ -599,7 +599,7 @@ export function KhataCard({
                   )}
                 </div>
               ) : (
-                <span className="rounded-[5px] border border-[#E4E2DD] bg-white px-2 py-0.5 font-mono text-xs font-semibold text-[#57534E] tabular-nums dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#A1A1AA]">
+                <span className="rounded-[5px] border border-[#E4E2DD] bg-white px-2 py-0.5 font-mono text-xs font-semibold text-[#57534E] tabular-nums dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E]">
                   ₹0
                 </span>
               )}
@@ -607,11 +607,11 @@ export function KhataCard({
           </div>
 
           {effectiveKhata.settlement_summary ? (
-            <p className="mt-2.5 text-xs leading-relaxed text-[#57534E] dark:text-[#A1A1AA]">
+            <p className="mt-2.5 text-xs leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
               {effectiveKhata.settlement_summary}
             </p>
           ) : !hasAnyKhataData ? (
-            <p className="mt-2.5 text-xs leading-relaxed text-[#57534E] dark:text-[#A1A1AA]">
+            <p className="mt-2.5 text-xs leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
               No expenses, splits, vendor advances, or UPI requests were detected in this chat.
             </p>
           ) : null}
@@ -622,29 +622,29 @@ export function KhataCard({
           <div className="flex-1">
             {/* 1. Who Paid What (Ledger Section) */}
             <div className="px-5 py-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#ECEAE4] pb-2.5 dark:border-[#27272A]">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#ECEAE4] pb-2.5 dark:border-[#2E2C29]">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A1A1AA]">
+                  <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
                     Who Paid What
                   </h3>
-                  <span className="rounded-[5px] bg-[#F4F3EF] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[#57534E] tabular-nums dark:bg-[#27272A] dark:text-[#A1A1AA]">
+                  <span className="rounded-[5px] bg-[#F4F3EF] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[#57534E] tabular-nums dark:bg-[#272522] dark:text-[#A8A29E]">
                     {ledger.normalizedExpenses.length}{' '}
                     {ledger.normalizedExpenses.length === 1 ? 'entry' : 'entries'}
                   </span>
                   {ledger.participantsAll.length > 0 && (
-                    <span className="inline-flex items-center gap-1 text-xs text-[#78716C] dark:text-[#A1A1AA]">
+                    <span className="inline-flex items-center gap-1 text-xs text-[#78716C] dark:text-[#A8A29E]">
                       <Users className="h-3 w-3 shrink-0" aria-hidden="true" />
                       <span>{ledger.participantsAll.join(', ')}</span>
                     </span>
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="no-print flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => setIsAddPersonOpen((prev) => !prev)}
                     aria-expanded={isAddPersonOpen}
-                    className="inline-flex min-h-[30px] cursor-pointer items-center gap-1 rounded-[6px] border border-[#E4E2DD] bg-[#FDFCFA] px-2.5 py-1 text-xs font-medium text-[#44403C] whitespace-nowrap transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#27272A] dark:bg-[#121214] dark:text-[#E4E4E7] dark:hover:bg-[#27272A]"
+                    className="inline-flex min-h-[30px] cursor-pointer items-center gap-1 rounded-[6px] border border-[#E4E2DD] bg-[#FDFCFA] px-2.5 py-1 text-xs font-medium text-[#44403C] whitespace-nowrap transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#E4E4E7] dark:hover:bg-[#272522]"
                   >
                     <UserPlus className="h-3 w-3 shrink-0 text-[#57534E]" aria-hidden="true" />
                     <span>+ Add Person</span>
@@ -654,7 +654,7 @@ export function KhataCard({
                     type="button"
                     onClick={handleOpenAddExpense}
                     aria-expanded={isAddExpenseOpen}
-                    className="inline-flex min-h-[30px] cursor-pointer items-center gap-1 rounded-[6px] border border-[#E4E2DD] bg-[#F2F8F3] px-2.5 py-1 text-xs font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:border-[#15803D]/35 hover:bg-[#DCFCE7]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-[#4ADE80]"
+                    className="inline-flex min-h-[30px] cursor-pointer items-center gap-1 rounded-[6px] border border-[#E4E2DD] bg-[#F2F8F3] px-2.5 py-1 text-xs font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:border-[#15803D]/35 hover:bg-[#DCFCE7]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-[#22C55E]"
                   >
                     <Plus className="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span>+ Add Expense</span>
@@ -666,7 +666,7 @@ export function KhataCard({
               {isAddPersonOpen && (
                 <form
                   onSubmit={handleSubmitAddPerson}
-                  className="mb-3 flex flex-col gap-2 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3 sm:flex-row sm:items-center dark:border-[#27272A] dark:bg-[#121214]"
+                  className="no-print mb-3 flex flex-col gap-2 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3 sm:flex-row sm:items-center dark:border-[#2E2C29] dark:bg-[#141413]"
                 >
                   <input
                     type="text"
@@ -674,7 +674,7 @@ export function KhataCard({
                     onChange={(e) => setNewPersonName(e.target.value)}
                     placeholder="Person name (e.g. Rohan)"
                     aria-label="Person name"
-                    className="min-h-[38px] flex-1 rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#F4F4F5]"
+                    className="min-h-[38px] flex-1 rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
                   />
                   <input
                     type="text"
@@ -682,7 +682,7 @@ export function KhataCard({
                     onChange={(e) => setNewPersonUpi(e.target.value)}
                     placeholder="Optional UPI ID (e.g. rohan@ybl)"
                     aria-label="Optional UPI ID"
-                    className="min-h-[38px] flex-1 rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 font-mono text-xs text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:outline-none dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#F4F4F5]"
+                    className="min-h-[38px] flex-1 rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 font-mono text-xs text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
                   />
                   <div className="flex items-center gap-1.5">
                     <button
@@ -694,7 +694,7 @@ export function KhataCard({
                     <button
                       type="button"
                       onClick={() => setIsAddPersonOpen(false)}
-                      className="min-h-[38px] cursor-pointer rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs font-medium text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#A1A1AA]"
+                      className="min-h-[38px] cursor-pointer rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs font-medium text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E]"
                     >
                       Cancel
                     </button>
@@ -706,7 +706,7 @@ export function KhataCard({
               {isAddExpenseOpen && (
                 <form
                   onSubmit={handleSubmitManualExpense}
-                  className="mb-3 space-y-2.5 rounded-lg border border-[#15803D]/25 bg-[#FAF9F6] p-3.5 dark:border-emerald-900/50 dark:bg-[#121214]"
+                  className="no-print mb-3 space-y-2.5 rounded-lg border border-[#15803D]/25 bg-[#FAF9F6] p-3.5 dark:border-emerald-900/50 dark:bg-[#141413]"
                 >
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <input
@@ -715,7 +715,7 @@ export function KhataCard({
                       onChange={(e) => setNewExpDesc(e.target.value)}
                       placeholder="Item (e.g. Toll & Parking)"
                       aria-label="Expense item description"
-                      className="min-h-[38px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#F4F4F5]"
+                      className="min-h-[38px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
                     />
                     <input
                       type="number"
@@ -725,14 +725,14 @@ export function KhataCard({
                       onChange={(e) => setNewExpAmount(e.target.value)}
                       placeholder="Amount in ₹ (e.g. 600)"
                       aria-label="Expense amount in INR"
-                      className="min-h-[38px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 font-mono text-xs text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:outline-none dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#F4F4F5]"
+                      className="min-h-[38px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 font-mono text-xs text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
                     />
                     {ledger.participantsAll.length > 0 ? (
                       <select
                         value={newExpPaidBy}
                         onChange={(e) => setNewExpPaidBy(e.target.value)}
                         aria-label="Who paid this expense"
-                        className="min-h-[38px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#F4F4F5]"
+                        className="min-h-[38px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
                       >
                         {ledger.participantsAll.map((person) => (
                           <option key={person} value={person}>
@@ -747,14 +747,14 @@ export function KhataCard({
                         onChange={(e) => setNewExpPaidBy(e.target.value)}
                         placeholder="Paid by (e.g. Rahul)"
                         aria-label="Who paid this expense"
-                        className="min-h-[38px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#F4F4F5]"
+                        className="min-h-[38px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
                       />
                     )}
                   </div>
 
                   {ledger.participantsAll.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] font-medium text-[#57534E] dark:text-[#A1A1AA]">
+                      <span className="text-[11px] font-medium text-[#57534E] dark:text-[#A8A29E]">
                         Split among:
                       </span>
                       {ledger.participantsAll.map((person) => {
@@ -776,8 +776,8 @@ export function KhataCard({
                             aria-pressed={checked}
                             className={`inline-flex min-h-[28px] cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
                               checked
-                                ? 'border-[#15803D]/35 bg-[#DCFCE7]/60 text-[#15803D] dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-[#4ADE80]'
-                                : 'border-dashed border-[#D6D3CD] bg-white text-[#A8A29E] dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#71717A]'
+                                ? 'border-[#15803D]/35 bg-[#DCFCE7]/60 text-[#15803D] dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-[#22C55E]'
+                                : 'border-dashed border-[#D6D3CD] bg-white text-[#A8A29E] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#71717A]'
                             }`}
                           >
                             <span>{checked ? '✓' : '✕'}</span>
@@ -792,7 +792,7 @@ export function KhataCard({
                     <button
                       type="button"
                       onClick={() => setIsAddExpenseOpen(false)}
-                      className="min-h-[34px] cursor-pointer rounded-lg border border-[#E5E2DC] bg-white px-3 py-1 text-xs font-medium text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#A1A1AA]"
+                      className="min-h-[34px] cursor-pointer rounded-lg border border-[#E5E2DC] bg-white px-3 py-1 text-xs font-medium text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E]"
                     >
                       Cancel
                     </button>
@@ -808,7 +808,7 @@ export function KhataCard({
 
               {/* Interactive Expense Rows */}
               {ledger.expenseBreakdowns.length > 0 ? (
-                <div className="divide-y divide-[#F0EEE9] rounded-[10px] border border-[#E4E2DD] bg-white dark:divide-[#27272A] dark:border-[#27272A] dark:bg-[#18181B]">
+                <div className="divide-y divide-[#F0EEE9] rounded-[10px] border border-[#E4E2DD] bg-white dark:divide-[#2E2C29] dark:border-[#2E2C29] dark:bg-[#1E1D1B]">
                   {ledger.expenseBreakdowns.map((breakdown) => {
                     const { item, excludedParticipants, perPersonShareInr, remainingToAssignInr } =
                       breakdown;
@@ -830,10 +830,10 @@ export function KhataCard({
                         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                           <div className="min-w-0 flex-1 space-y-0.5">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-sm font-semibold text-[#18181B] dark:text-[#F4F4F5]">
+                              <span className="text-sm font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                                 {item.description}
                               </span>
-                              <span className="rounded-[5px] bg-[#F4F3EF] px-2 py-0.5 font-mono text-[11px] text-[#44403C] dark:bg-[#27272A] dark:text-[#E4E4E7]">
+                              <span className="rounded-[5px] bg-[#F4F3EF] px-2 py-0.5 font-mono text-[11px] text-[#44403C] dark:bg-[#272522] dark:text-[#E4E4E7]">
                                 Paid by {item.paid_by}
                               </span>
                               {excludedParticipants.length > 0 && (
@@ -850,7 +850,7 @@ export function KhataCard({
                             <div
                               role="group"
                               aria-label={`Split mode for ${item.description}`}
-                              className="inline-flex items-center gap-0.5 rounded-[6px] border border-[#E4E2DD] bg-[#F4F3EF] p-0.5 dark:border-[#27272A] dark:bg-[#121214]"
+                              className="no-print inline-flex items-center gap-0.5 rounded-[6px] border border-[#E4E2DD] bg-[#F4F3EF] p-0.5 dark:border-[#2E2C29] dark:bg-[#141413]"
                             >
                               {(
                                 [
@@ -868,8 +868,8 @@ export function KhataCard({
                                     aria-pressed={isActive}
                                     className={`min-h-[26px] cursor-pointer rounded-[4px] px-2 py-0.5 text-[11px] font-medium whitespace-nowrap transition-colors ${
                                       isActive
-                                        ? 'bg-white font-semibold text-[#18181B] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#18181B] dark:text-[#F4F4F5]'
-                                        : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:text-[#F4F4F5]'
+                                        ? 'bg-white font-semibold text-[#18181B] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]'
+                                        : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
                                     }`}
                                   >
                                     {opt.label}
@@ -879,13 +879,13 @@ export function KhataCard({
                             </div>
 
                             {item.split_type === 'percentages' && (
-                              <span className="font-mono text-[11px] font-semibold text-[#15803D] dark:text-[#4ADE80]">
+                              <span className="font-mono text-[11px] font-semibold text-[#15803D] dark:text-[#22C55E]">
                                 %
                               </span>
                             )}
 
                             <div className="flex items-center gap-1">
-                              <span className="min-w-[82px] text-right font-mono text-sm font-bold text-[#18181B] tabular-nums dark:text-[#F4F4F5]">
+                              <span className="min-w-[82px] text-right font-mono text-sm font-bold text-[#18181B] tabular-nums dark:text-[#F4F3EF]">
                                 {formatInrAmount(item.amount)}
                               </span>
 
@@ -894,7 +894,7 @@ export function KhataCard({
                                 onClick={() => handleDeleteExpense(item.id)}
                                 aria-label={`Remove ${item.description}`}
                                 title="Remove expense"
-                                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[5px] text-[#A8A29E] transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
+                                className="no-print inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-[5px] text-[#A8A29E] transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
                               >
                                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
@@ -904,7 +904,7 @@ export function KhataCard({
 
                         {/* Interactive Participant Toggles */}
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
+                          <div className="no-print flex flex-wrap items-center gap-1.5">
                             {ledger.participantsAll.map((person) => {
                               const isIncluded = item.included_participants.some(
                                 (p) => normalizePersonKey(p) === normalizePersonKey(person),
@@ -917,8 +917,8 @@ export function KhataCard({
                                   aria-pressed={isIncluded}
                                   className={`inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] ${
                                     isIncluded
-                                      ? 'border-[#15803D]/35 bg-[#DCFCE7]/50 text-[#15803D] hover:bg-[#DCFCE7] dark:border-emerald-800 dark:bg-emerald-950/55 dark:text-[#4ADE80]'
-                                      : 'border-dashed border-[#D6D3CD] bg-[#FAF9F6] text-[#57534E] opacity-75 hover:opacity-100 dark:border-[#27272A] dark:bg-[#121214] dark:text-[#A1A1AA]'
+                                      ? 'border-[#15803D]/35 bg-[#DCFCE7]/50 text-[#15803D] hover:bg-[#DCFCE7] dark:border-emerald-800 dark:bg-emerald-950/55 dark:text-[#22C55E]'
+                                      : 'border-dashed border-[#D6D3CD] bg-[#FAF9F6] text-[#57534E] opacity-75 hover:opacity-100 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]'
                                   }`}
                                 >
                                   <span aria-hidden="true" className="font-bold">
@@ -936,7 +936,7 @@ export function KhataCard({
                           </div>
 
                           {item.split_type === 'equal' && (
-                            <span className="font-mono text-xs font-medium text-[#57534E] tabular-nums dark:text-[#A1A1AA]">
+                            <span className="font-mono text-xs font-medium text-[#57534E] tabular-nums dark:text-[#A8A29E]">
                               {formatInrAmount(equalSharePreview)}/person ({activeCount} included)
                             </span>
                           )}
@@ -944,18 +944,18 @@ export function KhataCard({
 
                         {/* Inline Exact ₹ Inputs */}
                         {item.split_type === 'custom_amounts' && (
-                          <div className="space-y-2 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3 dark:border-[#27272A] dark:bg-[#121214]">
+                          <div className="no-print space-y-2 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3 dark:border-[#2E2C29] dark:bg-[#141413]">
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                               {item.included_participants.map((person) => (
                                 <label
                                   key={person}
-                                  className="flex items-center justify-between gap-2 rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 text-xs dark:border-[#27272A] dark:bg-[#18181B]"
+                                  className="flex items-center justify-between gap-2 rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 text-xs dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
                                 >
-                                  <span className="truncate font-medium text-[#18181B] dark:text-[#F4F4F5]">
+                                  <span className="truncate font-medium text-[#18181B] dark:text-[#F4F3EF]">
                                     {person}
                                   </span>
                                   <div className="flex items-center gap-1">
-                                    <span className="text-[11px] text-[#57534E] dark:text-[#A1A1AA]">₹</span>
+                                    <span className="text-[11px] text-[#57534E] dark:text-[#A8A29E]">₹</span>
                                     <input
                                       type="number"
                                       step="0.01"
@@ -965,7 +965,7 @@ export function KhataCard({
                                         handleCustomShareChange(item, person, e.target.value)
                                       }
                                       aria-label={`Exact rupee share for ${person} on ${item.description}`}
-                                      className="w-20 rounded-md border border-[#E5E2DC] bg-[#FAF9F6] px-2 py-1 text-right font-mono text-xs font-semibold text-[#18181B] tabular-nums focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#27272A] dark:bg-[#121214] dark:text-[#F4F4F5]"
+                                      className="w-20 rounded-md border border-[#E5E2DC] bg-[#FAF9F6] px-2 py-1 text-right font-mono text-xs font-semibold text-[#18181B] tabular-nums focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                                     />
                                   </div>
                                 </label>
@@ -974,7 +974,7 @@ export function KhataCard({
 
                             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                               {Math.abs(remainingToAssignInr) <= 0.01 ? (
-                                <span className="inline-flex items-center gap-1 font-semibold text-[#15803D] dark:text-[#4ADE80]">
+                                <span className="inline-flex items-center gap-1 font-semibold text-[#15803D] dark:text-[#22C55E]">
                                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                                   <span>Remaining to assign: ₹0</span>
                                 </span>
@@ -988,7 +988,7 @@ export function KhataCard({
                                   </span>
                                 </span>
                               )}
-                              <span className="font-mono text-[11px] text-[#57534E] tabular-nums dark:text-[#A1A1AA]">
+                              <span className="font-mono text-[11px] text-[#57534E] tabular-nums dark:text-[#A8A29E]">
                                 Assigned {formatInrAmount(breakdown.assignedTotalInr)} / {formatInrAmount(item.amount)}
                               </span>
                             </div>
@@ -997,7 +997,7 @@ export function KhataCard({
 
                         {/* Inline Shares / Units Multipliers */}
                         {item.split_type === 'shares' && (
-                          <div className="space-y-2 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3 dark:border-[#27272A] dark:bg-[#121214]">
+                          <div className="no-print space-y-2 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3 dark:border-[#2E2C29] dark:bg-[#141413]">
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                               {item.included_participants.map((person) => {
                                 const currentUnits = item.custom_shares?.[person] ?? 1;
@@ -1005,13 +1005,13 @@ export function KhataCard({
                                 return (
                                   <div
                                     key={person}
-                                    className="flex flex-col gap-1.5 rounded-lg border border-[#E5E2DC] bg-white p-2 text-xs dark:border-[#27272A] dark:bg-[#18181B]"
+                                    className="flex flex-col gap-1.5 rounded-lg border border-[#E5E2DC] bg-white p-2 text-xs dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
                                   >
                                     <div className="flex items-center justify-between gap-2">
-                                      <span className="truncate font-semibold text-[#18181B] dark:text-[#F4F4F5]">
+                                      <span className="truncate font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                                         {person}
                                       </span>
-                                      <span className="font-mono text-[11px] font-bold text-[#15803D] tabular-nums dark:text-[#4ADE80]">
+                                      <span className="font-mono text-[11px] font-bold text-[#15803D] tabular-nums dark:text-[#22C55E]">
                                         {formatInrAmount(computedRs)}
                                       </span>
                                     </div>
@@ -1026,8 +1026,8 @@ export function KhataCard({
                                             }
                                             className={`cursor-pointer rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-medium transition-colors ${
                                               Math.abs(currentUnits - preset) < 0.01
-                                                ? 'border-[#15803D]/35 bg-[#DCFCE7]/70 text-[#15803D] dark:border-[#22C55E]/40 dark:bg-[#14532D]/50 dark:text-[#4ADE80]'
-                                                : 'border-[#E5E2DC] bg-[#FAF9F6] text-[#57534E] hover:text-[#18181B] dark:border-[#27272A] dark:bg-[#121214] dark:text-[#A1A1AA]'
+                                                ? 'border-[#15803D]/35 bg-[#DCFCE7]/70 text-[#15803D] dark:border-[#22C55E]/40 dark:bg-[#14532D]/50 dark:text-[#22C55E]'
+                                                : 'border-[#E5E2DC] bg-[#FAF9F6] text-[#57534E] hover:text-[#18181B] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]'
                                             }`}
                                           >
                                             {preset}x
@@ -1043,7 +1043,7 @@ export function KhataCard({
                                           handleCustomShareChange(item, person, e.target.value)
                                         }
                                         aria-label={`Units multiplier for ${person} on ${item.description}`}
-                                        className="w-14 rounded-md border border-[#E5E2DC] bg-[#FAF9F6] px-1.5 py-0.5 text-right font-mono text-[11px] font-semibold text-[#18181B] tabular-nums focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#27272A] dark:bg-[#121214] dark:text-[#F4F4F5]"
+                                        className="w-14 rounded-md border border-[#E5E2DC] bg-[#FAF9F6] px-1.5 py-0.5 text-right font-mono text-[11px] font-semibold text-[#18181B] tabular-nums focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                                       />
                                     </div>
                                   </div>
@@ -1055,14 +1055,14 @@ export function KhataCard({
 
                         {/* Inline Percentages (if extracted as %) */}
                         {item.split_type === 'percentages' && (
-                          <div className="space-y-2 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3 dark:border-[#27272A] dark:bg-[#121214]">
+                          <div className="no-print space-y-2 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3 dark:border-[#2E2C29] dark:bg-[#141413]">
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                               {item.included_participants.map((person) => (
                                 <label
                                   key={person}
-                                  className="flex items-center justify-between gap-2 rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 text-xs dark:border-[#27272A] dark:bg-[#18181B]"
+                                  className="flex items-center justify-between gap-2 rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 text-xs dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
                                 >
-                                  <span className="truncate font-medium text-[#18181B] dark:text-[#F4F4F5]">
+                                  <span className="truncate font-medium text-[#18181B] dark:text-[#F4F3EF]">
                                     {person}
                                   </span>
                                   <div className="flex items-center gap-1">
@@ -1076,14 +1076,14 @@ export function KhataCard({
                                         handleCustomShareChange(item, person, e.target.value)
                                       }
                                       aria-label={`Percentage share for ${person} on ${item.description}`}
-                                      className="w-16 rounded-md border border-[#E5E2DC] bg-[#FAF9F6] px-1.5 py-1 text-right font-mono text-xs font-semibold text-[#18181B] tabular-nums focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#27272A] dark:bg-[#121214] dark:text-[#F4F4F5]"
+                                      className="w-16 rounded-md border border-[#E5E2DC] bg-[#FAF9F6] px-1.5 py-1 text-right font-mono text-xs font-semibold text-[#18181B] tabular-nums focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                                     />
-                                    <span className="text-[11px] text-[#57534E] dark:text-[#A1A1AA]">%</span>
+                                    <span className="text-[11px] text-[#57534E] dark:text-[#A8A29E]">%</span>
                                   </div>
                                 </label>
                               ))}
                             </div>
-                            <p className="font-mono text-[11px] font-medium text-[#57534E] tabular-nums dark:text-[#A1A1AA]">
+                            <p className="font-mono text-[11px] font-medium text-[#57534E] tabular-nums dark:text-[#A8A29E]">
                               {Math.abs(remainingPct) <= 0.1
                                 ? 'Total assigned: 100%'
                                 : `Remaining % to assign: ${remainingPct}%`}
@@ -1095,16 +1095,16 @@ export function KhataCard({
                   })}
                 </div>
               ) : (
-                <p className="rounded-lg border border-dashed border-[#E5E2DC] bg-[#FAF9F6] px-4 py-3 text-xs text-[#57534E] dark:border-[#27272A] dark:bg-[#121214] dark:text-[#A1A1AA]">
+                <p className="rounded-lg border border-dashed border-[#E5E2DC] bg-[#FAF9F6] px-4 py-3 text-xs text-[#57534E] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]">
                   No itemized bills yet — click <strong>+ Add Manual Expense</strong> above to start splitting.
                 </p>
               )}
 
               {/* Per-Person Ledger Summary (Tabular Aligned Columns) */}
               {ledger.personSummaries.length > 0 && (
-                <div className="mt-3.5 overflow-x-auto rounded-[8px] border border-[#E4E2DD] bg-[#FDFCFA] dark:border-[#27272A] dark:bg-[#121214]">
+                <div className="mt-3.5 overflow-x-auto rounded-[8px] border border-[#E4E2DD] bg-[#FDFCFA] dark:border-[#2E2C29] dark:bg-[#141413]">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-[#ECEAE4] font-mono text-[10px] uppercase tracking-wider text-[#78716C] dark:border-[#27272A] dark:text-[#A1A1AA]">
+                    <thead className="border-b border-[#ECEAE4] font-mono text-[10px] uppercase tracking-wider text-[#78716C] dark:border-[#2E2C29] dark:text-[#A8A29E]">
                       <tr>
                         <th className="px-3.5 py-2 font-semibold">Member</th>
                         <th className="px-3 py-2 text-right font-semibold">Paid</th>
@@ -1112,25 +1112,25 @@ export function KhataCard({
                         <th className="px-3.5 py-2 text-right font-semibold">Net Balance</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#F0EEE9] dark:divide-[#27272A]">
+                    <tbody className="divide-y divide-[#F0EEE9] dark:divide-[#2E2C29]">
                       {ledger.personSummaries.map((person) => (
                         <tr key={person.name}>
-                          <td className="px-3.5 py-2 font-semibold text-[#18181B] dark:text-[#F4F4F5]">
+                          <td className="px-3.5 py-2 font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                             {person.name}
                           </td>
-                          <td className="px-3 py-2 text-right font-mono text-[#57534E] tabular-nums dark:text-[#A1A1AA]">
+                          <td className="px-3 py-2 text-right font-mono text-[#57534E] tabular-nums dark:text-[#A8A29E]">
                             {formatInrAmount(person.totalPaidInr)}
                           </td>
-                          <td className="px-3 py-2 text-right font-mono text-[#57534E] tabular-nums dark:text-[#A1A1AA]">
+                          <td className="px-3 py-2 text-right font-mono text-[#57534E] tabular-nums dark:text-[#A8A29E]">
                             {formatInrAmount(person.totalFairShareInr)}
                           </td>
                           <td
                             className={`px-3.5 py-2 text-right font-mono font-bold tabular-nums ${
                               person.netBalanceInr > 0.01
-                                ? 'text-[#15803D] dark:text-[#4ADE80]'
+                                ? 'text-[#15803D] dark:text-[#22C55E]'
                                 : person.netBalanceInr < -0.01
                                   ? 'text-[#991B1B] dark:text-red-400'
-                                  : 'text-[#78716C] dark:text-[#A1A1AA]'
+                                  : 'text-[#78716C] dark:text-[#A8A29E]'
                             }`}
                           >
                             {person.netBalanceInr > 0.01
@@ -1151,17 +1151,17 @@ export function KhataCard({
             <div className="border-t border-dashed border-[#D6D3CD] px-5 py-4 dark:border-[#3F3F46]">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A1A1AA]">
+                  <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
                     Net Settlements
                   </h3>
-                  <span className="rounded-[5px] bg-[#F4F3EF] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[#57534E] tabular-nums dark:bg-[#27272A] dark:text-[#A1A1AA]">
+                  <span className="rounded-[5px] bg-[#F4F3EF] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[#57534E] tabular-nums dark:bg-[#272522] dark:text-[#A8A29E]">
                     {ledger.settlements.length}{' '}
                     {ledger.settlements.length === 1 ? 'transfer' : 'transfers'}
                   </span>
                 </div>
 
                 {hasAnyKhataData && (
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="no-print flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() =>
@@ -1171,12 +1171,12 @@ export function KhataCard({
                           'Hisab summary copied!',
                         )
                       }
-                      className="inline-flex min-h-[30px] cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#E4E2DD] bg-[#FDFCFA] px-2.5 py-1 text-xs font-semibold text-[#18181B] whitespace-nowrap transition-colors hover:bg-[#F4F3EF] dark:border-[#27272A] dark:bg-[#121214] dark:text-[#F4F4F5] dark:hover:bg-[#27272A]"
+                      className="inline-flex min-h-[30px] cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#E4E2DD] bg-[#FDFCFA] px-2.5 py-1 text-xs font-semibold text-[#18181B] whitespace-nowrap transition-colors hover:bg-[#F4F3EF] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
                     >
                       {copiedId === 'group-summary-copy' ? (
                         <>
-                          <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-[#4ADE80]" aria-hidden="true" />
-                          <span className="text-[#15803D] dark:text-[#4ADE80]">Copied ✓</span>
+                          <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                          <span className="text-[#15803D] dark:text-[#22C55E]">Copied ✓</span>
                         </>
                       ) : (
                         <>
@@ -1242,25 +1242,25 @@ export function KhataCard({
                         className={`space-y-2.5 rounded-[8px] border px-3.5 py-3 transition-colors ${
                           row.settled
                             ? 'border-[#D3E5D7] bg-[#F2F8F3]/70 dark:border-[#22C55E]/30 dark:bg-[#14532D]/20'
-                            : 'border-[#E4E2DD] bg-[#F7F6F2] dark:border-[#27272A] dark:bg-[#121214]'
+                            : 'border-[#E4E2DD] bg-[#F7F6F2] dark:border-[#2E2C29] dark:bg-[#141413]'
                         }`}
                       >
                         {/* Top Settlement Row: Sender → Receiver | Right-Aligned ₹ Total */}
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex items-center justify-between gap-3">
-                              <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-[#18181B] dark:text-[#F4F4F5]">
+                              <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                                 <span className={row.settled ? 'text-[#78716C] line-through' : ''}>
                                   {row.payer}
                                 </span>
-                                <ArrowRight className="h-3.5 w-3.5 text-[#78716C] dark:text-[#A1A1AA]" aria-hidden="true" />
+                                <ArrowRight className="h-3.5 w-3.5 text-[#78716C] dark:text-[#A8A29E]" aria-hidden="true" />
                                 <span className={row.settled ? 'text-[#78716C] line-through' : ''}>
                                   {row.payee}
                                 </span>
                               </div>
 
                               <span
-                                className={`font-mono text-base font-bold text-[#15803D] tabular-nums dark:text-[#4ADE80] ${
+                                className={`font-mono text-base font-bold text-[#15803D] tabular-nums dark:text-[#22C55E] ${
                                   row.settled ? 'line-through opacity-55' : ''
                                 }`}
                               >
@@ -1274,13 +1274,13 @@ export function KhataCard({
                               >
                                 {typeMeta.label}
                               </span>
-                              <span className="text-xs text-[#78716C] dark:text-[#A1A1AA]">
+                              <span className="text-xs text-[#78716C] dark:text-[#A8A29E]">
                                 {row.note}
                               </span>
                             </div>
                           </div>
 
-                          <div className="flex shrink-0 items-center gap-1.5">
+                          <div className="no-print flex shrink-0 items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() =>
@@ -1290,12 +1290,12 @@ export function KhataCard({
                                   'Settlement amount copied!',
                                 )
                               }
-                              className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1 text-xs font-medium text-[#18181B] whitespace-nowrap transition-colors hover:bg-[#FAF9F6] dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#F4F4F5]"
+                              className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1 text-xs font-medium text-[#18181B] whitespace-nowrap transition-colors hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
                             >
                               {copiedId === `amt-${row.id}` ? (
                                 <>
-                                  <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-[#4ADE80]" aria-hidden="true" />
-                                  <span className="text-[#15803D] dark:text-[#4ADE80]">Copied</span>
+                                  <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                                  <span className="text-[#15803D] dark:text-[#22C55E]">Copied</span>
                                 </>
                               ) : (
                                 <>
@@ -1311,8 +1311,8 @@ export function KhataCard({
                               aria-pressed={row.settled}
                               className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition-colors ${
                                 row.settled
-                                  ? 'border-[#15803D]/35 bg-[#DCFCE7]/70 text-[#15803D] dark:border-[#22C55E]/40 dark:bg-[#14532D]/50 dark:text-[#4ADE80]'
-                                  : 'border-[#E5E2DC] bg-white text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#A1A1AA]'
+                                  ? 'border-[#15803D]/35 bg-[#DCFCE7]/70 text-[#15803D] dark:border-[#22C55E]/40 dark:bg-[#14532D]/50 dark:text-[#22C55E]'
+                                  : 'border-[#E5E2DC] bg-white text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E]'
                               }`}
                             >
                               <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -1322,7 +1322,7 @@ export function KhataCard({
                         </div>
 
                         {/* Inline Receiver UPI ID + Dual Action Buttons */}
-                        <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+                        <div className="no-print flex flex-col gap-2 lg:flex-row lg:items-center">
                           <div className="relative flex-1">
                             <label htmlFor={`upi-input-${row.id}`} className="sr-only">
                               Receiver UPI ID for {row.payee}
@@ -1343,10 +1343,10 @@ export function KhataCard({
                               }}
                               placeholder="Enter receiver's UPI ID (e.g. rahul@okicici)"
                               aria-invalid={isMissingHint}
-                              className={`min-h-[40px] w-full rounded-lg border bg-white px-3 py-1.5 font-mono text-xs text-[#18181B] placeholder:font-sans placeholder:text-[#A8A29E] focus:outline-none focus:ring-2 dark:bg-[#18181B] dark:text-[#F4F4F5] dark:placeholder:text-[#71717A] ${
+                              className={`min-h-[40px] w-full rounded-lg border bg-white px-3 py-1.5 font-mono text-xs text-[#18181B] placeholder:font-sans placeholder:text-[#A8A29E] focus:outline-none focus:ring-2 dark:bg-[#1E1D1B] dark:text-[#F4F3EF] dark:placeholder:text-[#71717A] ${
                                 isMissingHint
                                   ? 'border-red-500 ring-2 ring-red-500/20 focus:border-red-600'
-                                  : 'border-[#E5E2DC] focus:border-[#15803D] focus:ring-[#15803D]/15 dark:border-[#27272A] dark:focus:border-[#22C55E]'
+                                  : 'border-[#E5E2DC] focus:border-[#15803D] focus:ring-[#15803D]/15 dark:border-[#2E2C29] dark:focus:border-[#22C55E]'
                               }`}
                             />
                           </div>
@@ -1364,9 +1364,9 @@ export function KhataCard({
                             <button
                               type="button"
                               onClick={() => openQrForRow(row, false)}
-                              className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-white px-3 py-2 text-xs font-semibold text-[#18181B] whitespace-nowrap transition-colors hover:border-[#15803D]/40 hover:bg-[#DCFCE7]/40 hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#F4F4F5] dark:hover:border-[#22C55E]/40 dark:hover:text-[#4ADE80]"
+                              className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-white px-3 py-2 text-xs font-semibold text-[#18181B] whitespace-nowrap transition-colors hover:border-[#15803D]/40 hover:bg-[#DCFCE7]/40 hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF] dark:hover:border-[#22C55E]/40 dark:hover:text-[#22C55E]"
                             >
-                              <QrCode className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#4ADE80]" aria-hidden="true" />
+                              <QrCode className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
                               <span>Show QR</span>
                             </button>
 
@@ -1397,7 +1397,7 @@ export function KhataCard({
                   })}
                 </ul>
               ) : (
-                <p className="rounded-lg border border-[#15803D]/25 bg-[#DCFCE7]/40 px-4 py-3 text-xs font-medium text-[#15803D] dark:border-[#22C55E]/30 dark:bg-[#14532D]/30 dark:text-[#4ADE80]">
+                <p className="rounded-lg border border-[#15803D]/25 bg-[#DCFCE7]/40 px-4 py-3 text-xs font-medium text-[#15803D] dark:border-[#22C55E]/30 dark:bg-[#14532D]/30 dark:text-[#22C55E]">
                   All expenses are already balanced — zero pending settlements!
                 </p>
               )}
@@ -1405,14 +1405,14 @@ export function KhataCard({
           </div>
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 px-5 py-7 text-center">
-            <p className="max-w-md text-xs leading-relaxed text-[#57534E] dark:text-[#A1A1AA]">
+            <p className="max-w-md text-xs leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
               Any ₹ expenses, group splits, exclusions, or UPI IDs detected in your chat will appear here with automatic fair-share math and 1-tap UPI QR links.
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-2">
+            <div className="no-print flex flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
                 onClick={handleOpenAddExpense}
-                className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-white px-4 py-2 text-xs font-semibold text-[#18181B] transition-colors hover:bg-[#FAF9F6] dark:border-[#27272A] dark:bg-[#121214] dark:text-[#F4F4F5]"
+                className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-white px-4 py-2 text-xs font-semibold text-[#18181B] transition-colors hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
               >
                 <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>+ Add Manual Expense</span>
@@ -1422,7 +1422,7 @@ export function KhataCard({
                 <button
                   type="button"
                   onClick={onLoadSampleSplit}
-                  className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#15803D]/30 bg-[#DCFCE7]/60 px-4 py-2 text-xs font-semibold text-[#15803D] transition-colors hover:bg-[#DCFCE7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#22C55E]/35 dark:bg-[#14532D]/40 dark:text-[#4ADE80]"
+                  className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#15803D]/30 bg-[#DCFCE7]/60 px-4 py-2 text-xs font-semibold text-[#15803D] transition-colors hover:bg-[#DCFCE7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#22C55E]/35 dark:bg-[#14532D]/40 dark:text-[#22C55E]"
                 >
                   <FlaskConical className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>Test with Sample Split</span>
@@ -1433,7 +1433,7 @@ export function KhataCard({
             {isAddExpenseOpen && (
               <form
                 onSubmit={handleSubmitManualExpense}
-                className="mt-2 w-full max-w-xl space-y-2.5 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3.5 text-left dark:border-[#27272A] dark:bg-[#121214]"
+                className="no-print mt-2 w-full max-w-xl space-y-2.5 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3.5 text-left dark:border-[#2E2C29] dark:bg-[#141413]"
               >
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <input
@@ -1442,7 +1442,7 @@ export function KhataCard({
                     onChange={(e) => setNewExpDesc(e.target.value)}
                     placeholder="Item (e.g. Cab)"
                     aria-label="Expense item description"
-                    className="min-h-[38px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#F4F4F5]"
+                    className="min-h-[38px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
                   />
                   <input
                     type="number"
@@ -1452,7 +1452,7 @@ export function KhataCard({
                     onChange={(e) => setNewExpAmount(e.target.value)}
                     placeholder="Amount in ₹"
                     aria-label="Expense amount in INR"
-                    className="min-h-[38px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 font-mono text-xs text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:outline-none dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#F4F4F5]"
+                    className="min-h-[38px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 font-mono text-xs text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
                   />
                   <input
                     type="text"
@@ -1460,14 +1460,14 @@ export function KhataCard({
                     onChange={(e) => setNewExpPaidBy(e.target.value)}
                     placeholder="Paid by (e.g. Rahul)"
                     aria-label="Who paid this expense"
-                    className="min-h-[38px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#F4F4F5]"
+                    className="min-h-[38px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
                   />
                 </div>
                 <div className="flex items-center justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setIsAddExpenseOpen(false)}
-                    className="min-h-[34px] cursor-pointer rounded-lg border border-[#E5E2DC] bg-white px-3 py-1 text-xs font-medium text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#A1A1AA]"
+                    className="min-h-[34px] cursor-pointer rounded-lg border border-[#E5E2DC] bg-white px-3 py-1 text-xs font-medium text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E]"
                   >
                     Cancel
                   </button>
@@ -1490,15 +1490,15 @@ export function KhataCard({
           role="dialog"
           aria-modal="true"
           aria-labelledby="upi-qr-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
           onClick={() => setQrModal(null)}
         >
           <div
-            className="relative w-full max-w-md overflow-hidden rounded-[10px] border border-[#E5E2DC] bg-white shadow-2xl dark:border-[#27272A] dark:bg-[#18181B]"
+            className="relative w-full max-w-md overflow-hidden rounded-[10px] border border-[#E5E2DC] bg-white shadow-2xl dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div className="flex items-center justify-between border-b border-[#E5E2DC] bg-[#FAF9F6] px-5 py-4 dark:border-[#27272A] dark:bg-[#121214]">
+            <div className="flex items-center justify-between border-b border-[#E5E2DC] bg-[#FAF9F6] px-5 py-4 dark:border-[#2E2C29] dark:bg-[#141413]">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#15803D] text-white">
                   <QrCode className="h-4 w-4" aria-hidden="true" />
@@ -1506,11 +1506,11 @@ export function KhataCard({
                 <div>
                   <h3
                     id="upi-qr-modal-title"
-                    className="text-sm font-bold text-[#18181B] dark:text-[#F4F4F5]"
+                    className="text-sm font-bold text-[#18181B] dark:text-[#F4F3EF]"
                   >
                     Scan &amp; Pay via UPI
                   </h3>
-                  <p className="text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
+                  <p className="text-[11px] text-[#57534E] dark:text-[#A8A29E]">
                     Works with GPay, PhonePe, Paytm, BHIM &amp; CRED
                   </p>
                 </div>
@@ -1520,7 +1520,7 @@ export function KhataCard({
                 type="button"
                 onClick={() => setQrModal(null)}
                 aria-label="Close UPI QR modal"
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-[#57534E] transition-colors hover:bg-[#E5E2DC]/50 hover:text-[#18181B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#A1A1AA] dark:hover:bg-[#27272A] dark:hover:text-white"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-[#57534E] transition-colors hover:bg-[#E5E2DC]/50 hover:text-[#18181B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#A8A29E] dark:hover:bg-[#272522] dark:hover:text-white"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -1529,7 +1529,7 @@ export function KhataCard({
             {/* Modal Body */}
             <div className="space-y-4 p-5 text-center">
               {qrModal.triggeredMobileIntent && (
-                <p className="rounded-lg border border-[#15803D]/25 bg-[#DCFCE7]/60 px-3 py-2 text-[11px] font-medium text-[#15803D] dark:border-[#22C55E]/30 dark:bg-[#14532D]/40 dark:text-[#4ADE80]">
+                <p className="rounded-lg border border-[#15803D]/25 bg-[#DCFCE7]/60 px-3 py-2 text-[11px] font-medium text-[#15803D] dark:border-[#22C55E]/30 dark:bg-[#14532D]/40 dark:text-[#22C55E]">
                   Launched your UPI app. If your browser blocked the prompt, scan or copy the link below.
                 </p>
               )}
@@ -1544,21 +1544,21 @@ export function KhataCard({
                 />
               </div>
 
-              <div className="rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3.5 text-left dark:border-[#27272A] dark:bg-[#121214]">
+              <div className="rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3.5 text-left dark:border-[#2E2C29] dark:bg-[#141413]">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <span className="block text-[11px] font-medium text-[#57534E] dark:text-[#A1A1AA]">
+                    <span className="block text-[11px] font-medium text-[#57534E] dark:text-[#A8A29E]">
                       Paying to {qrModal.payee} (from {qrModal.payer})
                     </span>
-                    <span className="font-mono text-xs font-semibold text-[#18181B] dark:text-[#F4F4F5]">
+                    <span className="font-mono text-xs font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                       {qrModal.upiId}
                     </span>
                   </div>
-                  <span className="font-mono text-lg font-bold text-[#15803D] tabular-nums dark:text-[#4ADE80]">
+                  <span className="font-mono text-lg font-bold text-[#15803D] tabular-nums dark:text-[#22C55E]">
                     {formatInrAmount(qrModal.amount)}
                   </span>
                 </div>
-                <p className="mt-1.5 text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
+                <p className="mt-1.5 text-[11px] text-[#57534E] dark:text-[#A8A29E]">
                   Note: <span className="font-medium">{qrModal.note}</span>
                 </p>
               </div>
@@ -1570,12 +1570,12 @@ export function KhataCard({
                   onClick={() =>
                     void handleCopy('modal-upi-uri', qrModal.upiUri, 'UPI payment link copied!')
                   }
-                  className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-white px-3.5 py-2 text-xs font-semibold text-[#18181B] transition-colors hover:bg-[#FAF9F6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#27272A] dark:bg-[#121214] dark:text-[#F4F4F5] dark:hover:bg-[#27272A]"
+                  className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-white px-3.5 py-2 text-xs font-semibold text-[#18181B] transition-colors hover:bg-[#FAF9F6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
                 >
                   {copiedId === 'modal-upi-uri' ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-[#4ADE80]" aria-hidden="true" />
-                      <span className="text-[#15803D] dark:text-[#4ADE80]">Copied!</span>
+                      <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                      <span className="text-[#15803D] dark:text-[#22C55E]">Copied!</span>
                     </>
                   ) : (
                     <>

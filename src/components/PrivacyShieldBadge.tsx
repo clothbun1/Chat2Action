@@ -51,9 +51,9 @@ export function PrivacyShieldBadge({ align = 'center' }: PrivacyShieldBadgeProps
         onClick={() => setIsPinnedOpen((prev) => !prev)}
         onFocus={() => setIsHovered(true)}
         onBlur={() => setIsHovered(false)}
-        className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-white px-3 py-1 text-xs font-medium text-[#57534E] shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors hover:border-[#15803D]/50 hover:text-[#18181B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#A1A1AA] dark:hover:text-[#F4F4F5]"
+        className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E4E2DD] bg-white px-3 py-1 text-xs font-medium text-[#57534E] shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors hover:border-[#15803D]/50 hover:text-[#18181B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]"
       >
-        <Lock className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#4ADE80]" aria-hidden="true" />
+        <Lock className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
         <span className="whitespace-nowrap">100% Ephemeral — Zero Chats Stored on Server</span>
       </button>
 
@@ -61,15 +61,15 @@ export function PrivacyShieldBadge({ align = 'center' }: PrivacyShieldBadgeProps
         <div
           id={popoverId}
           role="tooltip"
-          className={`absolute top-full z-40 mt-2 w-[min(90vw,21rem)] rounded-[10px] border border-[#E5E2DC] bg-white p-3.5 text-left shadow-[0_2px_8px_rgba(24,24,27,0.08)] dark:border-[#27272A] dark:bg-[#18181B] ${
+          className={`absolute top-full z-40 mt-2 w-[min(90vw,21rem)] rounded-[10px] border border-[#E4E2DD] bg-white p-3.5 text-left shadow-[0_2px_8px_rgba(24,24,27,0.08)] dark:border-[#2E2C29] dark:bg-[#1E1D1B] ${
             align === 'left' ? 'left-0' : 'left-1/2 -translate-x-1/2'
           }`}
         >
           <div className="flex items-start gap-2.5">
-            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] text-[#15803D] dark:border-[#27272A] dark:bg-[#121214] dark:text-[#4ADE80]">
+            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] text-[#15803D] dark:border-[#2E2C29] dark:bg-[#272522] dark:text-[#22C55E]">
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
-            <p className="text-xs leading-relaxed text-[#57534E] dark:text-[#A1A1AA]">
+            <p className="text-xs leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
               Your chats and voice notes are processed in memory and immediately discarded. Nothing is saved to any database.
             </p>
           </div>

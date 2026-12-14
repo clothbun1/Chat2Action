@@ -110,6 +110,7 @@ interface InputPanelProps {
   outputLanguage: OutputLanguage;
   onOutputLanguageChange: (language: OutputLanguage) => void;
   hasExistingResult?: boolean;
+  onRequestResetWorkspace?: () => void;
   resultOutputLanguage?: OutputLanguage | null;
   onReextractInLanguage?: (language: OutputLanguage) => void;
   externalSampleNotice?: { id: number; label: string } | null;
@@ -244,7 +245,7 @@ function SoundwaveBars({ active }: { active: boolean }) {
         <span
           key={idx}
           className={`h-3.5 w-[2.5px] rounded-xs transition-transform ${
-            active ? `bg-[#15803D] dark:bg-[#4ADE80] ${cls}` : `bg-[#57534E]/60 dark:bg-[#A1A1AA]/60 ${cls}`
+            active ? `bg-[#15803D] dark:bg-[#22C55E] ${cls}` : `bg-[#57534E]/60 dark:bg-[#A8A29E]/60 ${cls}`
           }`}
         />
       ))}
@@ -280,6 +281,7 @@ export function InputPanel({
   outputLanguage,
   onOutputLanguageChange,
   hasExistingResult = false,
+  onRequestResetWorkspace,
   resultOutputLanguage = null,
   onReextractInLanguage,
   externalSampleNotice,
@@ -1028,7 +1030,7 @@ export function InputPanel({
   const totalImagesBytes = attachedImages.reduce((sum, img) => sum + img.size, 0);
 
   const keycapClass =
-    'inline-flex items-center rounded-[5px] border border-[#D6D3CD] border-b-2 bg-[#F4F3EF] px-1.5 py-0.5 font-mono text-[11px] leading-none font-medium text-[#44403C] shadow-[0_1px_0_rgba(0,0,0,0.06)] dark:border-[#3F3F46] dark:bg-[#27272A] dark:text-[#E4E4E7]';
+    'inline-flex items-center rounded-[5px] border border-[#D6D3CD] border-b-2 bg-[#F4F3EF] px-1.5 py-0.5 font-mono text-[11px] leading-none font-medium text-[#44403C] shadow-[0_1px_0_rgba(0,0,0,0.06)] dark:border-[#3F3F46] dark:bg-[#272522] dark:text-[#E4E4E7]';
 
   return (
     <section
@@ -1038,36 +1040,36 @@ export function InputPanel({
       onDragOver={handleCardDragOver}
       onDragLeave={handleCardDragLeave}
       onDrop={handleCardDrop}
-      className={`relative scroll-mt-20 scroll-mb-28 rounded-[10px] border bg-white p-4 shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-all duration-200 sm:p-6 dark:bg-[#18181B] ${
+      className={`relative scroll-mt-20 scroll-mb-28 rounded-[10px] border bg-white p-4 shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-all duration-200 sm:p-6 dark:bg-[#1E1D1B] ${
         isHighlighted || pasteFlash
           ? 'border-[#15803D] ring-2 ring-[#15803D]/30 dark:border-[#22C55E] dark:ring-[#22C55E]/30'
-          : 'border-[#E5E2DC] dark:border-[#27272A]'
+          : 'border-[#E4E2DD] dark:border-[#2E2C29]'
       }`}
     >
       {isDragging && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center rounded-[10px] border-2 border-dashed border-[#15803D] bg-[#FAF9F6]/95 p-6 text-center backdrop-blur-[2px] dark:border-[#22C55E] dark:bg-[#121214]/95"
+          className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center rounded-[10px] border-2 border-dashed border-[#15803D] bg-[#FAF9F6]/95 p-6 text-center backdrop-blur-[2px] dark:border-[#22C55E] dark:bg-[#141413]/95"
         >
-          <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-[#E5E2DC] bg-white text-[#15803D] shadow-[0_1px_2px_rgba(24,24,27,0.04)] dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#4ADE80]">
+          <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-[#E4E2DD] bg-white text-[#15803D] shadow-[0_1px_2px_rgba(24,24,27,0.04)] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#22C55E]">
             <ImageIcon className="h-6 w-6" />
           </div>
-          <p className="mt-3 text-sm font-bold text-[#18181B] dark:text-[#F4F4F5]">
+          <p className="mt-3 text-sm font-bold text-[#18181B] dark:text-[#F4F3EF]">
             Drop up to 5 screenshots, a voice note, or exported chat (.txt / .zip)
           </p>
-          <p className="mt-1 text-xs text-[#57534E] dark:text-[#A1A1AA]">
+          <p className="mt-1 text-xs text-[#57534E] dark:text-[#A8A29E]">
             Processed &amp; compressed locally in your browser — no microphone access needed
           </p>
         </div>
       )}
       {/* Top Bar: 7 Culturally Tailored Mode Tabs + Compact Dialect & Native Script Controls */}
-      <div className="mb-4 flex flex-col gap-3 border-b border-[#E5E2DC]/70 pb-4 dark:border-[#27272A]">
+      <div className="mb-4 flex flex-col gap-3 border-b border-[#E4E2DD]/70 pb-4 dark:border-[#2E2C29]">
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-start lg:justify-between">
           <div
             id="mode-pill-selector"
             role="tablist"
             aria-label="Workspace context mode"
-            className="flex scroll-mt-24 items-center gap-1 overflow-x-auto rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-1 sm:flex-wrap dark:border-[#27272A] dark:bg-[#121214]"
+            className="flex scroll-mt-24 items-center gap-1 overflow-x-auto rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] p-1 sm:flex-wrap dark:border-[#2E2C29] dark:bg-[#141413]"
           >
             {MODE_PILLS.map(({ value, label, description, Icon }) => {
               const active = contextHint === value;
@@ -1082,14 +1084,14 @@ export function InputPanel({
                   onClick={() => onContextHintChange(value)}
                   className={`inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:opacity-50 ${
                     active
-                      ? 'bg-white font-semibold text-[#18181B] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#18181B] dark:text-[#F4F4F5]'
-                      : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:text-[#F4F4F5]'
+                      ? 'bg-white font-semibold text-[#18181B] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]'
+                      : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
                   }`}
                 >
                   <Icon
                     className={`h-3.5 w-3.5 shrink-0 ${
                       active
-                        ? 'text-[#15803D] dark:text-[#4ADE80]'
+                        ? 'text-[#15803D] dark:text-[#22C55E]'
                         : 'opacity-75'
                     }`}
                     aria-hidden="true"
@@ -1101,8 +1103,8 @@ export function InputPanel({
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-2.5 py-1 transition-colors duration-200 dark:border-[#27272A] dark:bg-[#121214]">
-            <Globe className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#4ADE80]" aria-hidden="true" />
+          <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-2.5 py-1 transition-colors duration-200 dark:border-[#2E2C29] dark:bg-[#141413]">
+            <Globe className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
             <label htmlFor="dialect-select" className="sr-only">
               Language and dialect preset
             </label>
@@ -1111,13 +1113,13 @@ export function InputPanel({
               value={dialectPreset}
               disabled={isLoading}
               onChange={(e) => onDialectPresetChange(e.target.value as DialectPreset)}
-              className="cursor-pointer bg-transparent py-1 text-xs font-medium text-[#18181B] focus:outline-none dark:text-[#F4F4F5]"
+              className="cursor-pointer bg-transparent py-1 text-xs font-medium text-[#18181B] focus:outline-none dark:text-[#F4F3EF]"
             >
               {DIALECT_OPTIONS.map((opt) => (
                 <option
                   key={opt.value}
                   value={opt.value}
-                  className="bg-white text-[#18181B] dark:bg-[#18181B] dark:text-[#F4F4F5]"
+                  className="bg-white text-[#18181B] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
                 >
                   {opt.label}
                 </option>
@@ -1132,8 +1134,8 @@ export function InputPanel({
             onClick={() => onIncludeNativeScriptChange(!includeNativeScript)}
             className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:opacity-50 ${
               includeNativeScript
-                ? 'border-[#15803D]/40 bg-[#DCFCE7]/70 text-[#15803D] dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-[#4ADE80]'
-                : 'border-[#E5E2DC] bg-white text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#27272A] dark:bg-[#121214] dark:text-[#A1A1AA] dark:hover:text-[#F4F4F5]'
+                ? 'border-[#15803D]/40 bg-[#DCFCE7]/70 text-[#15803D] dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-[#22C55E]'
+                : 'border-[#E4E2DD] bg-white text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
             }`}
           >
             <span>Native Script</span>
@@ -1141,8 +1143,8 @@ export function InputPanel({
           </div>
         </div>
 
-        <p className="text-[11px] font-medium text-[#57534E] dark:text-[#A1A1AA]">
-          <span className="font-semibold text-[#15803D] dark:text-[#4ADE80]">
+        <p className="text-[11px] font-medium text-[#57534E] dark:text-[#A8A29E]">
+          <span className="font-semibold text-[#15803D] dark:text-[#22C55E]">
             {activeModeMeta.label}:
           </span>{' '}
           {activeModeMeta.description}
@@ -1154,7 +1156,7 @@ export function InputPanel({
         <div
           role="tablist"
           aria-label="Input method"
-          className="inline-flex rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-1 dark:border-[#27272A] dark:bg-[#121214]"
+          className="inline-flex rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] p-1 dark:border-[#2E2C29] dark:bg-[#141413]"
         >
           <button
             type="button"
@@ -1167,8 +1169,8 @@ export function InputPanel({
             }}
             className={`inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:opacity-50 ${
               mode !== 'audio'
-                ? 'bg-white font-semibold text-[#18181B] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#18181B] dark:text-[#F4F4F5]'
-                : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:text-[#F4F4F5]'
+                ? 'bg-white font-semibold text-[#18181B] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]'
+                : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
             }`}
           >
             <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -1188,8 +1190,8 @@ export function InputPanel({
             }}
             className={`inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:opacity-50 ${
               mode === 'audio'
-                ? 'bg-white font-semibold text-[#18181B] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#18181B] dark:text-[#F4F4F5]'
-                : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:text-[#F4F4F5]'
+                ? 'bg-white font-semibold text-[#18181B] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]'
+                : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
             }`}
           >
             <FileAudio className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -1202,12 +1204,12 @@ export function InputPanel({
           aria-hidden="true"
           className="hidden items-end gap-1.5 pr-1 select-none md:flex"
         >
-          <span className="-rotate-2 text-xs font-medium tracking-tight text-[#57534E] italic dark:text-[#A1A1AA]">
+          <span className="-rotate-2 text-xs font-medium tracking-tight text-[#57534E] italic dark:text-[#A8A29E]">
             Try pasting a screenshot (Ctrl+V)
           </span>
           <svg
             viewBox="0 0 38 26"
-            className="h-6 w-8 translate-y-1 text-[#57534E] dark:text-[#A1A1AA]"
+            className="h-6 w-8 translate-y-1 text-[#57534E] dark:text-[#A8A29E]"
             fill="none"
           >
             <path
@@ -1235,7 +1237,7 @@ export function InputPanel({
             className="mb-2.5 flex items-start justify-between gap-2 rounded-lg border border-[#15803D]/25 bg-[#DCFCE7]/50 px-3 py-2 text-xs text-[#14532D] dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200"
           >
             <div className="flex items-start gap-2">
-              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#4ADE80]" aria-hidden="true" />
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
               <p className="leading-relaxed font-medium">{trimmedNotice}</p>
             </div>
             <button
@@ -1255,7 +1257,7 @@ export function InputPanel({
         {feedbackNotice && (
           <div
             role="status"
-            className="pointer-events-none absolute top-3 right-3 z-10 rounded-md border border-[#15803D]/25 bg-[#DCFCE7]/90 px-2.5 py-1 text-[11px] font-semibold text-[#15803D] dark:border-emerald-800 dark:bg-emerald-950/90 dark:text-[#4ADE80]"
+            className="pointer-events-none absolute top-3 right-3 z-10 rounded-md border border-[#15803D]/25 bg-[#DCFCE7]/90 px-2.5 py-1 text-[11px] font-semibold text-[#15803D] dark:border-emerald-800 dark:bg-emerald-950/90 dark:text-[#22C55E]"
           >
             {feedbackNotice}
           </div>
@@ -1274,10 +1276,10 @@ export function InputPanel({
           placeholder={activeModeMeta.placeholder}
           rows={6}
           disabled={isLoading}
-          className="w-full resize-y rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-4 text-sm leading-relaxed text-[#18181B] placeholder:text-[#A8A29E] transition-colors duration-200 focus:border-[#15803D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/15 disabled:opacity-60 dark:border-[#27272A] dark:bg-[#121214] dark:text-[#F4F4F5] dark:placeholder:text-[#71717A] dark:focus:border-[#22C55E] dark:focus:bg-[#121214]"
+          className="w-full resize-y rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] p-4 text-sm leading-relaxed text-[#18181B] placeholder:text-[#A8A29E] transition-colors duration-200 focus:border-[#15803D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/15 disabled:opacity-60 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:placeholder:text-[#71717A] dark:focus:border-[#22C55E] dark:focus:bg-[#141413]"
         />
 
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E] dark:text-[#A1A1AA]">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E] dark:text-[#A8A29E]">
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <span
               className={`font-mono tabular-nums ${
@@ -1291,7 +1293,7 @@ export function InputPanel({
                 type="button"
                 onClick={handleManualClean}
                 disabled={isLoading}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#15803D]/30 bg-[#DCFCE7]/50 px-2.5 py-0.5 text-[11px] font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7] disabled:opacity-50 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-[#4ADE80] dark:hover:bg-emerald-950"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#15803D]/30 bg-[#DCFCE7]/50 px-2.5 py-0.5 text-[11px] font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7] disabled:opacity-50 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-[#22C55E] dark:hover:bg-emerald-950"
               >
                 <Eraser className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>Clean Timestamps</span>
@@ -1301,6 +1303,10 @@ export function InputPanel({
               <button
                 type="button"
                 onClick={() => {
+                  if (hasExistingResult && onRequestResetWorkspace) {
+                    onRequestResetWorkspace();
+                    return;
+                  }
                   onChatTextChange('');
                   setParsedExport(null);
                   setFeedbackNotice('');
@@ -1309,7 +1315,7 @@ export function InputPanel({
                   onDismissError();
                 }}
                 disabled={isLoading || isUnzipping}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-[#57534E] hover:bg-[#F4F1EA] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:bg-[#27272A] dark:hover:text-[#F4F4F5]"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-[#57534E] hover:bg-[#F4F1EA] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:bg-[#272522] dark:hover:text-[#F4F3EF]"
               >
                 <X className="h-3 w-3" aria-hidden="true" />
                 <span>Clear</span>
@@ -1317,7 +1323,7 @@ export function InputPanel({
             )}
           </div>
           <div className="hidden items-center gap-2 sm:flex">
-            <span className="inline-flex items-center gap-1 text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
+            <span className="inline-flex items-center gap-1 text-[11px] text-[#57534E] dark:text-[#A8A29E]">
               <span>Paste screenshot with</span>
               {isMac ? (
                 <kbd className={keycapClass}>⌘V</kbd>
@@ -1330,7 +1336,7 @@ export function InputPanel({
               )}
             </span>
             <span className="text-[#D6D3CE] dark:text-[#3F3F46]" aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-1 text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
+            <span className="inline-flex items-center gap-1 text-[11px] text-[#57534E] dark:text-[#A8A29E]">
               <kbd className={keycapClass}>{isMac ? '⌘↵' : 'Ctrl + Enter'}</kbd>
               <span>to extract</span>
             </span>
@@ -1350,7 +1356,7 @@ export function InputPanel({
           isConvertingAudio ||
           isCompressingImage
             ? 'border-[#15803D] bg-[#DCFCE7]/30 dark:border-[#22C55E]/70 dark:bg-emerald-950/25'
-            : 'border-dashed border-[#D6D3CD] bg-[#FAF9F6] hover:border-[#A8A29E] dark:border-[#27272A] dark:bg-[#121214] dark:hover:border-[#3F3F46]'
+            : 'border-dashed border-[#D6D3CD] bg-[#FAF9F6] hover:border-[#A8A29E] dark:border-[#2E2C29] dark:bg-[#141413] dark:hover:border-[#3F3F46]'
         }`}
       >
         <input
@@ -1382,8 +1388,8 @@ export function InputPanel({
                 isUnzipping ||
                 isConvertingAudio ||
                 isCompressingImage
-                  ? 'border-[#15803D]/30 bg-white text-[#15803D] shadow-[0_1px_2px_rgba(24,24,27,0.04)] dark:border-emerald-800 dark:bg-[#18181B] dark:text-[#4ADE80]'
-                  : 'border-[#E5E2DC] bg-white text-[#57534E] dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#A1A1AA]'
+                  ? 'border-[#15803D]/30 bg-white text-[#15803D] shadow-[0_1px_2px_rgba(24,24,27,0.04)] dark:border-emerald-800 dark:bg-[#1E1D1B] dark:text-[#22C55E]'
+                  : 'border-[#E4E2DD] bg-white text-[#57534E] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E]'
               }`}
             >
               {isUnzipping || isConvertingAudio || isCompressingImage ? (
@@ -1402,31 +1408,31 @@ export function InputPanel({
             <div className="min-w-0">
               {isUnzipping ? (
                 <div role="status" className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-[#15803D] dark:text-[#4ADE80]">
+                  <span className="text-xs font-semibold text-[#15803D] dark:text-[#22C55E]">
                     Unzipping WhatsApp export locally...
                   </span>
                 </div>
               ) : isConvertingAudio ? (
                 <div role="status" className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-[#15803D] dark:text-[#4ADE80]">
+                  <span className="text-xs font-semibold text-[#15803D] dark:text-[#22C55E]">
                     Normalizing audio to 16kHz WAV locally...
                   </span>
                 </div>
               ) : isCompressingImage ? (
                 <div role="status" className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-[#15803D] dark:text-[#4ADE80]">
+                  <span className="text-xs font-semibold text-[#15803D] dark:text-[#22C55E]">
                     Compressing screenshot(s) locally...
                   </span>
                 </div>
               ) : attachedImages.length > 0 ? (
                 <div className="space-y-1">
-                  <p className="truncate text-xs font-semibold text-[#18181B] dark:text-[#F4F4F5]">
+                  <p className="truncate text-xs font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                     {attachedImages.length === 1
                       ? attachedImages[0].name
                       : `${attachedImages.length} / ${MAX_ATTACHED_IMAGES} Screenshots attached`}
                   </p>
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
-                    <span className="font-mono font-semibold text-[#15803D] dark:text-[#4ADE80]">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#57534E] dark:text-[#A8A29E]">
+                    <span className="font-mono font-semibold text-[#15803D] dark:text-[#22C55E]">
                       {attachedImages.length === 1
                         ? attachedImages[0].formatLabel
                         : `Order #1 → #${attachedImages.length}`}
@@ -1439,25 +1445,25 @@ export function InputPanel({
                 </div>
               ) : selectedAudio ? (
                 <div className="space-y-1">
-                  <p className="truncate text-xs font-semibold text-[#18181B] dark:text-[#F4F4F5]">
+                  <p className="truncate text-xs font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                     {selectedAudio.name}
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center rounded-md border border-[#15803D]/30 bg-white px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wide text-[#15803D] whitespace-nowrap dark:border-emerald-800 dark:bg-[#18181B] dark:text-[#4ADE80]">
+                    <span className="inline-flex items-center rounded-md border border-[#15803D]/30 bg-white px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wide text-[#15803D] whitespace-nowrap dark:border-emerald-800 dark:bg-[#1E1D1B] dark:text-[#22C55E]">
                       {selectedAudio.formatLabel}
                     </span>
-                    <span className="font-mono text-[11px] text-[#57534E] tabular-nums dark:text-[#A1A1AA]">
+                    <span className="font-mono text-[11px] text-[#57534E] tabular-nums dark:text-[#A8A29E]">
                       {formatFileSize(selectedAudio.size)}
                     </span>
                   </div>
                 </div>
               ) : parsedExport ? (
                 <div className="space-y-0.5">
-                  <p className="truncate font-mono text-xs font-semibold text-[#18181B] tabular-nums dark:text-[#F4F4F5]">
+                  <p className="truncate font-mono text-xs font-semibold text-[#18181B] tabular-nums dark:text-[#F4F3EF]">
                     {parsedExport.fileName} • {formatFileSize(parsedExport.fileSizeBytes ?? parsedExport.totalRawChars)} • {parsedExport.totalRawLines.toLocaleString()} lines
                   </p>
-                  <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-[#57534E] tabular-nums dark:text-[#A1A1AA]">
-                    <span className="font-semibold text-[#15803D] dark:text-[#4ADE80]">
+                  <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-[#57534E] tabular-nums dark:text-[#A8A29E]">
+                    <span className="font-semibold text-[#15803D] dark:text-[#22C55E]">
                       {parsedExport.source === 'zip' ? 'ZIP → TXT' : 'UTF-8 TXT'}
                     </span>
                     <span aria-hidden="true">•</span>
@@ -1474,19 +1480,19 @@ export function InputPanel({
                 </div>
               ) : (
                 <div>
-                  <p className="text-xs font-semibold text-[#18181B] dark:text-[#F4F4F5]">
+                  <p className="text-xs font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                     Drop a WhatsApp voice note (.opus, .m4a) or exported chat (.txt, .zip) — Paste screenshot with{' '}
                     {isMac ? (
                       <kbd className={keycapClass}>⌘V</kbd>
                     ) : (
                       <>
                         <kbd className={keycapClass}>Ctrl</kbd>
-                        <span className="mx-0.5 text-[#57534E] dark:text-[#A1A1AA]">+</span>
+                        <span className="mx-0.5 text-[#57534E] dark:text-[#A8A29E]">+</span>
                         <kbd className={keycapClass}>V</kbd>
                       </>
                     )}
                   </p>
-                  <p className="mt-0.5 font-mono text-[11px] text-[#57534E] tabular-nums dark:text-[#A1A1AA]">
+                  <p className="mt-0.5 font-mono text-[11px] text-[#57534E] tabular-nums dark:text-[#A8A29E]">
                     PNG/JPG/WebP (up to 5) • .opus • .ogg • .m4a • .mp3 • .wav • .txt • .zip
                   </p>
                 </div>
@@ -1501,7 +1507,7 @@ export function InputPanel({
                   type="button"
                   onClick={() => textareaRef.current?.focus()}
                   disabled={isLoading}
-                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-lg border border-[#15803D]/35 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7]/50 dark:border-emerald-800 dark:bg-[#18181B] dark:text-[#4ADE80]"
+                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-lg border border-[#15803D]/35 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7]/50 dark:border-emerald-800 dark:bg-[#1E1D1B] dark:text-[#22C55E]"
                 >
                   <span>Preview / Edit</span>
                 </button>
@@ -1515,7 +1521,7 @@ export function InputPanel({
                   }}
                   disabled={isLoading}
                   aria-label="Remove attached chat file"
-                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 text-xs font-medium text-[#57534E] transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#A1A1AA] dark:hover:text-red-400"
+                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-lg border border-[#E4E2DD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#57534E] transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E] dark:hover:text-red-400"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Remove</span>
@@ -1527,7 +1533,7 @@ export function InputPanel({
               <button
                 type="button"
                 onClick={() => onModeChange('image')}
-                className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#15803D]/35 bg-white px-3 py-1.5 text-xs font-semibold text-[#15803D] whitespace-nowrap hover:bg-[#DCFCE7]/50 dark:border-emerald-800 dark:bg-[#18181B] dark:text-[#4ADE80]"
+                className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#15803D]/35 bg-white px-3 py-1.5 text-xs font-semibold text-[#15803D] whitespace-nowrap hover:bg-[#DCFCE7]/50 dark:border-emerald-800 dark:bg-[#1E1D1B] dark:text-[#22C55E]"
               >
                 <span>Use {attachedImages.length > 1 ? 'Screenshots' : 'Screenshot'}</span>
               </button>
@@ -1539,7 +1545,7 @@ export function InputPanel({
                   <button
                     type="button"
                     onClick={() => onModeChange('audio')}
-                    className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#15803D]/35 bg-white px-3 py-1.5 text-xs font-semibold text-[#15803D] whitespace-nowrap hover:bg-[#DCFCE7]/50 dark:border-emerald-800 dark:bg-[#18181B] dark:text-[#4ADE80]"
+                    className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#15803D]/35 bg-white px-3 py-1.5 text-xs font-semibold text-[#15803D] whitespace-nowrap hover:bg-[#DCFCE7]/50 dark:border-emerald-800 dark:bg-[#1E1D1B] dark:text-[#22C55E]"
                   >
                     <span>Use Audio</span>
                   </button>
@@ -1549,7 +1555,7 @@ export function InputPanel({
                   onClick={removeAudio}
                   disabled={isLoading || isConvertingAudio}
                   aria-label="Remove attached audio"
-                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 text-xs font-medium text-[#57534E] whitespace-nowrap transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#A1A1AA] dark:hover:text-red-400"
+                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-lg border border-[#E4E2DD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#57534E] whitespace-nowrap transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E] dark:hover:text-red-400"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Remove</span>
@@ -1562,7 +1568,7 @@ export function InputPanel({
               type="button"
               disabled={isLoading || isUnzipping || isConvertingAudio || isCompressingImage}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#15803D]/30 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7]/50 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-emerald-800 dark:bg-[#18181B] dark:text-[#4ADE80] dark:hover:bg-emerald-950/60"
+              className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#15803D]/30 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7]/50 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-emerald-800 dark:bg-[#1E1D1B] dark:text-[#22C55E] dark:hover:bg-emerald-950/60"
             >
               <Upload className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Upload Screenshots / Voice / Chat</span>
@@ -1572,11 +1578,11 @@ export function InputPanel({
 
         {/* Smart Time-Range Slicer for .txt & .zip WhatsApp Exports */}
         {parsedExport && sliceOptions && activeSliceMeta && (
-          <div className="mt-3 space-y-2.5 border-t border-[#E5E2DC]/70 pt-3 dark:border-[#27272A]">
+          <div className="mt-3 space-y-2.5 border-t border-[#E4E2DD]/70 pt-3 dark:border-[#2E2C29]">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#18181B] dark:text-[#F4F4F5]">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                 <Clock
-                  className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#4ADE80]"
+                  className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]"
                   aria-hidden="true"
                 />
                 <span>Smart Time-Range Slicer</span>
@@ -1585,7 +1591,7 @@ export function InputPanel({
               <div
                 role="radiogroup"
                 aria-label="Chat export time range slice"
-                className="flex flex-wrap items-center gap-1 rounded-lg border border-[#E5E2DC] bg-white p-1 dark:border-[#27272A] dark:bg-[#121214]"
+                className="flex flex-wrap items-center gap-1 rounded-lg border border-[#E4E2DD] bg-white p-1 dark:border-[#2E2C29] dark:bg-[#141413]"
               >
                 {sliceOptions.map((opt) => {
                   const isActive = slicePreset === opt.preset;
@@ -1607,7 +1613,7 @@ export function InputPanel({
                       className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:cursor-not-allowed disabled:opacity-45 ${
                         isActive
                           ? 'bg-[#15803D] font-semibold text-white dark:bg-[#22C55E] dark:text-[#09090B]'
-                          : 'text-[#57534E] hover:bg-[#FAF9F6] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:bg-[#27272A] dark:hover:text-[#F4F4F5]'
+                          : 'text-[#57534E] hover:bg-[#FAF9F6] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:bg-[#272522] dark:hover:text-[#F4F3EF]'
                       }`}
                     >
                       <span>{opt.label}</span>
@@ -1615,7 +1621,7 @@ export function InputPanel({
                         className={`font-mono text-[11px] tabular-nums ${
                           isActive
                             ? 'text-white/90 dark:text-[#09090B]/85'
-                            : 'text-[#57534E]/80 dark:text-[#A1A1AA]/80'
+                            : 'text-[#57534E]/80 dark:text-[#A8A29E]/80'
                         }`}
                       >
                         ({opt.result.selectedMessageCount})
@@ -1626,8 +1632,8 @@ export function InputPanel({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#57534E] tabular-nums dark:text-[#A1A1AA]">
-              <span className="font-medium text-[#18181B] dark:text-[#F4F4F5]">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#57534E] tabular-nums dark:text-[#A8A29E]">
+              <span className="font-medium text-[#18181B] dark:text-[#F4F3EF]">
                 {activeSliceMeta.selectedMessageCount.toLocaleString()} messages loaded
               </span>
               {activeSliceMeta.windowStartMs !== null && activeSliceMeta.windowEndMs !== null && (
@@ -1645,7 +1651,7 @@ export function InputPanel({
               {activeSliceMeta.estimatedTokensSavedPct > 0 && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="font-semibold text-[#15803D] dark:text-[#4ADE80]">
+                  <span className="font-semibold text-[#15803D] dark:text-[#22C55E]">
                     ~{activeSliceMeta.estimatedTokensSavedPct}% tokens saved
                   </span>
                 </>
@@ -1664,10 +1670,10 @@ export function InputPanel({
 
         {/* Multi-Screenshot Filmstrip Preview & Reordering Strip */}
         {attachedImages.length > 0 && (
-          <div className="mt-3 space-y-2.5 border-t border-[#E5E2DC]/70 pt-3 dark:border-[#27272A]">
+          <div className="mt-3 space-y-2.5 border-t border-[#E4E2DD]/70 pt-3 dark:border-[#2E2C29]">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[11px] font-medium text-[#57534E] dark:text-[#A1A1AA]">
-                <span className="font-semibold text-[#18181B] dark:text-[#F4F4F5]">
+              <p className="text-[11px] font-medium text-[#57534E] dark:text-[#A8A29E]">
+                <span className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                   Reading sequence (#1 → #{attachedImages.length}):
                 </span>{' '}
                 Use ← / → or drag thumbnails to match chronological order.
@@ -1690,7 +1696,7 @@ export function InputPanel({
                     }
                     addMoreImageInputRef.current?.click();
                   }}
-                  className="inline-flex min-h-[30px] cursor-pointer items-center gap-1 rounded-md border border-[#15803D]/35 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7]/50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-800 dark:bg-[#18181B] dark:text-[#4ADE80] dark:hover:bg-emerald-950/60"
+                  className="inline-flex min-h-[30px] cursor-pointer items-center gap-1 rounded-md border border-[#15803D]/35 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7]/50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-800 dark:bg-[#1E1D1B] dark:text-[#22C55E] dark:hover:bg-emerald-950/60"
                 >
                   <Plus className="h-3 w-3 shrink-0" aria-hidden="true" />
                   <span>
@@ -1702,7 +1708,7 @@ export function InputPanel({
                   type="button"
                   disabled={isLoading || isCompressingImage}
                   onClick={clearAllImages}
-                  className="cursor-pointer rounded-md px-2 py-1 text-[11px] font-semibold text-[#57534E] underline-offset-2 transition-colors hover:text-red-700 hover:underline disabled:opacity-50 dark:text-[#A1A1AA] dark:hover:text-red-400"
+                  className="cursor-pointer rounded-md px-2 py-1 text-[11px] font-semibold text-[#57534E] underline-offset-2 transition-colors hover:text-red-700 hover:underline disabled:opacity-50 dark:text-[#A8A29E] dark:hover:text-red-400"
                 >
                   Clear All
                 </button>
@@ -1732,14 +1738,14 @@ export function InputPanel({
                     setDraggedImageIdx(null);
                   }}
                   onDragEnd={() => setDraggedImageIdx(null)}
-                  className={`group relative flex min-w-[138px] snap-start flex-col overflow-hidden rounded-lg border bg-white shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors sm:min-w-0 dark:bg-[#18181B] ${
+                  className={`group relative flex min-w-[138px] snap-start flex-col overflow-hidden rounded-lg border bg-white shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors sm:min-w-0 dark:bg-[#1E1D1B] ${
                     draggedImageIdx === idx
                       ? 'border-[#15803D] opacity-65 ring-2 ring-[#15803D]/30 dark:border-[#22C55E]'
-                      : 'border-[#E5E2DC] hover:border-[#15803D]/50 dark:border-[#27272A] dark:hover:border-emerald-800'
+                      : 'border-[#E4E2DD] hover:border-[#15803D]/50 dark:border-[#2E2C29] dark:hover:border-emerald-800'
                   }`}
                 >
                   {/* Thumbnail with #N Badge & Remove Button */}
-                  <div className="relative h-28 w-full overflow-hidden bg-[#FAF9F6] dark:bg-[#121214]">
+                  <div className="relative h-28 w-full overflow-hidden bg-[#FAF9F6] dark:bg-[#141413]">
                     <img
                       src={img.url}
                       alt={`Screenshot #${idx + 1}: ${img.name}`}
@@ -1764,23 +1770,23 @@ export function InputPanel({
                   {/* Compact Meta + Left/Right Reorder Controls */}
                   <div className="flex flex-1 flex-col justify-between gap-1.5 p-2">
                     <div className="min-w-0">
-                      <p className="truncate text-[11px] font-semibold text-[#18181B] dark:text-[#F4F4F5]">
+                      <p className="truncate text-[11px] font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                         {img.name}
                       </p>
-                      <p className="font-mono text-[10px] text-[#57534E] tabular-nums dark:text-[#A1A1AA]">
+                      <p className="font-mono text-[10px] text-[#57534E] tabular-nums dark:text-[#A8A29E]">
                         {formatFileSize(img.size)}
                       </p>
                     </div>
 
                     {attachedImages.length > 1 && (
-                      <div className="flex items-center justify-between gap-1 border-t border-[#E5E2DC]/60 pt-1.5 dark:border-[#27272A]">
+                      <div className="flex items-center justify-between gap-1 border-t border-[#E4E2DD]/60 pt-1.5 dark:border-[#2E2C29]">
                         <button
                           type="button"
                           onClick={() => moveImage(idx, idx - 1)}
                           disabled={isLoading || idx === 0}
                           aria-label={`Move screenshot #${idx + 1} earlier`}
                           title="Move earlier"
-                          className="inline-flex h-6 flex-1 cursor-pointer items-center justify-center rounded-md border border-[#E5E2DC] bg-[#FAF9F6] text-[#57534E] transition-colors hover:border-[#15803D]/40 hover:bg-[#DCFCE7]/50 hover:text-[#15803D] disabled:cursor-not-allowed disabled:opacity-35 dark:border-[#27272A] dark:bg-[#121214] dark:text-[#A1A1AA] dark:hover:text-[#4ADE80]"
+                          className="inline-flex h-6 flex-1 cursor-pointer items-center justify-center rounded-md border border-[#E4E2DD] bg-[#FAF9F6] text-[#57534E] transition-colors hover:border-[#15803D]/40 hover:bg-[#DCFCE7]/50 hover:text-[#15803D] disabled:cursor-not-allowed disabled:opacity-35 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E] dark:hover:text-[#22C55E]"
                         >
                           <ArrowLeft className="h-3 w-3" aria-hidden="true" />
                         </button>
@@ -1790,7 +1796,7 @@ export function InputPanel({
                           disabled={isLoading || idx === attachedImages.length - 1}
                           aria-label={`Move screenshot #${idx + 1} later`}
                           title="Move later"
-                          className="inline-flex h-6 flex-1 cursor-pointer items-center justify-center rounded-md border border-[#E5E2DC] bg-[#FAF9F6] text-[#57534E] transition-colors hover:border-[#15803D]/40 hover:bg-[#DCFCE7]/50 hover:text-[#15803D] disabled:cursor-not-allowed disabled:opacity-35 dark:border-[#27272A] dark:bg-[#121214] dark:text-[#A1A1AA] dark:hover:text-[#4ADE80]"
+                          className="inline-flex h-6 flex-1 cursor-pointer items-center justify-center rounded-md border border-[#E4E2DD] bg-[#FAF9F6] text-[#57534E] transition-colors hover:border-[#15803D]/40 hover:bg-[#DCFCE7]/50 hover:text-[#15803D] disabled:cursor-not-allowed disabled:opacity-35 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E] dark:hover:text-[#22C55E]"
                         >
                           <ArrowRight className="h-3 w-3" aria-hidden="true" />
                         </button>
@@ -1805,9 +1811,9 @@ export function InputPanel({
 
         {/* Audio Playback Preview */}
         {selectedAudio && (
-          <div className="mt-3 border-t border-[#E5E2DC]/70 pt-3 dark:border-[#27272A]">
+          <div className="mt-3 border-t border-[#E4E2DD]/70 pt-3 dark:border-[#2E2C29]">
             {previewError ? (
-              <div className="flex items-center gap-2 rounded-lg border border-[#E5E2DC] bg-white px-3 py-2 text-xs font-medium text-[#15803D] dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#4ADE80]">
+              <div className="flex items-center gap-2 rounded-lg border border-[#E4E2DD] bg-white px-3 py-2 text-xs font-medium text-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#22C55E]">
                 <FileAudio className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>WhatsApp Opus/M4A voice note attached — ready for Gemini extraction</span>
               </div>
@@ -1824,7 +1830,7 @@ export function InputPanel({
         )}
 
         {zipMediaHint && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#15803D]/25 bg-white px-3 py-1.5 text-[11px] text-[#15803D] dark:border-emerald-900/50 dark:bg-[#18181B] dark:text-[#4ADE80]">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#15803D]/25 bg-white px-3 py-1.5 text-[11px] text-[#15803D] dark:border-emerald-900/50 dark:bg-[#1E1D1B] dark:text-[#22C55E]">
             <span className="inline-flex items-center gap-1.5 font-medium">
               <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Tip: For fastest results, choose &lsquo;Without Media&rsquo; when exporting from WhatsApp.</span>
@@ -1841,15 +1847,15 @@ export function InputPanel({
         )}
 
         {/* Collapsible Voice Note, Screenshot & Exported Chat Help Guide */}
-        <div className="mt-3 border-t border-[#E5E2DC]/70 pt-2.5 dark:border-[#27272A]">
+        <div className="mt-3 border-t border-[#E4E2DD]/70 pt-2.5 dark:border-[#2E2C29]">
           <button
             type="button"
             aria-expanded={showVoiceHelp}
             aria-controls="whatsapp-voice-guide"
             onClick={() => setShowVoiceHelp((prev) => !prev)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg py-1 text-xs font-medium text-[#57534E] transition-colors hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#A1A1AA] dark:hover:text-[#4ADE80]"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg py-1 text-xs font-medium text-[#57534E] transition-colors hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#A8A29E] dark:hover:text-[#22C55E]"
           >
-            <HelpCircle className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#4ADE80]" aria-hidden="true" />
+            <HelpCircle className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
             <span>Need help? How to upload a screenshot, voice note, or chat</span>
             <ChevronDown
               className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
@@ -1862,55 +1868,55 @@ export function InputPanel({
           {showVoiceHelp && (
             <div
               id="whatsapp-voice-guide"
-              className="mt-2.5 rounded-lg border border-[#E5E2DC] bg-white p-3.5 text-xs transition-all dark:border-[#27272A] dark:bg-[#18181B]"
+              className="mt-2.5 rounded-lg border border-[#E4E2DD] bg-white p-3.5 text-xs transition-all dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
             >
-              <ol className="space-y-2 border-b border-[#E5E2DC]/70 pb-3 text-[12px] leading-relaxed text-[#57534E] dark:border-[#27272A] dark:text-[#A1A1AA]">
+              <ol className="space-y-2 border-b border-[#E4E2DD]/70 pb-3 text-[12px] leading-relaxed text-[#57534E] dark:border-[#2E2C29] dark:text-[#A8A29E]">
                 <li className="flex items-start gap-2.5">
-                  <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#DCFCE7] text-[11px] font-bold text-[#15803D] dark:bg-emerald-950 dark:text-[#4ADE80]">
+                  <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#DCFCE7] text-[11px] font-bold text-[#15803D] dark:bg-emerald-950 dark:text-[#22C55E]">
                     1
                   </span>
                   <span>
-                    <strong className="font-semibold text-[#18181B] dark:text-[#F4F4F5]">Multi-Screenshots (Up to 5):</strong>{' '}
-                    Press <code className="rounded bg-[#FAF9F6] px-1 py-0.5 font-mono text-[11px] text-[#15803D] dark:bg-[#121214] dark:text-[#4ADE80]">Ctrl+V</code> / <code className="rounded bg-[#FAF9F6] px-1 py-0.5 font-mono text-[11px] text-[#15803D] dark:bg-[#121214] dark:text-[#4ADE80]">Cmd+V</code> repeatedly or upload 1–5 sequential chat screens, multi-page kacha bills, wedding invites, or PNR tickets.
+                    <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">Multi-Screenshots (Up to 5):</strong>{' '}
+                    Press <code className="rounded bg-[#FAF9F6] px-1 py-0.5 font-mono text-[11px] text-[#15803D] dark:bg-[#141413] dark:text-[#22C55E]">Ctrl+V</code> / <code className="rounded bg-[#FAF9F6] px-1 py-0.5 font-mono text-[11px] text-[#15803D] dark:bg-[#141413] dark:text-[#22C55E]">Cmd+V</code> repeatedly or upload 1–5 sequential chat screens, multi-page kacha bills, wedding invites, or PNR tickets.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#DCFCE7] text-[11px] font-bold text-[#15803D] dark:bg-emerald-950 dark:text-[#4ADE80]">
+                  <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#DCFCE7] text-[11px] font-bold text-[#15803D] dark:bg-emerald-950 dark:text-[#22C55E]">
                     2
                   </span>
                   <span>
-                    <strong className="font-semibold text-[#18181B] dark:text-[#F4F4F5]">Voice Note:</strong>{' '}
+                    <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">Voice Note:</strong>{' '}
                     Long-press voice note &rarr; Share &rarr; Save to Files (
-                    <code className="rounded bg-[#FAF9F6] px-1 py-0.5 font-mono text-[11px] text-[#15803D] dark:bg-[#121214] dark:text-[#4ADE80]">.opus</code>
+                    <code className="rounded bg-[#FAF9F6] px-1 py-0.5 font-mono text-[11px] text-[#15803D] dark:bg-[#141413] dark:text-[#22C55E]">.opus</code>
                     {' / '}
-                    <code className="rounded bg-[#FAF9F6] px-1 py-0.5 font-mono text-[11px] text-[#15803D] dark:bg-[#121214] dark:text-[#4ADE80]">.m4a</code>
+                    <code className="rounded bg-[#FAF9F6] px-1 py-0.5 font-mono text-[11px] text-[#15803D] dark:bg-[#141413] dark:text-[#22C55E]">.m4a</code>
                     ).
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#DCFCE7] text-[11px] font-bold text-[#15803D] dark:bg-emerald-950 dark:text-[#4ADE80]">
+                  <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#DCFCE7] text-[11px] font-bold text-[#15803D] dark:bg-emerald-950 dark:text-[#22C55E]">
                     3
                   </span>
                   <span>
-                    <strong className="font-semibold text-[#18181B] dark:text-[#F4F4F5]">Exported Chat:</strong>{' '}
+                    <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">Exported Chat:</strong>{' '}
                     Open Chat &rarr; Tap Name &rarr; 3 Dots (<code className="font-mono">···</code>) &rarr; Export Chat &rarr; Without Media (
-                    <code className="rounded bg-[#FAF9F6] px-1 py-0.5 font-mono text-[11px] text-[#15803D] dark:bg-[#121214] dark:text-[#4ADE80]">.txt</code>
+                    <code className="rounded bg-[#FAF9F6] px-1 py-0.5 font-mono text-[11px] text-[#15803D] dark:bg-[#141413] dark:text-[#22C55E]">.txt</code>
                     {' / '}
-                    <code className="rounded bg-[#FAF9F6] px-1 py-0.5 font-mono text-[11px] text-[#15803D] dark:bg-[#121214] dark:text-[#4ADE80]">.zip</code>
+                    <code className="rounded bg-[#FAF9F6] px-1 py-0.5 font-mono text-[11px] text-[#15803D] dark:bg-[#141413] dark:text-[#22C55E]">.zip</code>
                     ).
                   </span>
                 </li>
               </ol>
 
               <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 pb-2">
-                <p className="text-[11px] font-semibold text-[#18181B] dark:text-[#F4F4F5]">
+                <p className="text-[11px] font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                   Device steps for voice notes
                 </p>
 
                 <div
                   role="tablist"
                   aria-label="Phone platform instructions"
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-0.5 dark:border-[#27272A] dark:bg-[#121214]"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] p-0.5 dark:border-[#2E2C29] dark:bg-[#141413]"
                 >
                   <button
                     type="button"
@@ -1919,8 +1925,8 @@ export function InputPanel({
                     onClick={() => setHelpPlatform('android')}
                     className={`cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
                       helpPlatform === 'android'
-                        ? 'bg-white text-[#15803D] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#18181B] dark:text-[#4ADE80]'
-                        : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:text-[#F4F4F5]'
+                        ? 'bg-white text-[#15803D] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#1E1D1B] dark:text-[#22C55E]'
+                        : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
                     }`}
                   >
                     Android
@@ -1932,8 +1938,8 @@ export function InputPanel({
                     onClick={() => setHelpPlatform('ios')}
                     className={`cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
                       helpPlatform === 'ios'
-                        ? 'bg-white text-[#15803D] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#18181B] dark:text-[#4ADE80]'
-                        : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:text-[#F4F4F5]'
+                        ? 'bg-white text-[#15803D] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#1E1D1B] dark:text-[#22C55E]'
+                        : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
                     }`}
                   >
                     iPhone (iOS)
@@ -1942,16 +1948,16 @@ export function InputPanel({
               </div>
 
               {helpPlatform === 'android' ? (
-                <p className="text-[11px] leading-relaxed text-[#57534E] dark:text-[#A1A1AA]">
-                  Long-press voice note &rarr; tap the <strong className="font-semibold text-[#18181B] dark:text-[#F4F4F5]">Share icon</strong> (three connected dots) &rarr; save to <strong className="font-semibold text-[#18181B] dark:text-[#F4F4F5]">Files / Downloads</strong>, then select that <code className="font-mono">.opus</code> or <code className="font-mono">.ogg</code> file above.
+                <p className="text-[11px] leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
+                  Long-press voice note &rarr; tap the <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">Share icon</strong> (three connected dots) &rarr; save to <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">Files / Downloads</strong>, then select that <code className="font-mono">.opus</code> or <code className="font-mono">.ogg</code> file above.
                 </p>
               ) : (
-                <p className="text-[11px] leading-relaxed text-[#57534E] dark:text-[#A1A1AA]">
-                  Long-press voice note &rarr; tap <strong className="font-semibold text-[#18181B] dark:text-[#F4F4F5]">Forward</strong> &rarr; tap <strong className="font-semibold text-[#18181B] dark:text-[#F4F4F5]">Share</strong> (bottom-right) &rarr; <strong className="font-semibold text-[#18181B] dark:text-[#F4F4F5]">Save to Files</strong>, then pick the <code className="font-mono">.m4a</code> file above.
+                <p className="text-[11px] leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
+                  Long-press voice note &rarr; tap <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">Forward</strong> &rarr; tap <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">Share</strong> (bottom-right) &rarr; <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">Save to Files</strong>, then pick the <code className="font-mono">.m4a</code> file above.
                 </p>
               )}
 
-              <p className="mt-2.5 border-t border-[#E5E2DC]/70 pt-2 text-[11px] italic text-[#57534E] dark:border-[#27272A] dark:text-[#A1A1AA]">
+              <p className="mt-2.5 border-t border-[#E4E2DD]/70 pt-2 text-[11px] italic text-[#57534E] dark:border-[#2E2C29] dark:text-[#A8A29E]">
                 Tip: Using WhatsApp Web on a laptop? Click the down-arrow (⌄) on any voice message and select Download.
               </p>
             </div>
@@ -1961,7 +1967,7 @@ export function InputPanel({
 
       {/* Quick-Try Sample Chat Presets */}
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold text-[#57534E] dark:text-[#A1A1AA]">
+        <span className="text-xs font-semibold text-[#57534E] dark:text-[#A8A29E]">
           Try a real Indian chat:
         </span>
         {MODE_SAMPLE_PRESETS.slice(0, 4).map((preset) => (
@@ -1970,7 +1976,7 @@ export function InputPanel({
             type="button"
             disabled={isLoading}
             onClick={() => applyQuickSample(preset.label, preset.text, preset.mode)}
-            className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-3 py-1.5 text-xs font-medium text-[#18181B] whitespace-nowrap transition-colors hover:border-[#15803D]/40 hover:bg-[#DCFCE7]/40 hover:text-[#15803D] disabled:opacity-50 dark:border-[#27272A] dark:bg-[#121214] dark:text-[#F4F4F5] dark:hover:border-emerald-800 dark:hover:text-[#4ADE80]"
+            className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1.5 text-xs font-medium text-[#18181B] whitespace-nowrap transition-colors hover:border-[#15803D]/40 hover:bg-[#DCFCE7]/40 hover:text-[#15803D] disabled:opacity-50 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:hover:border-emerald-800 dark:hover:text-[#22C55E]"
           >
             <span>{preset.label}</span>
           </button>
@@ -1980,9 +1986,9 @@ export function InputPanel({
           type="button"
           disabled={isLoading}
           onClick={handleCycleMoreSamples}
-          className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs font-medium text-[#57534E] whitespace-nowrap transition-colors hover:bg-[#FAF9F6] hover:text-[#18181B] disabled:opacity-50 dark:text-[#A1A1AA] dark:hover:bg-[#27272A] dark:hover:text-[#F4F4F5]"
+          className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs font-medium text-[#57534E] whitespace-nowrap transition-colors hover:bg-[#FAF9F6] hover:text-[#18181B] disabled:opacity-50 dark:text-[#A8A29E] dark:hover:bg-[#272522] dark:hover:text-[#F4F3EF]"
         >
-          <Sparkles className="h-3.5 w-3.5 text-[#15803D] dark:text-[#4ADE80]" aria-hidden="true" />
+          <Sparkles className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
           <span>More Samples</span>
         </button>
       </div>
@@ -2013,7 +2019,7 @@ export function InputPanel({
       )}
 
       {/* Client-Side PII Redaction Filter Toggle Bar */}
-      <div className="mt-4 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-3.5 py-2.5 transition-colors duration-200 dark:border-[#27272A] dark:bg-[#121214]">
+      <div className="mt-4 rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3.5 py-2.5 transition-colors duration-200 dark:border-[#2E2C29] dark:bg-[#141413]">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2.5">
             <button
@@ -2026,7 +2032,7 @@ export function InputPanel({
               className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:opacity-50 ${
                 maskPiiEnabled
                   ? 'border-[#15803D] bg-[#15803D] dark:border-[#22C55E] dark:bg-[#15803D]'
-                  : 'border-[#D6D3CE] bg-[#E5E2DC] dark:border-[#3F3F46] dark:bg-[#27272A]'
+                  : 'border-[#D6D3CE] bg-[#E5E2DC] dark:border-[#3F3F46] dark:bg-[#272522]'
               }`}
             >
               <span className="sr-only">
@@ -2042,12 +2048,12 @@ export function InputPanel({
 
             <label
               htmlFor="pii-mask-toggle"
-              className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#18181B] select-none dark:text-[#F4F4F5]"
+              className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#18181B] select-none dark:text-[#F4F3EF]"
             >
               <ShieldCheck
                 className={`h-4 w-4 shrink-0 ${
                   maskPiiEnabled
-                    ? 'text-[#15803D] dark:text-[#4ADE80]'
+                    ? 'text-[#15803D] dark:text-[#22C55E]'
                     : 'text-amber-600 dark:text-amber-400'
                 }`}
                 aria-hidden="true"
@@ -2061,7 +2067,7 @@ export function InputPanel({
               maskPiiEnabled ? (
                 hasDetectedPii ? (
                   <>
-                    <span className="inline-flex items-center gap-1.5 rounded-md border border-[#15803D]/25 bg-[#DCFCE7]/70 px-2 py-0.5 text-[11px] font-semibold text-[#15803D] tabular-nums dark:border-[#22C55E]/30 dark:bg-[#14532D]/40 dark:text-[#4ADE80]">
+                    <span className="inline-flex items-center gap-1.5 rounded-md border border-[#15803D]/25 bg-[#DCFCE7]/70 px-2 py-0.5 text-[11px] font-semibold text-[#15803D] tabular-nums dark:border-[#22C55E]/30 dark:bg-[#14532D]/40 dark:text-[#22C55E]">
                       <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
                       <span>
                         {piiScan.totalMasked} sensitive{' '}
@@ -2072,14 +2078,14 @@ export function InputPanel({
                       type="button"
                       onClick={() => setIsMaskPreviewOpen(true)}
                       disabled={isLoading}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-[#15803D] underline decoration-[#15803D]/50 underline-offset-2 transition-colors hover:text-[#166534] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#4ADE80] dark:hover:text-[#86EFAC]"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-[#15803D] underline decoration-[#15803D]/50 underline-offset-2 transition-colors hover:text-[#166534] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#22C55E] dark:hover:text-[#86EFAC]"
                     >
                       <Eye className="h-3 w-3 shrink-0" aria-hidden="true" />
                       <span>Preview masked text</span>
                     </button>
                   </>
                 ) : (
-                  <span className="text-[11px] font-medium text-[#15803D] dark:text-[#4ADE80]">
+                  <span className="text-[11px] font-medium text-[#15803D] dark:text-[#22C55E]">
                     No phone numbers, accounts, or emails detected
                   </span>
                 )
@@ -2090,7 +2096,7 @@ export function InputPanel({
                 </span>
               )
             ) : (
-              <span className="text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
+              <span className="text-[11px] text-[#57534E] dark:text-[#A8A29E]">
                 Runs locally before sending
               </span>
             )}
@@ -2099,12 +2105,12 @@ export function InputPanel({
       </div>
 
       {/* Output Language & Script Segmented Toggle */}
-      <div className="mt-3.5 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-3.5 py-2.5 transition-colors duration-200 dark:border-[#27272A] dark:bg-[#121214]">
+      <div className="mt-3.5 rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3.5 py-2.5 transition-colors duration-200 dark:border-[#2E2C29] dark:bg-[#141413]">
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#18181B] whitespace-nowrap dark:text-[#F4F4F5]">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#18181B] whitespace-nowrap dark:text-[#F4F3EF]">
               <Languages
-                className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#4ADE80]"
+                className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]"
                 aria-hidden="true"
               />
               <span>Output Language:</span>
@@ -2113,7 +2119,7 @@ export function InputPanel({
             <div
               role="radiogroup"
               aria-label="Output Language"
-              className="flex flex-wrap items-center gap-1 rounded-lg border border-[#E5E2DC] bg-white p-1 dark:border-[#27272A] dark:bg-[#18181B]"
+              className="flex flex-wrap items-center gap-1 rounded-lg border border-[#E4E2DD] bg-white p-1 dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
             >
               {OUTPUT_LANGUAGE_OPTIONS.map((opt) => {
                 const isSelected = outputLanguage === opt.value;
@@ -2128,8 +2134,8 @@ export function InputPanel({
                     onClick={() => onOutputLanguageChange(opt.value)}
                     className={`inline-flex min-h-[32px] cursor-pointer items-center rounded-md px-2.5 py-1 text-xs leading-snug font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:opacity-50 ${
                       isSelected
-                        ? 'bg-[#DCFCE7]/80 font-semibold text-[#15803D] dark:bg-[#14532D]/50 dark:text-[#4ADE80]'
-                        : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:text-[#F4F4F5]'
+                        ? 'bg-[#DCFCE7]/80 font-semibold text-[#15803D] dark:bg-[#14532D]/50 dark:text-[#22C55E]'
+                        : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
                     }`}
                   >
                     {opt.label}
@@ -2147,7 +2153,7 @@ export function InputPanel({
                 type="button"
                 disabled={isLoading}
                 onClick={() => onReextractInLanguage(outputLanguage)}
-                className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center justify-center gap-1.5 self-start rounded-lg border border-[#15803D]/30 bg-[#DCFCE7]/60 px-3 py-1.5 text-xs leading-snug font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7] disabled:opacity-50 lg:self-auto dark:border-[#22C55E]/35 dark:bg-[#14532D]/40 dark:text-[#4ADE80] dark:hover:bg-[#14532D]/70"
+                className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center justify-center gap-1.5 self-start rounded-lg border border-[#15803D]/30 bg-[#DCFCE7]/60 px-3 py-1.5 text-xs leading-snug font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7] disabled:opacity-50 lg:self-auto dark:border-[#22C55E]/35 dark:bg-[#14532D]/40 dark:text-[#22C55E] dark:hover:bg-[#14532D]/70"
               >
                 <RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>
@@ -2159,7 +2165,7 @@ export function InputPanel({
             )}
         </div>
 
-        <p className="mt-1.5 text-[11px] leading-relaxed text-[#57534E] dark:text-[#A1A1AA]">
+        <p className="mt-1.5 text-[11px] leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
           Supports voice notes &amp; chats in Hindi, Hinglish, Marathi, Tamil, Telugu, Bengali, Gujarati &amp; more.
         </p>
       </div>
@@ -2192,7 +2198,7 @@ export function InputPanel({
       </button>
 
       {/* Plain-English Trust Line */}
-      <p className="mt-2.5 text-center text-xs text-[#57534E] dark:text-[#A1A1AA]">
+      <p className="mt-2.5 text-center text-xs text-[#57534E] dark:text-[#A8A29E]">
         No login required • Nothing saved on our servers • Works with Hinglish
       </p>
 
@@ -2208,11 +2214,11 @@ export function InputPanel({
               <Lock className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
-              <h3 className="text-xs font-bold text-[#18181B] dark:text-[#F4F4F5]">
+              <h3 className="text-xs font-bold text-[#18181B] dark:text-[#F4F3EF]">
                 Server API Key Not Configured Yet
               </h3>
-              <p className="mt-0.5 text-[11px] leading-relaxed text-[#57534E] dark:text-[#A1A1AA]">
-                Add <code className="rounded bg-white/80 px-1 py-0.5 font-mono text-[10px] font-semibold dark:bg-[#18181B]">GEMINI_API_KEY</code> in Cloudflare Worker Settings, or paste a temporary Gemini API key below to test immediately:
+              <p className="mt-0.5 text-[11px] leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
+                Add <code className="rounded bg-white/80 px-1 py-0.5 font-mono text-[10px] font-semibold dark:bg-[#1E1D1B]">GEMINI_API_KEY</code> in Cloudflare Worker Settings, or paste a temporary Gemini API key below to test immediately:
               </p>
 
               <form
@@ -2235,7 +2241,7 @@ export function InputPanel({
                   disabled={isLoading}
                   onChange={(e) => onTempApiKeyChange?.(e.target.value)}
                   placeholder="Paste Gemini API key (AIza...)"
-                  className="min-h-[38px] w-full flex-1 rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 font-mono text-xs text-[#18181B] placeholder:font-sans placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none focus:ring-2 focus:ring-[#15803D]/15 disabled:opacity-60 dark:border-[#27272A] dark:bg-[#121214] dark:text-[#F4F4F5] dark:placeholder:text-[#71717A]"
+                  className="min-h-[38px] w-full flex-1 rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 font-mono text-xs text-[#18181B] placeholder:font-sans placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none focus:ring-2 focus:ring-[#15803D]/15 disabled:opacity-60 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:placeholder:text-[#71717A]"
                 />
                 <div className="flex shrink-0 items-center gap-2">
                   <button
@@ -2250,14 +2256,14 @@ export function InputPanel({
                       type="button"
                       disabled={isLoading}
                       onClick={() => onTempApiKeyChange?.('')}
-                      className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 text-xs font-medium text-[#57534E] transition-colors hover:bg-[#FAF9F6] disabled:opacity-50 dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#A1A1AA]"
+                      className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-lg border border-[#E4E2DD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#57534E] transition-colors hover:bg-[#FAF9F6] disabled:opacity-50 dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E]"
                     >
                       Clear
                     </button>
                   )}
                 </div>
               </form>
-              <p className="mt-1.5 text-[10px] text-[#57534E] dark:text-[#A1A1AA]">
+              <p className="mt-1.5 text-[10px] text-[#57534E] dark:text-[#A8A29E]">
                 Stored only in this browser tab&apos;s sessionStorage and sent directly via <code className="font-mono">x-gemini-api-key</code> to your Worker.
               </p>
             </div>
@@ -2276,21 +2282,21 @@ export function InputPanel({
             aria-modal="true"
             aria-labelledby="masked-preview-title"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl overflow-hidden rounded-[10px] border border-[#E5E2DC] bg-white shadow-xl dark:border-[#27272A] dark:bg-[#18181B]"
+            className="w-full max-w-2xl overflow-hidden rounded-[10px] border border-[#E4E2DD] bg-white shadow-xl dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
           >
-            <div className="flex items-center justify-between gap-3 border-b border-[#E5E2DC] px-5 py-4 dark:border-[#27272A]">
+            <div className="flex items-center justify-between gap-3 border-b border-[#E4E2DD] px-5 py-4 dark:border-[#2E2C29]">
               <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#DCFCE7] text-[#15803D] dark:bg-[#14532D]/60 dark:text-[#4ADE80]">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#DCFCE7] text-[#15803D] dark:bg-[#14532D]/60 dark:text-[#22C55E]">
                   <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div>
                   <h2
                     id="masked-preview-title"
-                    className="text-sm font-bold text-[#18181B] dark:text-[#F4F4F5]"
+                    className="text-sm font-bold text-[#18181B] dark:text-[#F4F3EF]"
                   >
                     Preview Masked Text Sent to AI
                   </h2>
-                  <p className="text-[11px] text-[#57534E] dark:text-[#A1A1AA]">
+                  <p className="text-[11px] text-[#57534E] dark:text-[#A8A29E]">
                     Original phone numbers, bank/card numbers, and emails never leave your browser.
                   </p>
                 </div>
@@ -2299,15 +2305,15 @@ export function InputPanel({
                 type="button"
                 onClick={() => setIsMaskPreviewOpen(false)}
                 aria-label="Close masked text preview"
-                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#57534E] transition-colors hover:bg-[#FAF9F6] hover:text-[#18181B] dark:text-[#A1A1AA] dark:hover:bg-[#27272A] dark:hover:text-[#F4F4F5]"
+                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#57534E] transition-colors hover:bg-[#FAF9F6] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:bg-[#272522] dark:hover:text-[#F4F3EF]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
 
             <div className="space-y-3 p-5">
-              <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-[#57534E] tabular-nums dark:text-[#A1A1AA]">
-                <span className="font-semibold text-[#15803D] dark:text-[#4ADE80]">
+              <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-[#57534E] tabular-nums dark:text-[#A8A29E]">
+                <span className="font-semibold text-[#15803D] dark:text-[#22C55E]">
                   {piiScan.totalMasked} masked total
                 </span>
                 <span aria-hidden="true">·</span>
@@ -2318,7 +2324,7 @@ export function InputPanel({
                 <span>Emails: {piiScan.counts.emails}</span>
               </div>
 
-              <div className="max-h-72 overflow-y-auto rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words text-[#18181B] dark:border-[#27272A] dark:bg-[#121214] dark:text-[#F4F4F5]">
+              <div className="max-h-72 overflow-y-auto rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words text-[#18181B] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]">
                 {piiScan.maskedText
                   .split(/(\[(?:PHONE|ACCOUNT|EMAIL)_MASKED\])/g)
                   .map((segment, index) => {
@@ -2330,7 +2336,7 @@ export function InputPanel({
                       return (
                         <span
                           key={index}
-                          className="mx-0.5 inline-block rounded-md border border-[#15803D]/30 bg-[#DCFCE7]/80 px-1.5 py-0.5 text-[11px] font-bold text-[#15803D] dark:border-[#22C55E]/40 dark:bg-[#14532D]/60 dark:text-[#4ADE80]"
+                          className="mx-0.5 inline-block rounded-md border border-[#15803D]/30 bg-[#DCFCE7]/80 px-1.5 py-0.5 text-[11px] font-bold text-[#15803D] dark:border-[#22C55E]/40 dark:bg-[#14532D]/60 dark:text-[#22C55E]"
                         >
                           {segment}
                         </span>
@@ -2341,11 +2347,11 @@ export function InputPanel({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 border-t border-[#E5E2DC] bg-[#FAF9F6] px-5 py-3.5 dark:border-[#27272A] dark:bg-[#121214]">
+            <div className="flex items-center justify-end gap-2.5 border-t border-[#E4E2DD] bg-[#FAF9F6] px-5 py-3.5 dark:border-[#2E2C29] dark:bg-[#141413]">
               <button
                 type="button"
                 onClick={() => setIsMaskPreviewOpen(false)}
-                className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-lg border border-[#E5E2DC] bg-white px-4 py-2 text-xs font-semibold text-[#18181B] transition-colors hover:bg-[#FAF9F6] dark:border-[#27272A] dark:bg-[#18181B] dark:text-[#F4F4F5] dark:hover:bg-[#27272A]"
+                className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-lg border border-[#E4E2DD] bg-white px-4 py-2 text-xs font-semibold text-[#18181B] transition-colors hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
               >
                 Close
               </button>

@@ -8,6 +8,29 @@
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+:root,
+html.light {
+  color-scheme: light;
+  --c2a-bg: #FAF9F6;
+  --c2a-card: #FFFFFF;
+  --c2a-secondary: #F4F3EF;
+  --c2a-border: #E4E2DD;
+  --c2a-ink: #18181B;
+  --c2a-muted: #57534E;
+  --c2a-accent: #15803D;
+}
+
+html.dark {
+  color-scheme: dark;
+  --c2a-bg: #141413;
+  --c2a-card: #1E1D1B;
+  --c2a-secondary: #272522;
+  --c2a-border: #2E2C29;
+  --c2a-ink: #F4F3EF;
+  --c2a-muted: #A8A29E;
+  --c2a-accent: #22C55E;
+}
+
 @layer base {
   html {
     font-family: var(--font-sans);
@@ -24,15 +47,9 @@
     font-variant-numeric: tabular-nums;
   }
 
-  html.light body,
-  html.rose body {
-    background-color: #FAF9F6;
-    color: #18181B;
-  }
-
-  html.dark body {
-    background-color: #121214;
-    color: #F4F4F5;
+  body {
+    background-color: var(--c2a-bg);
+    color: var(--c2a-ink);
   }
 }
 
@@ -92,3 +109,80 @@
     animation: none;
   }
 }
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  html,
+  body,
+  html.dark,
+  html.dark body,
+  #top {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    color: #18181B !important;
+    color-scheme: light !important;
+  }
+
+  main {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  #results-bento {
+    margin-top: 0 !important;
+  }
+
+  #results-bento section,
+  #results-bento article,
+  #results-bento table,
+  #results-bento div,
+  #results-bento ul,
+  #results-bento li {
+    box-shadow: none !important;
+  }
+
+  html.dark #results-bento section,
+  html.dark #results-bento article,
+  html.dark #results-bento div,
+  html.dark #results-bento table,
+  html.dark #results-bento thead,
+  html.dark #results-bento tbody,
+  html.dark #results-bento tr,
+  html.dark #results-bento li {
+    background-color: #FFFFFF !important;
+    border-color: #E4E2DD !important;
+  }
+
+  html.dark #results-bento *,
+  #results-bento * {
+    color: #18181B !important;
+  }
+
+  #results-bento .print-muted {
+    color: #57534E !important;
+  }
+
+  #action-board li,
+  #khata-upi li,
+  #khata-upi tr,
+  .print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #action-board,
+  #khata-upi {
+    border: 1px solid #E4E2DD !important;
+    background-color: #FFFFFF !important;
+  }
+}
+
