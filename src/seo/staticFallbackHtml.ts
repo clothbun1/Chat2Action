@@ -73,7 +73,7 @@ export const STATIC_SEO_FALLBACK_HTML = `
             Are my WhatsApp chats stored on your server?
           </summary>
           <p class="mt-2 text-sm text-[#57534E] dark:text-[#A8A29E]">
-            No. Chat2Action is 100% ephemeral—your pasted chats, voice notes, and screenshots are processed in memory and immediately discarded.
+            No. Chat2Action has no database—your pasted chats, voice notes, and screenshots are sent transiently over HTTPS to the Google Gemini API solely for extraction and immediately discarded from server memory.
           </p>
         </details>
         <details class="px-4 py-3">
@@ -90,7 +90,7 @@ export const STATIC_SEO_FALLBACK_HTML = `
 
   <footer class="mx-auto mt-10 max-w-[780px] border-t border-[#E4E2DD] px-4 py-6 text-xs text-[#57534E] dark:border-[#2E2C29] dark:text-[#A8A29E]">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <p>Chat2Action · Runs in your browser — nothing stored on our servers</p>
+      <p>Chat2Action · Ephemeral in-memory processing — no database storage · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a></p>
       <nav aria-label="Popular Tools &amp; Guides" class="flex flex-wrap gap-4">
         <a href="/">Home</a>
         <a href="/whatsapp-voice-note-to-text">Voice Note to Text</a>
@@ -99,6 +99,8 @@ export const STATIC_SEO_FALLBACK_HTML = `
         <a href="/whatsapp-chat-summarizer">Chat Summarizer</a>
         <a href="/whatsapp-vyapar-order">Vyapar Orders</a>
         <a href="/whatsapp-group-roast">Group Roast</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
       </nav>
     </div>
   </footer>

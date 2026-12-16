@@ -7,7 +7,7 @@ const FAQ_ITEMS = [
   {
     question: 'Are my WhatsApp chats stored on your server?',
     answer:
-      "No. Nothing is saved on our servers—your pasted chats, voice notes, and screenshots are handled in memory and immediately discarded without being written to any database. Your extracted items live only in your browser's localStorage, and you can toggle on Auto-Mask Sensitive Info to redact phone numbers, bank accounts, and emails locally before sending.",
+      "No. Nothing is saved on our servers—your pasted chats, voice notes, and screenshots are handled transiently in memory via Google Gemini API and immediately discarded without being written to any database. Your extracted items live only in your browser's localStorage, and you can toggle on Auto-Mask Sensitive Info to redact phone numbers, bank accounts, and emails locally before sending.",
   },
   {
     question: 'Does Chat2Action understand Hinglish and Indian currency (₹)?',

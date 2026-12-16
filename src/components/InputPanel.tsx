@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
-import JSZip from 'jszip';
 import {
   AlertCircle,
   AlertTriangle,
@@ -46,6 +45,11 @@ import {
   isImageFile,
   prepareImageUpload,
 } from '../utils/image';
+import {
+  extractSafeChatTextFromZip,
+  tailCapRawChatText,
+  validateTextFileSize,
+} from '../utils/fileGuards';
 import { cleanWhatsAppChatDetailed } from '../utils/whatsappCleaner';
 import {
   formatShortDateSpan,
@@ -56,6 +60,7 @@ import {
   type ParsedWhatsAppExport,
 } from '../utils/chatExportSlicer';
 import { redactSensitiveInfo } from '../utils/piiRedactor';
+import { AccessibleDialog } from './AccessibleDialog';
 import { HUMAN_LOADING_MESSAGES } from './SkeletonDashboard';
 
 export interface SelectedAudio {
@@ -398,15 +403,7 @@ export function InputPanel({
     if (!isMaskPreviewOpen) return;
     if (!hasTextContent || !hasDetectedPii || !maskPiiEnabled) {
       setIsMaskPreviewOpen(false);
-      return;
     }
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsMaskPreviewOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
   }, [isMaskPreviewOpen, hasTextContent, hasDetectedPii, maskPiiEnabled]);
 
   useEffect(() => {
@@ -722,14 +719,19 @@ export function InputPanel({
     onDismissError();
     setZipMediaHint(false);
 
-    if (file.size === 0) {
-      onReportError('This text file appears to be empty (0 bytes). Please select a valid WhatsApp chat export.');
+    const sizeCheck = validateTextFileSize(file);
+    if (!sizeCheck.ok) {
+      onReportError(sizeCheck.error || 'Invalid text file.');
       return;
     }
 
     try {
       const rawText = await readFileAsUtf8(file);
-      applyParsedExport(rawText, file.name, 'txt', undefined, file.size);
+      const { text: safeText, wasTailCapped } = tailCapRawChatText(rawText);
+      const ok = applyParsedExport(safeText, file.name, 'txt', undefined, file.size);
+      if (ok && wasTailCapped) {
+        onNotify?.('Large export trimmed to the most recent 1.5M characters for smooth browser speed.');
+      }
     } catch {
       onReportError('Unable to read this text file. Please ensure it is a UTF-8 encoded .txt chat export.');
     }
@@ -739,63 +741,35 @@ export function InputPanel({
     onDismissError();
     setZipMediaHint(false);
 
-    if (file.size === 0) {
-      onReportError('This ZIP archive appears to be empty (0 bytes). Please select a valid WhatsApp export.');
-      return;
-    }
-
     setIsUnzipping(true);
     try {
-      const zip = await JSZip.loadAsync(file);
-      const entries = Object.values(zip.files).filter((entry) => {
-        if (entry.dir) return false;
-        const normalized = entry.name.replace(/\\/g, '/');
-        return !normalized.startsWith('__MACOSX/') && !normalized.includes('/__MACOSX/');
-      });
-
-      const hasVoiceMedia = entries.some((entry) => {
-        const base = entry.name.split('/').pop() || entry.name;
-        return /\.(opus|m4a)$/i.test(base);
-      });
-
-      const txtEntries = entries.filter((entry) => {
-        const base = entry.name.split('/').pop() || entry.name;
-        return base.toLowerCase().endsWith('.txt');
-      });
-
-      const chatFileEntry =
-        txtEntries.find((entry) => {
-          const base = entry.name.split('/').pop() || entry.name;
-          return base.toLowerCase() === '_chat.txt';
-        }) ||
-        txtEntries.find((entry) => {
-          const base = entry.name.split('/').pop() || entry.name;
-          return /^whatsapp chat.*\.txt$/i.test(base);
-        }) ||
-        txtEntries[0];
-
-      if (!chatFileEntry) {
-        const noTxtMsg = 'No chat .txt file found inside this zip archive.';
-        setZipMediaHint(true);
-        onReportError(noTxtMsg);
-        onNotify?.(noTxtMsg);
+      const { default: JSZip } = await import('jszip');
+      const extracted = await extractSafeChatTextFromZip(file, (f) => JSZip.loadAsync(f));
+      if (!extracted.ok || typeof extracted.rawText !== 'string' || !extracted.extractedFileName) {
+        if (extracted.hasVoiceMedia || extracted.error?.includes('No chat .txt file')) {
+          setZipMediaHint(true);
+        }
+        const errMsg = extracted.error || 'Unable to open this ZIP file.';
+        onReportError(errMsg);
+        onNotify?.(errMsg);
         return;
       }
 
-      const extractedFileName = chatFileEntry.name.split('/').pop() || chatFileEntry.name;
-      const rawText = await chatFileEntry.async('string');
-
-      if (hasVoiceMedia) {
+      if (extracted.hasVoiceMedia) {
         setZipMediaHint(true);
       }
 
-      applyParsedExport(
-        rawText,
-        extractedFileName,
+      const { text: safeText, wasTailCapped } = tailCapRawChatText(extracted.rawText);
+      const ok = applyParsedExport(
+        safeText,
+        extracted.extractedFileName,
         'zip',
-        `${file.name} → ${extractedFileName}`,
-        new Blob([rawText]).size,
+        `${file.name} → ${extracted.extractedFileName}`,
+        extracted.extractedBytes,
       );
+      if (ok && wasTailCapped) {
+        onNotify?.('Large export trimmed to the most recent 1.5M characters for smooth browser speed.');
+      }
     } catch {
       onReportError('Unable to open this ZIP file. Please check that it is a valid WhatsApp export (.zip).');
     } finally {
@@ -2202,8 +2176,8 @@ export function InputPanel({
         No login required • Nothing saved on our servers • Works with Hinglish
       </p>
 
-      {/* Conditional Temporary API Key Fallback Card (shown only on MISSING_API_KEY) */}
-      {showApiKeyFallback && (
+      {/* Conditional Temporary API Key Fallback Card (development only) */}
+      {import.meta.env.DEV && showApiKeyFallback && (
         <div
           role="region"
           aria-label="Temporary Gemini API key fallback"
@@ -2215,10 +2189,10 @@ export function InputPanel({
             </span>
             <div className="min-w-0 flex-1">
               <h3 className="text-xs font-bold text-[#18181B] dark:text-[#F4F3EF]">
-                Server API Key Not Configured Yet
+                Local Dev API Key Not Configured Yet
               </h3>
               <p className="mt-0.5 text-[11px] leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
-                Add <code className="rounded bg-white/80 px-1 py-0.5 font-mono text-[10px] font-semibold dark:bg-[#1E1D1B]">GEMINI_API_KEY</code> in Cloudflare Worker Settings, or paste a temporary Gemini API key below to test immediately:
+                Add <code className="rounded bg-white/80 px-1 py-0.5 font-mono text-[10px] font-semibold dark:bg-[#1E1D1B]">GEMINI_API_KEY</code> in <code className="font-mono">.env</code>, or paste a temporary local dev key below:
               </p>
 
               <form
@@ -2264,7 +2238,7 @@ export function InputPanel({
                 </div>
               </form>
               <p className="mt-1.5 text-[10px] text-[#57534E] dark:text-[#A8A29E]">
-                Stored only in this browser tab&apos;s sessionStorage and sent directly via <code className="font-mono">x-gemini-api-key</code> to your Worker.
+                Stored only in this local dev tab&apos;s sessionStorage and accepted only on localhost.
               </p>
             </div>
           </div>
@@ -2272,105 +2246,97 @@ export function InputPanel({
       )}
 
       {/* Interactive "Preview Masked Text" Modal */}
-      {isMaskPreviewOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
-          onClick={() => setIsMaskPreviewOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="masked-preview-title"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl overflow-hidden rounded-[10px] border border-[#E4E2DD] bg-white shadow-xl dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
-          >
-            <div className="flex items-center justify-between gap-3 border-b border-[#E4E2DD] px-5 py-4 dark:border-[#2E2C29]">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#DCFCE7] text-[#15803D] dark:bg-[#14532D]/60 dark:text-[#22C55E]">
-                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <div>
-                  <h2
-                    id="masked-preview-title"
-                    className="text-sm font-bold text-[#18181B] dark:text-[#F4F3EF]"
-                  >
-                    Preview Masked Text Sent to AI
-                  </h2>
-                  <p className="text-[11px] text-[#57534E] dark:text-[#A8A29E]">
-                    Original phone numbers, bank/card numbers, and emails never leave your browser.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsMaskPreviewOpen(false)}
-                aria-label="Close masked text preview"
-                className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#57534E] transition-colors hover:bg-[#FAF9F6] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:bg-[#272522] dark:hover:text-[#F4F3EF]"
+      <AccessibleDialog
+        isOpen={isMaskPreviewOpen}
+        onClose={() => setIsMaskPreviewOpen(false)}
+        ariaLabelledBy="masked-preview-title"
+        panelClassName="w-full max-w-2xl overflow-hidden rounded-[10px] border border-[#E4E2DD] bg-white shadow-xl dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-[#E4E2DD] px-5 py-4 dark:border-[#2E2C29]">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#DCFCE7] text-[#15803D] dark:bg-[#14532D]/60 dark:text-[#22C55E]">
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div>
+              <h2
+                id="masked-preview-title"
+                className="text-sm font-bold text-[#18181B] dark:text-[#F4F3EF]"
               >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="space-y-3 p-5">
-              <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-[#57534E] tabular-nums dark:text-[#A8A29E]">
-                <span className="font-semibold text-[#15803D] dark:text-[#22C55E]">
-                  {piiScan.totalMasked} masked total
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>Phones: {piiScan.counts.phones}</span>
-                <span aria-hidden="true">·</span>
-                <span>Accounts/Cards: {piiScan.counts.accounts}</span>
-                <span aria-hidden="true">·</span>
-                <span>Emails: {piiScan.counts.emails}</span>
-              </div>
-
-              <div className="max-h-72 overflow-y-auto rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words text-[#18181B] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]">
-                {piiScan.maskedText
-                  .split(/(\[(?:PHONE|ACCOUNT|EMAIL)_MASKED\])/g)
-                  .map((segment, index) => {
-                    if (
-                      segment === '[PHONE_MASKED]' ||
-                      segment === '[ACCOUNT_MASKED]' ||
-                      segment === '[EMAIL_MASKED]'
-                    ) {
-                      return (
-                        <span
-                          key={index}
-                          className="mx-0.5 inline-block rounded-md border border-[#15803D]/30 bg-[#DCFCE7]/80 px-1.5 py-0.5 text-[11px] font-bold text-[#15803D] dark:border-[#22C55E]/40 dark:bg-[#14532D]/60 dark:text-[#22C55E]"
-                        >
-                          {segment}
-                        </span>
-                      );
-                    }
-                    return <span key={index}>{segment}</span>;
-                  })}
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5 border-t border-[#E4E2DD] bg-[#FAF9F6] px-5 py-3.5 dark:border-[#2E2C29] dark:bg-[#141413]">
-              <button
-                type="button"
-                onClick={() => setIsMaskPreviewOpen(false)}
-                className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-lg border border-[#E4E2DD] bg-white px-4 py-2 text-xs font-semibold text-[#18181B] transition-colors hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMaskPreviewOpen(false);
-                  onExtract();
-                }}
-                disabled={isLoading}
-                className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#15803D] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#166534] disabled:opacity-60"
-              >
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Extract with Masked Text</span>
-              </button>
+                Preview Masked Text Sent to AI
+              </h2>
+              <p className="text-[11px] text-[#57534E] dark:text-[#A8A29E]">
+                Original phone numbers, bank/card numbers, and emails stay masked locally.
+              </p>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => setIsMaskPreviewOpen(false)}
+            aria-label="Close masked text preview"
+            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#57534E] transition-colors hover:bg-[#FAF9F6] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:bg-[#272522] dark:hover:text-[#F4F3EF]"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
         </div>
-      )}
+
+        <div className="space-y-3 p-5">
+          <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-[#57534E] tabular-nums dark:text-[#A8A29E]">
+            <span className="font-semibold text-[#15803D] dark:text-[#22C55E]">
+              {piiScan.totalMasked} masked total
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>Phones: {piiScan.counts.phones}</span>
+            <span aria-hidden="true">·</span>
+            <span>Accounts/Cards: {piiScan.counts.accounts}</span>
+            <span aria-hidden="true">·</span>
+            <span>Emails: {piiScan.counts.emails}</span>
+          </div>
+
+          <div className="max-h-72 overflow-y-auto rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words text-[#18181B] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]">
+            {piiScan.maskedText
+              .split(/(\[(?:PHONE|ACCOUNT|EMAIL)_MASKED\])/g)
+              .map((segment, index) => {
+                if (
+                  segment === '[PHONE_MASKED]' ||
+                  segment === '[ACCOUNT_MASKED]' ||
+                  segment === '[EMAIL_MASKED]'
+                ) {
+                  return (
+                    <span
+                      key={index}
+                      className="mx-0.5 inline-block rounded-md border border-[#15803D]/30 bg-[#DCFCE7]/80 px-1.5 py-0.5 text-[11px] font-bold text-[#15803D] dark:border-[#22C55E]/40 dark:bg-[#14532D]/60 dark:text-[#22C55E]"
+                    >
+                      {segment}
+                    </span>
+                  );
+                }
+                return <span key={index}>{segment}</span>;
+              })}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-2.5 border-t border-[#E4E2DD] bg-[#FAF9F6] px-5 py-3.5 dark:border-[#2E2C29] dark:bg-[#141413]">
+          <button
+            type="button"
+            onClick={() => setIsMaskPreviewOpen(false)}
+            className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-lg border border-[#E4E2DD] bg-white px-4 py-2 text-xs font-semibold text-[#18181B] transition-colors hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
+          >
+            Close
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setIsMaskPreviewOpen(false);
+              onExtract();
+            }}
+            disabled={isLoading}
+            className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#15803D] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#166534] disabled:opacity-60"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Extract with Masked Text</span>
+          </button>
+        </div>
+      </AccessibleDialog>
     </section>
   );
 }

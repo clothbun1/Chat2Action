@@ -115,6 +115,7 @@ export interface PaymentsAndKhata {
   transactions: PaymentTransaction[];
   expenses?: KhataExpenseItem[];
   upi_contacts?: KhataUpiContact[];
+  verified_upi_ids?: string[];
 }
 
 export interface DukanOrderItem {

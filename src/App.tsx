@@ -1,20 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
-import JSZip from 'jszip';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Info, X } from 'lucide-react';
+import { AccessibleDialog } from './components/AccessibleDialog';
 import { BottomNav } from './components/BottomNav';
 import type { NavSectionId } from './components/BottomNav';
-import { BeforeAfterShowcase } from './components/BeforeAfterShowcase';
-import { ExportGuideSection } from './components/ExportGuideSection';
-import { FaqSection } from './components/FaqSection';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header } from './components/Header';
-import { HistoryDrawer } from './components/HistoryDrawer';
 import { InputPanel } from './components/InputPanel';
 import type { SelectedAudio, SelectedImage } from './components/InputPanel';
+import type { LegalDocumentKind } from './components/LegalModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { OutputDashboard } from './components/OutputDashboard';
 import type { NewTaskDraft } from './components/OutputDashboard';
 import { PrivacyShieldBadge } from './components/PrivacyShieldBadge';
-import { ProgrammaticSeoSection } from './components/ProgrammaticSeoSection';
+import { SkeletonDashboard } from './components/SkeletonDashboard';
 import {
   GOA_MANALI_TRIP_SAMPLE_CHAT,
   SEO_ROUTES,
@@ -39,6 +36,7 @@ import { blobToBase64, prepareAudioUpload } from './utils/audio';
 import { MAX_ATTACHED_IMAGES, MAX_COMBINED_IMAGES_BYTES, prepareImageUpload } from './utils/image';
 import {
   appendHistoryEntry,
+  clearAllLocalAppData,
   clearRecentHistory,
   commandHintToHistoryMode,
   historyModeToCommandHint,
@@ -46,6 +44,7 @@ import {
   updateHistoryEntry,
 } from './utils/historyStorage';
 import {
+  collectVerifiedUpiIdsFromText,
   extractUpiHandlesFromText,
   SAMPLE_KHATA_EXTRACTION_RESULT,
   SAMPLE_SPLIT_CHAT_TEXT,
@@ -57,8 +56,37 @@ import {
   pickDefaultSlicePreset,
   sliceWhatsAppExport,
 } from './utils/chatExportSlicer';
+import {
+  extractSafeChatTextFromZip,
+  tailCapRawChatText,
+  validateTextFileSize,
+} from './utils/fileGuards';
 import { redactSensitiveInfo } from './utils/piiRedactor';
 import { captureInitialUtmAttribution } from './utils/attribution';
+
+const OutputDashboard = lazy(() =>
+  import('./components/OutputDashboard').then((m) => ({ default: m.OutputDashboard })),
+);
+const HistoryDrawer = lazy(() =>
+  import('./components/HistoryDrawer').then((m) => ({ default: m.HistoryDrawer })),
+);
+const BeforeAfterShowcase = lazy(() =>
+  import('./components/BeforeAfterShowcase').then((m) => ({ default: m.BeforeAfterShowcase })),
+);
+const ExportGuideSection = lazy(() =>
+  import('./components/ExportGuideSection').then((m) => ({ default: m.ExportGuideSection })),
+);
+const FaqSection = lazy(() =>
+  import('./components/FaqSection').then((m) => ({ default: m.FaqSection })),
+);
+const ProgrammaticSeoSection = lazy(() =>
+  import('./components/ProgrammaticSeoSection').then((m) => ({
+    default: m.ProgrammaticSeoSection,
+  })),
+);
+const LegalModal = lazy(() =>
+  import('./components/LegalModal').then((m) => ({ default: m.LegalModal })),
+);
 
 const SESSION_STORAGE_KEY = 'chat2action_session_id';
 const TEMP_GEMINI_KEY_SESSION_STORAGE = 'chat2action_temp_gemini_key';
@@ -91,7 +119,15 @@ function generateSessionUuid(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
   }
-  return `c2a-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}-${Math.random().toString(36).slice(2, 10)}`;
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  return 'c2a-ephemeral-session';
 }
 
 function getOrCreateSessionId(): string {
@@ -195,6 +231,11 @@ export default function App() {
   const [recentHistory, setRecentHistory] = useState<RecentHistoryEntry[]>(() => loadRecentHistory());
   const [isHistoryOpen, setIsHistoryOpen] = useState<boolean>(false);
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState<boolean>(false);
+  const [legalModalKind, setLegalModalKind] = useState<LegalDocumentKind | null>(() => {
+    if (initialResolution.route.path === '/privacy') return 'privacy';
+    if (initialResolution.route.path === '/terms') return 'terms';
+    return null;
+  });
   const [showBackToTop, setShowBackToTop] = useState<boolean>(false);
   const [activeSection, setActiveSection] = useState<NavSectionId>('voice-note');
   const [highlightedSection, setHighlightedSection] = useState<NavSectionId | null>(null);
@@ -234,17 +275,6 @@ export default function App() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
-
-  useEffect(() => {
-    if (!isResetConfirmOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsResetConfirmOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isResetConfirmOpen]);
 
   useEffect(() => {
     return () => {
@@ -348,12 +378,14 @@ export default function App() {
 
   const handleModeChange = (nextMode: InputMode) => {
     setMode(nextMode);
+    setLegalModalKind(null);
     const nextPath = routePathForContextAndMode(contextHint, nextMode, activeRoutePath);
     navigateToSeoPath(nextPath, 'push');
   };
 
   const handleContextHintChange = (nextHint: CommandModeHint) => {
     setContextHint(nextHint);
+    setLegalModalKind(null);
     const nextMode = mode === 'audio' && nextHint !== 'auto' ? 'text' : mode;
     if (nextMode !== mode) {
       setMode(nextMode);
@@ -362,11 +394,26 @@ export default function App() {
     navigateToSeoPath(nextPath, 'push');
   };
 
+  const openLegalModal = (kind: LegalDocumentKind) => {
+    setLegalModalKind(kind);
+    navigateToSeoPath(kind === 'privacy' ? '/privacy' : '/terms', 'push');
+  };
+
+  const closeLegalModal = () => {
+    setLegalModalKind(null);
+    if (activeRoutePath === '/privacy' || activeRoutePath === '/terms') {
+      navigateToSeoPath('/', 'push');
+    }
+  };
+
   const handleSelectRoute = (
     targetPath: SeoRoutePath,
     scrollTarget: 'workspace' | 'modes' = 'workspace',
   ) => {
     const config = SEO_ROUTES[targetPath];
+    setLegalModalKind(
+      targetPath === '/privacy' ? 'privacy' : targetPath === '/terms' ? 'terms' : null,
+    );
     setErrorMessage(null);
     setMode(config.mode);
     setContextHint(config.contextHint);
@@ -419,6 +466,13 @@ export default function App() {
       setActiveRoutePath(resolved.route.path);
       setMode(resolved.route.mode);
       setContextHint(resolved.route.contextHint);
+      setLegalModalKind(
+        resolved.route.path === '/privacy'
+          ? 'privacy'
+          : resolved.route.path === '/terms'
+            ? 'terms'
+            : null,
+      );
       if (resolved.route.path === '/whatsapp-khata-split') {
         setChatText(SAMPLE_SPLIT_CHAT_TEXT);
         setResult(JSON.parse(JSON.stringify(SAMPLE_KHATA_EXTRACTION_RESULT)) as ExtractionResult);
@@ -522,6 +576,25 @@ export default function App() {
     const cleared = clearRecentHistory();
     setRecentHistory(cleared);
     setActiveHistoryId(null);
+  };
+
+  const handleDeleteAllLocalData = async () => {
+    await clearAllLocalAppData();
+    if (selectedAudio?.url) {
+      URL.revokeObjectURL(selectedAudio.url);
+    }
+    setRecentHistory([]);
+    setActiveHistoryId(null);
+    setTempApiKey('');
+    setResult(null);
+    setLastExtractionInput(null);
+    setResultRevision((prev) => prev + 1);
+    setChatText('');
+    setSelectedAudio(null);
+    setAttachedImages([]);
+    setErrorMessage(null);
+    setTheme('light');
+    showNavToast('All local browser data deleted.');
   };
 
   const handleLoadSampleSplit = () => {
@@ -962,7 +1035,7 @@ export default function App() {
         'Content-Type': 'application/json',
         'x-session-id': sessionId,
       };
-      if (effectiveTempKey) {
+      if (import.meta.env.DEV && effectiveTempKey) {
         requestHeaders['x-gemini-api-key'] = effectiveTempKey;
       }
 
@@ -991,14 +1064,12 @@ export default function App() {
       let data: Partial<ExtractionResult> & {
         error?: string;
         message?: string;
-        available_bindings?: string[];
       } = {};
       if (rawResponseText.trim()) {
         try {
           data = JSON.parse(rawResponseText) as Partial<ExtractionResult> & {
             error?: string;
             message?: string;
-            available_bindings?: string[];
           };
         } catch {
           setErrorTone('error');
@@ -1012,17 +1083,12 @@ export default function App() {
       }
 
       if (!response.ok) {
-        if (data.error === 'MISSING_API_KEY') {
+        if (import.meta.env.DEV && data.error === 'MISSING_API_KEY') {
           setShowApiKeyFallback(true);
         }
         setErrorTone('error');
         const apiError = data.message || data.error;
-        const bindingsNote = Array.isArray(data.available_bindings)
-          ? ` (Worker env bindings: ${data.available_bindings.length > 0 ? data.available_bindings.join(', ') : 'none'})`
-          : '';
-        setErrorMessage(
-          (apiError || `Request failed with HTTP ${response.status}.`) + bindingsNote,
-        );
+        setErrorMessage(apiError || `Request failed with HTTP ${response.status}.`);
         return;
       }
 
@@ -1069,6 +1135,7 @@ export default function App() {
         upi_contacts: [],
       };
       const textToScanForUpi = [effectiveChatText, data.transcript || ''].filter(Boolean).join('\n');
+      const verifiedUpiIds = collectVerifiedUpiIdsFromText(textToScanForUpi);
       const fallbackUpiMap = extractUpiHandlesFromText(textToScanForUpi);
       const existingContacts = Array.isArray(rawKhataData.upi_contacts)
         ? [...rawKhataData.upi_contacts]
@@ -1108,6 +1175,7 @@ export default function App() {
         payments_and_khata: {
           ...rawKhataData,
           upi_contacts: existingContacts,
+          verified_upi_ids: verifiedUpiIds,
         },
         document_highlights: data.document_highlights,
         dukan_data: data.dukan_data,
@@ -1304,32 +1372,22 @@ export default function App() {
 
             if (lowerSharedName.endsWith('.zip') || lowerSharedType.includes('zip')) {
               try {
-                const zip = await JSZip.loadAsync(firstFile);
-                const entries = Object.values(zip.files).filter((entry) => {
-                  if (entry.dir) return false;
-                  const normalized = entry.name.replace(/\\/g, '/');
-                  return !normalized.startsWith('__MACOSX/') && !normalized.includes('/__MACOSX/');
+                const zipExtract = await extractSafeChatTextFromZip(firstFile, async (zipFile) => {
+                  const { default: JSZip } = await import('jszip');
+                  return JSZip.loadAsync(zipFile);
                 });
-                const txtEntries = entries.filter((entry) => {
-                  const base = entry.name.split('/').pop() || entry.name;
-                  return base.toLowerCase().endsWith('.txt');
-                });
-                const chatEntry =
-                  txtEntries.find((e) => (e.name.split('/').pop() || e.name).toLowerCase() === '_chat.txt') ||
-                  txtEntries.find((e) => /^whatsapp chat.*\.txt$/i.test(e.name.split('/').pop() || e.name)) ||
-                  txtEntries[0];
 
-                if (!chatEntry) {
-                  const msg = 'No chat .txt file found inside this shared zip archive.';
+                if (!zipExtract.ok || !zipExtract.rawText) {
+                  const msg = zipExtract.error || 'No chat .txt file found inside this shared zip archive.';
                   setErrorTone('error');
                   setErrorMessage(msg);
                   showNavToast(msg);
                   return;
                 }
 
-                const rawText = await chatEntry.async('string');
-                const parsedZipChat = parseWhatsAppExport(rawText, {
-                  fileName: chatEntry.name.split('/').pop() || chatEntry.name,
+                const capped = tailCapRawChatText(zipExtract.rawText);
+                const parsedZipChat = parseWhatsAppExport(capped.text, {
+                  fileName: zipExtract.extractedFileName || firstFile.name,
                   source: 'zip',
                 });
                 const finalText =
@@ -1364,8 +1422,17 @@ export default function App() {
 
             if (lowerSharedName.endsWith('.txt') || lowerSharedType === 'text/plain') {
               try {
+                const textSizeCheck = validateTextFileSize(firstFile);
+                if (!textSizeCheck.ok) {
+                  const msg = textSizeCheck.error || 'Shared text file exceeds size limit.';
+                  setErrorTone('error');
+                  setErrorMessage(msg);
+                  showNavToast(msg);
+                  return;
+                }
                 const rawText = await firstFile.text();
-                const parsedTxtChat = parseWhatsAppExport(rawText, {
+                const capped = tailCapRawChatText(rawText);
+                const parsedTxtChat = parseWhatsAppExport(capped.text, {
                   fileName: firstFile.name,
                   source: 'txt',
                 });
@@ -1615,42 +1682,54 @@ export default function App() {
         {/* Structured Results Workspace */}
         {(isLoading || result) && (
           <div className="mt-8">
-            <OutputDashboard
-              result={result}
-              resultKey={resultRevision}
-              isLoading={isLoading}
-              onToggleTask={handleToggleTask}
-              onEditTask={handleEditTask}
-              onAddTask={handleAddTask}
-              onDeleteTask={handleDeleteTask}
-              onToggleTransactionSettled={handleToggleTransactionSettled}
-              onUpdateKhata={handleUpdateKhata}
-              onLoadSampleSplit={handleLoadSampleSplit}
-              onShowToast={(msg) => showNavToast(msg)}
-              contextHint={contextHint}
-              outputLanguage={outputLanguage}
-              onSwitchOutputLanguageAndReextract={handleReextractInLanguage}
-              highlightedSection={highlightedSection}
-            />
+            <ErrorBoundary resetKey={resultRevision} onReset={handleResetWorkspace}>
+              <Suspense
+                fallback={
+                  <div id="results-bento" className="scroll-mt-20">
+                    <SkeletonDashboard />
+                  </div>
+                }
+              >
+                <OutputDashboard
+                  result={result}
+                  resultKey={resultRevision}
+                  isLoading={isLoading}
+                  onToggleTask={handleToggleTask}
+                  onEditTask={handleEditTask}
+                  onAddTask={handleAddTask}
+                  onDeleteTask={handleDeleteTask}
+                  onToggleTransactionSettled={handleToggleTransactionSettled}
+                  onUpdateKhata={handleUpdateKhata}
+                  onLoadSampleSplit={handleLoadSampleSplit}
+                  onShowToast={(msg) => showNavToast(msg)}
+                  contextHint={contextHint}
+                  outputLanguage={outputLanguage}
+                  onSwitchOutputLanguageAndReextract={handleReextractInLanguage}
+                  highlightedSection={highlightedSection}
+                />
+              </Suspense>
+            </ErrorBoundary>
           </div>
         )}
 
-        {/* Focused Programmatic SEO Copy for Dedicated Tool Routes */}
-        <ProgrammaticSeoSection
-          activeRoutePath={activeRoutePath}
-          onFocusWorkspace={() => handleSelectRoute('/whatsapp-voice-note-to-text', 'workspace')}
-          onLoadTripSample={handleLoadTripSample}
-          onLoadKhataSample={handleLoadSampleSplit}
-        />
+        <Suspense fallback={null}>
+          {/* Focused Programmatic SEO Copy for Dedicated Tool Routes */}
+          <ProgrammaticSeoSection
+            activeRoutePath={activeRoutePath}
+            onFocusWorkspace={() => handleSelectRoute('/whatsapp-voice-note-to-text', 'workspace')}
+            onLoadTripSample={handleLoadTripSample}
+            onLoadKhataSample={handleLoadSampleSplit}
+          />
 
-        {/* Compact Before -> After Real Example Showcase */}
-        <BeforeAfterShowcase onLoadExample={handleLoadBeforeAfterExample} />
+          {/* Compact Before -> After Real Example Showcase */}
+          <BeforeAfterShowcase onLoadExample={handleLoadBeforeAfterExample} />
 
-        {/* WhatsApp Group Chat Export Guide */}
-        <ExportGuideSection onGoToUpload={handleTryFeature} />
+          {/* WhatsApp Group Chat Export Guide */}
+          <ExportGuideSection onGoToUpload={handleTryFeature} />
 
-        {/* Frequently Asked Questions */}
-        <FaqSection />
+          {/* Frequently Asked Questions */}
+          <FaqSection />
+        </Suspense>
 
         {/* Maker's Note */}
         <section
@@ -1676,11 +1755,33 @@ export default function App() {
               <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                 Chat2Action
               </strong>{' '}
-              · Runs in your browser — nothing stored on our servers
+              · Ephemeral in-memory processing — no database storage
             </p>
-            <p className="font-mono text-xs text-[#57534E] dark:text-[#A8A29E]">
-              Updated Dec 2026
-            </p>
+            <div className="flex flex-wrap items-center justify-center gap-3 font-mono text-xs text-[#57534E] sm:justify-start dark:text-[#A8A29E]">
+              <span>Updated Dec 2026</span>
+              <span aria-hidden="true">·</span>
+              <a
+                href="/privacy"
+                onClick={(e) => {
+                  e.preventDefault();
+                  openLegalModal('privacy');
+                }}
+                className="hover:text-[#15803D] hover:underline dark:hover:text-[#22C55E]"
+              >
+                Privacy Policy
+              </a>
+              <span aria-hidden="true">·</span>
+              <a
+                href="/terms"
+                onClick={(e) => {
+                  e.preventDefault();
+                  openLegalModal('terms');
+                }}
+                className="hover:text-[#15803D] hover:underline dark:hover:text-[#22C55E]"
+              >
+                Terms of Service
+              </a>
+            </div>
           </div>
 
           <div className="flex flex-col items-center gap-2 sm:items-end">
@@ -1786,50 +1887,42 @@ export default function App() {
       )}
 
       {/* Workspace Reset Confirmation Modal */}
-      {isResetConfirmOpen && (
-        <div
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
-          onClick={() => setIsResetConfirmOpen(false)}
+      <AccessibleDialog
+        isOpen={isResetConfirmOpen}
+        onClose={() => setIsResetConfirmOpen(false)}
+        ariaLabelledBy="reset-workspace-title"
+        ariaDescribedBy="reset-workspace-desc"
+        panelClassName="w-full max-w-sm rounded-[12px] border border-[#E4E2DD] bg-[#FFFFFF] p-5 shadow-xl dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
+      >
+        <h2
+          id="reset-workspace-title"
+          className="text-base font-bold text-[#18181B] dark:text-[#F4F3EF]"
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="reset-workspace-title"
-            aria-describedby="reset-workspace-desc"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-[12px] border border-[#E4E2DD] bg-[#FFFFFF] p-5 shadow-xl dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
+          Clear current workspace?
+        </h2>
+        <p
+          id="reset-workspace-desc"
+          className="mt-1.5 text-xs leading-relaxed text-[#57534E] dark:text-[#A8A29E]"
+        >
+          This will remove your current input and extracted summary.
+        </p>
+        <div className="mt-5 flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setIsResetConfirmOpen(false)}
+            className="inline-flex min-h-[36px] cursor-pointer items-center justify-center rounded-[8px] border border-[#E4E2DD] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-semibold text-[#18181B] transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#272522] dark:text-[#F4F3EF] dark:hover:bg-[#2E2C29]"
           >
-            <h2
-              id="reset-workspace-title"
-              className="text-base font-bold text-[#18181B] dark:text-[#F4F3EF]"
-            >
-              Clear current workspace?
-            </h2>
-            <p
-              id="reset-workspace-desc"
-              className="mt-1.5 text-xs leading-relaxed text-[#57534E] dark:text-[#A8A29E]"
-            >
-              This will remove your current input and extracted summary.
-            </p>
-            <div className="mt-5 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setIsResetConfirmOpen(false)}
-                className="inline-flex min-h-[36px] cursor-pointer items-center justify-center rounded-[8px] border border-[#E4E2DD] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-semibold text-[#18181B] transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#272522] dark:text-[#F4F3EF] dark:hover:bg-[#2E2C29]"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleResetWorkspace}
-                className="inline-flex min-h-[36px] cursor-pointer items-center justify-center rounded-[8px] bg-[#B91C1C] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#991B1B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B91C1C]"
-              >
-                Yes, Clear All
-              </button>
-            </div>
-          </div>
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleResetWorkspace}
+            className="inline-flex min-h-[36px] cursor-pointer items-center justify-center rounded-[8px] bg-[#B91C1C] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#991B1B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B91C1C]"
+          >
+            Yes, Clear All
+          </button>
         </div>
-      )}
+      </AccessibleDialog>
 
       {/* Friendly Toast Notification */}
       {navToast && (
@@ -1883,13 +1976,27 @@ export default function App() {
         onQuickJump={handleQuickJump}
       />
 
-      <HistoryDrawer
-        isOpen={isHistoryOpen}
-        entries={recentHistory}
-        onClose={() => setIsHistoryOpen(false)}
-        onSelectEntry={handleSelectHistoryEntry}
-        onClearAll={handleClearHistory}
-      />
+      <Suspense fallback={null}>
+        {isHistoryOpen && (
+          <HistoryDrawer
+            isOpen={isHistoryOpen}
+            entries={recentHistory}
+            onClose={() => setIsHistoryOpen(false)}
+            onSelectEntry={handleSelectHistoryEntry}
+            onClearAll={handleClearHistory}
+            onDeleteAllLocalData={handleDeleteAllLocalData}
+          />
+        )}
+
+        {legalModalKind !== null && (
+          <LegalModal
+            kind={legalModalKind}
+            onClose={closeLegalModal}
+            onSwitchKind={(nextKind) => openLegalModal(nextKind)}
+            onDeleteAllLocalData={() => void handleDeleteAllLocalData()}
+          />
+        )}
+      </Suspense>
 
       <OfflineIndicator />
     </div>

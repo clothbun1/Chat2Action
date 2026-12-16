@@ -30,6 +30,7 @@ export default defineConfig(() => {
         registerType: 'autoUpdate',
         manifest: false,
         includeAssets: [
+          'theme-init.js',
           'icon.svg',
           'icon-192.png',
           'icon-512.png',
@@ -38,11 +39,10 @@ export default defineConfig(() => {
           'manifest.json',
         ],
         injectManifest: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-          globIgnores: ['**/export_chat_4684de0f.png'],
+          globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,woff,woff2}'],
         },
         devOptions: {
-          enabled: true,
+          enabled: false,
           type: 'module',
         },
       }),
@@ -68,6 +68,30 @@ export default defineConfig(() => {
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
+      },
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id: string) {
+            if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/')) {
+              return 'react-vendor';
+            }
+            if (id.includes('node_modules/motion/') || id.includes('node_modules/framer-motion/')) {
+              return 'motion-vendor';
+            }
+            if (id.includes('node_modules/lucide-react/')) {
+              return 'icons-vendor';
+            }
+            if (id.includes('node_modules/qrcode.react/')) {
+              return 'qr-vendor';
+            }
+            if (id.includes('node_modules/jszip/')) {
+              return 'jszip-vendor';
+            }
+            return undefined;
+          },
+        },
       },
     },
     server: {

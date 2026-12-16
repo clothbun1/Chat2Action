@@ -234,8 +234,16 @@ function getTabularTaskRows(result: ExtractionResult): Array<[string, string, st
   });
 }
 
+function neutralizeSpreadsheetFormula(value: string): string {
+  if (/^[\t\r=+\-@]/.test(value)) {
+    return `'${value}`;
+  }
+  return value;
+}
+
 function sanitizeTsvCell(value: string): string {
-  return String(value).replace(/[\t\r\n]+/g, ' ').trim();
+  const cleaned = String(value).replace(/[\t\r\n]+/g, ' ').trim();
+  return neutralizeSpreadsheetFormula(cleaned);
 }
 
 export function formatTasksAsTsv(result: ExtractionResult): string {
@@ -248,7 +256,7 @@ export function formatTasksAsTsv(result: ExtractionResult): string {
 }
 
 function escapeCsvCell(value: string): string {
-  const normalized = String(value).replace(/\r?\n/g, ' ').trim();
+  const normalized = neutralizeSpreadsheetFormula(String(value).replace(/\r?\n/g, ' ').trim());
   return `"${normalized.replace(/"/g, '""')}"`;
 }
 

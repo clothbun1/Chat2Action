@@ -22,6 +22,7 @@ import type {
   PaymentsAndKhata,
   PaymentTransactionType,
 } from '../types';
+import { AccessibleDialog } from './AccessibleDialog';
 import { copyToClipboard } from '../utils/exportTools';
 import {
   buildKhataWhatsAppGroupSummary,
@@ -50,6 +51,7 @@ interface UpiQrModalState {
   payee: string;
   amount: number;
   upiId: string;
+  upiVerifiedInSource: boolean;
   note: string;
   upiUri: string;
   triggeredMobileIntent: boolean;
@@ -120,6 +122,7 @@ export function KhataCard({
 }: KhataCardProps) {
   const [localKhata, setLocalKhata] = useState<PaymentsAndKhata>(khata);
   const [upiInputs, setUpiInputs] = useState<Record<string, string>>({});
+  const [manualUpiEdited, setManualUpiEdited] = useState<Record<string, boolean>>({});
   const [localSettledMap, setLocalSettledMap] = useState<Record<string, boolean>>({});
   const [missingUpiHintId, setMissingUpiHintId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -129,6 +132,7 @@ export function KhataCard({
   const [isAddPersonOpen, setIsAddPersonOpen] = useState(false);
   const [newPersonName, setNewPersonName] = useState('');
   const [newPersonUpi, setNewPersonUpi] = useState('');
+  const [personFormError, setPersonFormError] = useState<string | null>(null);
 
   // "+ Add Manual Expense" inline form state
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
@@ -136,6 +140,7 @@ export function KhataCard({
   const [newExpAmount, setNewExpAmount] = useState('');
   const [newExpPaidBy, setNewExpPaidBy] = useState('');
   const [newExpIncluded, setNewExpIncluded] = useState<string[]>([]);
+  const [expenseFormError, setExpenseFormError] = useState<string | null>(null);
 
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
@@ -168,24 +173,16 @@ export function KhataCard({
 
   useEffect(() => {
     setLocalSettledMap({});
+    setManualUpiEdited({});
     setMissingUpiHintId(null);
     setQrModal(null);
     setIsAddPersonOpen(false);
     setIsAddExpenseOpen(false);
+    setPersonFormError(null);
+    setExpenseFormError(null);
     // Reset transient modal/hint states only when a brand-new expense extraction arrives
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [khata.settlement_summary]);
-
-  useEffect(() => {
-    if (!qrModal) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setQrModal(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [qrModal]);
 
   const handleCopy = async (id: string, text: string, toastLabel?: string) => {
     const ok = await copyToClipboard(text);
@@ -234,12 +231,15 @@ export function KhataCard({
       triggerTopLevelUpiIntent(upiUri);
     }
 
+    const isVerified = Boolean(manualUpiEdited[row.id] || row.upi_verified_in_source);
+
     setQrModal({
       settlementId: row.id,
       payer: row.payer,
       payee: row.payee,
       amount: row.amount,
       upiId: rawUpi,
+      upiVerifiedInSource: isVerified,
       note: row.note || 'Chat2Action Split',
       upiUri,
       triggeredMobileIntent: triggerNativeUpi && isMobile,
@@ -423,6 +423,7 @@ export function KhataCard({
     setNewExpAmount('');
     setNewExpPaidBy(ledger.participantsAll[0] || '');
     setNewExpIncluded([...ledger.participantsAll]);
+    setExpenseFormError(null);
     setIsAddExpenseOpen((prev) => !prev);
   };
 
@@ -432,13 +433,16 @@ export function KhataCard({
     const parsedAmount = Number(newExpAmount.replace(/[₹,\s]/g, ''));
     const cleanPayer = newExpPaidBy.trim() || ledger.participantsAll[0] || 'You';
     if (!cleanDesc) {
+      setExpenseFormError('Enter an item description (e.g. Auto Rickshaw or Dinner).');
       onShowToast?.('Enter an item description (e.g. Auto Rickshaw or Dinner).');
       return;
     }
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-      onShowToast?.('Enter a valid amount greater than ₹0.');
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > 10_000_000) {
+      setExpenseFormError('Enter a valid amount between ₹1 and ₹1,00,00,000.');
+      onShowToast?.('Enter a valid amount between ₹1 and ₹1,00,00,000.');
       return;
     }
+    setExpenseFormError(null);
 
     const updatedParticipants = Array.from(
       new Set([
@@ -474,6 +478,7 @@ export function KhataCard({
 
     setNewExpDesc('');
     setNewExpAmount('');
+    setExpenseFormError(null);
     setIsAddExpenseOpen(false);
     onShowToast?.(`Added "${cleanDesc}" (₹${newItem.amount}) to Khata!`);
   };
@@ -483,13 +488,16 @@ export function KhataCard({
     const cleanName = newPersonName.trim();
     const cleanUpi = newPersonUpi.trim();
     if (!cleanName) {
+      setPersonFormError('Enter a name to add to the group.');
       onShowToast?.('Enter a name to add to the group.');
       return;
     }
     if (cleanUpi && !isValidUpiHandle(cleanUpi)) {
+      setPersonFormError('Enter a valid UPI ID (e.g. name@okicici) or leave it blank.');
       onShowToast?.('Enter a valid UPI ID (e.g. name@okicici) or leave it blank.');
       return;
     }
+    setPersonFormError(null);
 
     const alreadyExists = ledger.participantsAll.some(
       (p) => normalizePersonKey(p) === normalizePersonKey(cleanName),
@@ -499,6 +507,7 @@ export function KhataCard({
       : [...ledger.participantsAll, cleanName];
 
     const nextContacts = [...(effectiveKhata.upi_contacts ?? [])];
+    const nextVerified = [...(effectiveKhata.verified_upi_ids ?? [])];
     if (cleanUpi) {
       const idx = nextContacts.findIndex(
         (c) => normalizePersonKey(c.name) === normalizePersonKey(cleanName),
@@ -507,6 +516,9 @@ export function KhataCard({
         nextContacts[idx] = { ...nextContacts[idx], upi_id: cleanUpi };
       } else {
         nextContacts.push({ name: cleanName, upi_id: cleanUpi, phone: null });
+      }
+      if (!nextVerified.includes(cleanUpi.toLowerCase())) {
+        nextVerified.push(cleanUpi.toLowerCase());
       }
     }
 
@@ -518,10 +530,12 @@ export function KhataCard({
         effectiveKhata.has_payment_info,
       participants_all: nextParticipantsAll,
       upi_contacts: nextContacts,
+      ...(effectiveKhata.verified_upi_ids ? { verified_upi_ids: nextVerified } : {}),
     });
 
     setNewPersonName('');
     setNewPersonUpi('');
+    setPersonFormError(null);
     setIsAddPersonOpen(false);
     onShowToast?.(`${cleanName} added to group members.`);
   };
@@ -666,39 +680,57 @@ export function KhataCard({
               {isAddPersonOpen && (
                 <form
                   onSubmit={handleSubmitAddPerson}
-                  className="no-print mb-3 flex flex-col gap-2 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3 sm:flex-row sm:items-center dark:border-[#2E2C29] dark:bg-[#141413]"
+                  className="no-print mb-3 space-y-2 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3 dark:border-[#2E2C29] dark:bg-[#141413]"
                 >
-                  <input
-                    type="text"
-                    value={newPersonName}
-                    onChange={(e) => setNewPersonName(e.target.value)}
-                    placeholder="Person name (e.g. Rohan)"
-                    aria-label="Person name"
-                    className="min-h-[38px] flex-1 rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
-                  />
-                  <input
-                    type="text"
-                    value={newPersonUpi}
-                    onChange={(e) => setNewPersonUpi(e.target.value)}
-                    placeholder="Optional UPI ID (e.g. rohan@ybl)"
-                    aria-label="Optional UPI ID"
-                    className="min-h-[38px] flex-1 rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 font-mono text-xs text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
-                  />
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="submit"
-                      className="min-h-[38px] cursor-pointer rounded-lg bg-[#15803D] px-3.5 py-1.5 text-xs font-semibold text-white whitespace-nowrap hover:bg-[#166534]"
-                    >
-                      Add
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsAddPersonOpen(false)}
-                      className="min-h-[38px] cursor-pointer rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs font-medium text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E]"
-                    >
-                      Cancel
-                    </button>
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <input
+                      type="text"
+                      maxLength={60}
+                      value={newPersonName}
+                      onChange={(e) => {
+                        setNewPersonName(e.target.value);
+                        if (personFormError) setPersonFormError(null);
+                      }}
+                      placeholder="Person name (e.g. Rohan)"
+                      aria-label="Person name"
+                      className="min-h-[38px] flex-1 rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
+                    />
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={newPersonUpi}
+                      onChange={(e) => {
+                        setNewPersonUpi(e.target.value);
+                        if (personFormError) setPersonFormError(null);
+                      }}
+                      placeholder="Optional UPI ID (e.g. rohan@ybl)"
+                      aria-label="Optional UPI ID"
+                      className="min-h-[38px] flex-1 rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 font-mono text-xs text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
+                    />
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="submit"
+                        className="min-h-[38px] cursor-pointer rounded-lg bg-[#15803D] px-3.5 py-1.5 text-xs font-semibold text-white whitespace-nowrap hover:bg-[#166534]"
+                      >
+                        Add
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPersonFormError(null);
+                          setIsAddPersonOpen(false);
+                        }}
+                        className="min-h-[38px] cursor-pointer rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs font-medium text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E]"
+                      >
+                        Cancel
+                      </button>
+                    </div>
                   </div>
+                  {personFormError && (
+                    <p role="alert" className="text-xs font-medium text-red-700 dark:text-red-400">
+                      {personFormError}
+                    </p>
+                  )}
                 </form>
               )}
 
@@ -711,8 +743,12 @@ export function KhataCard({
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <input
                       type="text"
+                      maxLength={120}
                       value={newExpDesc}
-                      onChange={(e) => setNewExpDesc(e.target.value)}
+                      onChange={(e) => {
+                        setNewExpDesc(e.target.value);
+                        if (expenseFormError) setExpenseFormError(null);
+                      }}
                       placeholder="Item (e.g. Toll & Parking)"
                       aria-label="Expense item description"
                       className="min-h-[38px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
@@ -721,8 +757,12 @@ export function KhataCard({
                       type="number"
                       step="0.01"
                       min="1"
+                      max="10000000"
                       value={newExpAmount}
-                      onChange={(e) => setNewExpAmount(e.target.value)}
+                      onChange={(e) => {
+                        setNewExpAmount(e.target.value);
+                        if (expenseFormError) setExpenseFormError(null);
+                      }}
                       placeholder="Amount in ₹ (e.g. 600)"
                       aria-label="Expense amount in INR"
                       className="min-h-[38px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 font-mono text-xs text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
@@ -743,6 +783,7 @@ export function KhataCard({
                     ) : (
                       <input
                         type="text"
+                        maxLength={60}
                         value={newExpPaidBy}
                         onChange={(e) => setNewExpPaidBy(e.target.value)}
                         placeholder="Paid by (e.g. Rahul)"
@@ -751,6 +792,11 @@ export function KhataCard({
                       />
                     )}
                   </div>
+                  {expenseFormError && (
+                    <p role="alert" className="text-xs font-medium text-red-700 dark:text-red-400">
+                      {expenseFormError}
+                    </p>
+                  )}
 
                   {ledger.participantsAll.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -1333,10 +1379,12 @@ export function KhataCard({
                               }}
                               id={`upi-input-${row.id}`}
                               type="text"
+                              maxLength={80}
                               value={currentUpi}
                               onChange={(e) => {
                                 const val = e.target.value;
                                 setUpiInputs((prev) => ({ ...prev, [row.id]: val }));
+                                setManualUpiEdited((prev) => ({ ...prev, [row.id]: true }));
                                 if (missingUpiHintId === row.id) {
                                   setMissingUpiHintId(null);
                                 }
@@ -1382,6 +1430,13 @@ export function KhataCard({
                             </a>
                           </div>
                         </div>
+
+                        {hasValidUpi && !row.upi_verified_in_source && !manualUpiEdited[row.id] && (
+                          <p className="flex items-center gap-1.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                            <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <span>Verify UPI ID — not matched verbatim in the original chat text.</span>
+                          </p>
+                        )}
 
                         {isMissingHint && (
                           <p
@@ -1438,8 +1493,12 @@ export function KhataCard({
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                   <input
                     type="text"
+                    maxLength={120}
                     value={newExpDesc}
-                    onChange={(e) => setNewExpDesc(e.target.value)}
+                    onChange={(e) => {
+                      setNewExpDesc(e.target.value);
+                      if (expenseFormError) setExpenseFormError(null);
+                    }}
                     placeholder="Item (e.g. Cab)"
                     aria-label="Expense item description"
                     className="min-h-[38px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
@@ -1448,14 +1507,19 @@ export function KhataCard({
                     type="number"
                     step="0.01"
                     min="1"
+                    max="10000000"
                     value={newExpAmount}
-                    onChange={(e) => setNewExpAmount(e.target.value)}
+                    onChange={(e) => {
+                      setNewExpAmount(e.target.value);
+                      if (expenseFormError) setExpenseFormError(null);
+                    }}
                     placeholder="Amount in ₹"
                     aria-label="Expense amount in INR"
                     className="min-h-[38px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 font-mono text-xs text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
                   />
                   <input
                     type="text"
+                    maxLength={60}
                     value={newExpPaidBy}
                     onChange={(e) => setNewExpPaidBy(e.target.value)}
                     placeholder="Paid by (e.g. Rahul)"
@@ -1463,10 +1527,18 @@ export function KhataCard({
                     className="min-h-[38px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
                   />
                 </div>
+                {expenseFormError && (
+                  <p role="alert" className="text-xs font-medium text-red-700 dark:text-red-400">
+                    {expenseFormError}
+                  </p>
+                )}
                 <div className="flex items-center justify-end gap-2">
                   <button
                     type="button"
-                    onClick={() => setIsAddExpenseOpen(false)}
+                    onClick={() => {
+                      setExpenseFormError(null);
+                      setIsAddExpenseOpen(false);
+                    }}
                     className="min-h-[34px] cursor-pointer rounded-lg border border-[#E5E2DC] bg-white px-3 py-1 text-xs font-medium text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E]"
                   >
                     Cancel
@@ -1485,18 +1557,14 @@ export function KhataCard({
       </section>
 
       {/* Scan & Pay UPI QR Modal */}
-      {qrModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="upi-qr-modal-title"
-          className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
-          onClick={() => setQrModal(null)}
-        >
-          <div
-            className="relative w-full max-w-md overflow-hidden rounded-[10px] border border-[#E5E2DC] bg-white shadow-2xl dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
-            onClick={(e) => e.stopPropagation()}
-          >
+      <AccessibleDialog
+        isOpen={Boolean(qrModal)}
+        onClose={() => setQrModal(null)}
+        ariaLabelledBy="upi-qr-modal-title"
+        panelClassName="relative w-full max-w-md overflow-hidden rounded-[10px] border border-[#E5E2DC] bg-white shadow-2xl dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
+      >
+        {qrModal && (
+          <>
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-[#E5E2DC] bg-[#FAF9F6] px-5 py-4 dark:border-[#2E2C29] dark:bg-[#141413]">
               <div className="flex items-center gap-2.5">
@@ -1563,6 +1631,13 @@ export function KhataCard({
                 </p>
               </div>
 
+              <p className="rounded-lg border border-amber-200 bg-amber-50/90 px-3 py-2 text-left text-[11px] leading-relaxed font-medium text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/35 dark:text-amber-200">
+                {!qrModal.upiVerifiedInSource
+                  ? 'Warning: This UPI ID was inferred rather than matched verbatim in your text. '
+                  : ''}
+                Double-check the recipient&apos;s banking name and ₹ amount inside GPay/PhonePe before entering your UPI PIN.
+              </p>
+
               {/* Action Buttons */}
               <div className="flex flex-col gap-2 sm:flex-row">
                 <button
@@ -1603,9 +1678,9 @@ export function KhataCard({
                 </a>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </AccessibleDialog>
     </>
   );
 }

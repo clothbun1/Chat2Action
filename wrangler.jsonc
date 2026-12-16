@@ -6,5 +6,10 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application"
+  },
+  "env": {
+    "staging": {
+      "name": "chat2action-staging"
+    }
   }
 }

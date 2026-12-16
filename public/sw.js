@@ -1,7 +1,8 @@
-const SHELL_CACHE = 'chat2action-shell-v4';
+const SHELL_CACHE = 'chat2action-shell-v5';
 const SHARE_TARGET_CACHE = 'chat2action-share-target-v1';
 const STATIC_ASSETS = [
   '/',
+  '/theme-init.js',
   '/icon.svg',
   '/icon-192.png',
   '/icon-512.png',

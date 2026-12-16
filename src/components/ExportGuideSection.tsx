@@ -8,21 +8,21 @@ const EXPORT_STEPS = [
   {
     number: '01',
     title: 'Tap Group Name',
-    image: '/assets/aistudio/step1-group-name.png',
+    image: '/assets/aistudio/step1-group-name.webp',
     alt: 'WhatsApp group chat screen highlighting the group name in the top bar',
     description: 'Open your WhatsApp group chat and tap the Group Name or icon at the top.',
   },
   {
     number: '02',
     title: 'Tap the 3 Dots (···)',
-    image: '/assets/aistudio/step2-three-dots.png',
+    image: '/assets/aistudio/step2-three-dots.webp',
     alt: 'WhatsApp Group Info screen highlighting the three dots menu icon in the top right corner',
     description: 'On the Group Info screen, tap the three dots menu (···) in the top right corner.',
   },
   {
     number: '03',
     title: "Select 'Export Chat' → Without Media",
-    image: '/assets/aistudio/step3-export-chat.png',
+    image: '/assets/aistudio/step3-export-chat.webp',
     alt: 'WhatsApp popup menu highlighting the Export chat option',
     description:
       "Tap 'Export chat' and choose 'Without Media' to save the lightweight .txt or .zip file.",
@@ -87,6 +87,8 @@ export function ExportGuideSection({ onGoToUpload }: ExportGuideSectionProps) {
                 <img
                   src={step.image}
                   alt={step.alt}
+                  width={632}
+                  height={589}
                   loading="lazy"
                   className="block h-24 w-full object-cover object-top"
                 />

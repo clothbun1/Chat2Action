@@ -16,40 +16,66 @@ const MAX_COMBINED_IMAGES_BYTES = 20 * 1024 * 1024; // 20 MB combined inline lim
 const MAX_TEXT_CHARS = 12000;
 const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 minute
 const RATE_LIMIT_MAX_REQUESTS = 20;
+const MAX_RATE_LIMIT_ENTRIES = 5000;
+const UPSTREAM_TIMEOUT_MS = 25000;
 
 const rateLimitLog = new Map<string, number[]>();
 
-function getClientIp(req: Request): string {
-  const forwardedFor = req.headers['x-forwarded-for'];
-  if (typeof forwardedFor === 'string' && forwardedFor.trim()) {
-    return forwardedFor.split(',')[0].trim();
+const DEFAULT_ALLOWED_ORIGINS = new Set([
+  'https://chat2action.app',
+  'https://www.chat2action.app',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+]);
+
+const KNOWN_SPA_ROUTES = new Set([
+  '/',
+  '/whatsapp-voice-note-to-text',
+  '/whatsapp-trip-planner',
+  '/whatsapp-khata-split',
+  '/whatsapp-chat-summarizer',
+  '/whatsapp-vyapar-order',
+  '/whatsapp-group-roast',
+  '/privacy',
+  '/terms',
+]);
+
+const PROD_HTML_CSP =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+
+function isOriginAllowed(req: Request): boolean {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  const normalized = origin.trim().replace(/\/+$/, '');
+  const allowed = new Set(DEFAULT_ALLOWED_ORIGINS);
+  const host = req.get('host');
+  if (host) {
+    const proto = req.headers['x-forwarded-proto'] === 'https' || req.secure ? 'https' : 'http';
+    allowed.add(`${proto}://${host}`);
+    allowed.add(`https://${host}`);
   }
-  if (Array.isArray(forwardedFor) && forwardedFor.length > 0) {
-    return forwardedFor[0].split(',')[0].trim();
+  const extra = process.env.ALLOWED_ORIGINS || '';
+  if (extra.trim()) {
+    for (const part of extra.split(',')) {
+      const trimmed = part.trim().replace(/\/+$/, '');
+      if (trimmed) allowed.add(trimmed);
+    }
   }
-  return req.ip || req.socket.remoteAddress || 'unknown';
+  return allowed.has(normalized);
+}
+
+function resolveGeminiModel(): string {
+  const raw = process.env.GEMINI_MODEL?.trim() || '';
+  if (raw && /^[a-zA-Z0-9._-]+$/.test(raw)) {
+    return raw;
+  }
+  return 'gemini-3.5-flash-lite';
 }
 
 function getRateLimitKey(req: Request): string {
-  const rawSession = req.headers['x-session-id'];
-  const sessionId =
-    typeof rawSession === 'string'
-      ? rawSession.trim().slice(0, 128)
-      : Array.isArray(rawSession) && rawSession[0]
-        ? rawSession[0].trim().slice(0, 128)
-        : '';
-
-  const forwardedFor = req.headers['x-forwarded-for'];
-  const hasForwardedIp =
-    (typeof forwardedFor === 'string' && forwardedFor.trim().length > 0) ||
-    (Array.isArray(forwardedFor) && forwardedFor.length > 0);
-  const clientIp = getClientIp(req);
-
-  if (sessionId) {
-    return hasForwardedIp && clientIp !== 'unknown'
-      ? `session:${sessionId}::ip:${clientIp}`
-      : `session:${sessionId}`;
-  }
+  const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
   return `ip:${clientIp}`;
 }
 
@@ -65,6 +91,11 @@ function checkRateLimit(rateKey: string): { allowed: boolean; retryAfterSec: num
     } else if (recent.length !== timestamps.length) {
       rateLimitLog.set(key, recent);
     }
+  }
+
+  if (!rateLimitLog.has(rateKey) && rateLimitLog.size >= MAX_RATE_LIMIT_ENTRIES) {
+    const oldestKey = rateLimitLog.keys().next().value;
+    if (oldestKey !== undefined) rateLimitLog.delete(oldestKey);
   }
 
   const timestamps = rateLimitLog.get(rateKey) ?? [];
@@ -125,6 +156,7 @@ function getGeminiClient(): GoogleGenAI {
   return new GoogleGenAI({
     apiKey,
     httpOptions: {
+      timeout: UPSTREAM_TIMEOUT_MS,
       headers: {
         'User-Agent': 'aistudio-build',
       },
@@ -1140,7 +1172,29 @@ async function callWithRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promise<T
 
 async function startServer() {
   const app = express();
-  app.set('trust proxy', true);
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (
+      process.env.NODE_ENV === 'production' &&
+      req.headers['x-forwarded-proto'] === 'http' &&
+      req.headers.host &&
+      !req.headers.host.startsWith('localhost')
+    ) {
+      res.redirect(301, `https://${req.headers.host}${req.originalUrl}`);
+      return;
+    }
+
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('X-Frame-Options', 'DENY');
+    res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), payment=()');
+    if (process.env.NODE_ENV === 'production') {
+      res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    next();
+  });
 
   app.use(express.json({ limit: '28mb' }));
 
@@ -1148,7 +1202,7 @@ async function startServer() {
     if (err && typeof err === 'object') {
       const e = err as { type?: string; status?: number };
       if (e.type === 'entity.too.large' || e.status === 413) {
-        res.status(400).set('Cache-Control', 'no-store').json({
+        res.status(413).set('Cache-Control', 'no-store').json({
           error: 'Request payload is too large. Combined screenshots must stay under 20 MB and audio under 15 MB.',
         });
         return;
@@ -1164,10 +1218,18 @@ async function startServer() {
   });
 
   app.get('/api/health', (_req: Request, res: Response) => {
-    res.set('Cache-Control', 'no-store').json({ ok: true });
+    res.set('Cache-Control', 'no-store').json({
+      ok: true,
+      service: 'chat2action',
+      timestamp: new Date().toISOString(),
+    });
   });
 
   app.options('/api/extract', (req: Request, res: Response) => {
+    if (!isOriginAllowed(req)) {
+      res.status(403).set('Cache-Control', 'no-store').end();
+      return;
+    }
     const origin = req.headers.origin;
     if (origin) {
       res.set('Access-Control-Allow-Origin', origin);
@@ -1180,12 +1242,27 @@ async function startServer() {
   });
 
   app.post('/api/extract', async (req: Request, res: Response) => {
+    const startedAt = Date.now();
     res.set('Cache-Control', 'no-store');
     res.set('X-Content-Type-Options', 'nosniff');
+
+    if (!isOriginAllowed(req)) {
+      res.status(403).json({
+        error: 'FORBIDDEN_ORIGIN',
+        message: 'Cross-origin requests from this origin are not allowed.',
+      });
+      return;
+    }
+
     const origin = req.headers.origin;
     if (origin) {
       res.set('Access-Control-Allow-Origin', origin);
       res.set('Vary', 'Origin');
+    }
+
+    if (!req.is('application/json')) {
+      res.status(415).json({ error: 'Unsupported Media Type. Send application/json.' });
+      return;
     }
 
     const rateKey = getRateLimitKey(req);
@@ -1193,8 +1270,8 @@ async function startServer() {
     if (!rateCheck.allowed) {
       res.set('Retry-After', String(rateCheck.retryAfterSec));
       res.status(429).json({
-        error: 'LOCAL_RATE_LIMIT',
-        message: 'Too many requests from this browser. Please wait 30 seconds before trying again.',
+        error: 'RATE_LIMIT_EXCEEDED',
+        message: 'Too many requests from this network. Please wait 30 seconds before trying again.',
       });
       return;
     }
@@ -1464,18 +1541,26 @@ async function startServer() {
         };
       }
 
-      const response = await callWithRetry(() =>
-        ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
-          contents: contents as string,
-          config: {
-            systemInstruction,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-            responseMimeType: 'application/json',
-            responseSchema: extractionResponseSchema,
-          },
-        }),
-      );
+      const modelId = resolveGeminiModel();
+      const response = await Promise.race([
+        callWithRetry(() =>
+          ai.models.generateContent({
+            model: modelId,
+            contents: contents as string,
+            config: {
+              systemInstruction,
+              ...(modelId.includes('gemini-4')
+                ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+                : {}),
+              responseMimeType: 'application/json',
+              responseSchema: extractionResponseSchema,
+            },
+          }),
+        ),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('UPSTREAM_TIMEOUT')), UPSTREAM_TIMEOUT_MS + 1000),
+        ),
+      ]);
 
       const rawText = (response.text ?? '').trim();
       if (!rawText) {
@@ -2015,13 +2100,28 @@ async function startServer() {
         ...(office_data ? { office_data } : {}),
         ...(student_data ? { student_data } : {}),
       });
+      console.log(
+        JSON.stringify({
+          route: '/api/extract',
+          mode: resolvedMode,
+          status: 200,
+          durationMs: Date.now() - startedAt,
+        }),
+      );
     } catch (err: unknown) {
       const errMsg = err instanceof Error ? err.message : String(err);
       const errStatus = (err as { status?: number })?.status;
+      if (errMsg === 'UPSTREAM_TIMEOUT' || errMsg.toLowerCase().includes('timeout')) {
+        res.status(504).json({
+          error: 'UPSTREAM_TIMEOUT',
+          message: 'AI extraction timed out. Please try again with a shorter chat or clip.',
+        });
+        return;
+      }
       if (errMsg === 'MISSING_API_KEY') {
-        res.status(500).json({
-          error: 'MISSING_API_KEY',
-          message: 'Gemini API key is not configured. Please set GEMINI_API_KEY in Settings > Secrets.',
+        res.status(503).json({
+          error: 'SERVICE_UNAVAILABLE',
+          message: 'Extraction service is temporarily unavailable. Server configuration is incomplete.',
         });
         return;
       }
@@ -2031,9 +2131,9 @@ async function startServer() {
         errMsg.includes('PERMISSION_DENIED') ||
         errMsg.includes('403')
       ) {
-        res.status(403).json({
+        res.status(502).json({
           error: 'GEMINI_AUTH_ERROR',
-          message: 'Gemini API key was rejected. Please verify your API key in Settings > Secrets.',
+          message: 'Extraction service authentication failed. Please verify server API key configuration.',
         });
         return;
       }
@@ -2057,7 +2157,15 @@ async function startServer() {
         });
         return;
       }
-      console.error('Error in /api/extract:', err);
+      console.error(
+        JSON.stringify({
+          route: '/api/extract',
+          status: 500,
+          durationMs: Date.now() - startedAt,
+          errorCode: 'EXTRACTION_FAILED',
+          errorName: err instanceof Error ? err.name : 'UnknownError',
+        }),
+      );
       res.status(500).json({
         error: 'EXTRACTION_FAILED',
         message:
@@ -2147,9 +2255,34 @@ async function startServer() {
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     if (fs.existsSync(distDir)) {
-      app.use(express.static(distDir));
-      app.get('*', (_req: Request, res: Response) => {
-        res.sendFile(path.join(distDir, 'index.html'));
+      app.use((req: Request, res: Response, next: NextFunction) => {
+        if (req.path.startsWith('/assets/aistudio/')) {
+          res.set('Cache-Control', 'public, max-age=86400');
+        } else if (req.path.startsWith('/assets/')) {
+          res.set('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (req.path === '/sw.js' || req.path === '/manifest.json') {
+          res.set('Cache-Control', 'no-cache');
+        }
+        next();
+      });
+      app.use(express.static(distDir, { index: false }));
+      app.get('*', (req: Request, res: Response) => {
+        const normalizedPath = req.path.replace(/\/+$/, '') || '/';
+        if (!KNOWN_SPA_ROUTES.has(normalizedPath)) {
+          res
+            .status(404)
+            .set('Content-Security-Policy', PROD_HTML_CSP)
+            .set('Cache-Control', 'no-store')
+            .set('X-Robots-Tag', 'noindex, nofollow')
+            .send(
+              '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>404 — Page Not Found | Chat2Action</title></head><body><h1>404 — Page Not Found</h1><p>This Chat2Action route does not exist. <a href="/">Return to Workspace</a></p></body></html>',
+            );
+          return;
+        }
+        res
+          .set('Content-Security-Policy', PROD_HTML_CSP)
+          .set('Cache-Control', 'no-cache')
+          .sendFile(path.join(distDir, 'index.html'));
       });
     }
   }

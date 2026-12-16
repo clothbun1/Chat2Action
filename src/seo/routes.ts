@@ -7,7 +7,9 @@ export type SeoRoutePath =
   | '/whatsapp-khata-split'
   | '/whatsapp-chat-summarizer'
   | '/whatsapp-vyapar-order'
-  | '/whatsapp-group-roast';
+  | '/whatsapp-group-roast'
+  | '/privacy'
+  | '/terms';
 
 export interface SeoRouteConfig {
   path: SeoRoutePath;
@@ -120,6 +122,32 @@ export const SEO_ROUTES: Record<SeoRoutePath, SeoRouteConfig> = {
     mode: 'text',
     contextHint: 'gossip',
     toastMessage: 'Friends Gossip mode active — paste a group chat to get Group Vibe & MVP Stats!',
+  },
+  '/privacy': {
+    path: '/privacy',
+    title: 'Privacy Policy — Chat2Action',
+    description:
+      'Learn how Chat2Action processes WhatsApp chats, voice notes, and screenshots ephemerally without server storage, accounts, or ad trackers.',
+    h1Lead: 'Turn messy WhatsApp chats & voice notes into ',
+    h1Highlight: 'clear actions.',
+    subtitle:
+      'Dumped into a 400-message Goa trip group or received a 3-minute voice note while driving? Paste it here. Get the actual tasks, ₹ splits, and a ready reply in 5 seconds.',
+    mode: 'text',
+    contextHint: 'auto',
+    toastMessage: 'Privacy Policy open.',
+  },
+  '/terms': {
+    path: '/terms',
+    title: 'Terms of Service — Chat2Action',
+    description:
+      'Terms of service for Chat2Action, including acceptable use and verifying extracted INR splits and UPI payment handles before paying.',
+    h1Lead: 'Turn messy WhatsApp chats & voice notes into ',
+    h1Highlight: 'clear actions.',
+    subtitle:
+      'Dumped into a 400-message Goa trip group or received a 3-minute voice note while driving? Paste it here. Get the actual tasks, ₹ splits, and a ready reply in 5 seconds.',
+    mode: 'text',
+    contextHint: 'auto',
+    toastMessage: 'Terms of Service open.',
   },
 };
 

@@ -70,7 +70,7 @@ export function PrivacyShieldBadge({ align = 'center' }: PrivacyShieldBadgeProps
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
             <p className="text-xs leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
-              Your chats and voice notes are processed in memory and immediately discarded. Nothing is saved to any database.
+              Your chats and voice notes are handled transiently in memory via Google Gemini API and immediately discarded. Nothing is written to any database.
             </p>
           </div>
         </div>

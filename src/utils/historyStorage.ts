@@ -261,3 +261,37 @@ export function clearRecentHistory(): RecentHistoryEntry[] {
   }
   return [];
 }
+
+export async function clearAllLocalAppData(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
+    const localKeys = [
+      RECENT_HISTORY_STORAGE_KEY,
+      'chat2action_session_id',
+      'chat2action_theme',
+      'chat2action-theme',
+    ];
+    for (const key of localKeys) {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+
+  try {
+    const sessionKeys = ['chat2action_attribution', 'chat2action_temp_gemini_key'];
+    for (const key of sessionKeys) {
+      window.sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore sessionStorage access errors
+  }
+
+  if ('caches' in window) {
+    try {
+      await window.caches.delete('chat2action-share-target-v1');
+    } catch {
+      // Ignore Cache Storage deletion failures
+    }
+  }
+}

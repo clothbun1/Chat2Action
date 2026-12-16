@@ -2,12 +2,137 @@ const MAX_AUDIO_BYTES = 15 * 1024 * 1024; // 15 MB
 const MAX_IMAGES_COUNT = 5;
 const MAX_COMBINED_IMAGES_BYTES = 20 * 1024 * 1024; // 20 MB combined inline limit
 const MAX_TEXT_CHARS = 12000;
+const MAX_REQUEST_BODY_BYTES = 28 * 1024 * 1024; // 28 MB raw JSON cap
+const UPSTREAM_TIMEOUT_MS = 25000;
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT_MAX_REQUESTS = 20;
+const MAX_RATE_LIMIT_ENTRIES = 5000;
 
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, x-session-id, x-gemini-api-key',
-};
+const workerRateLimitLog = new Map();
+
+const DEFAULT_ALLOWED_ORIGINS = new Set([
+  'https://chat2action.app',
+  'https://www.chat2action.app',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+]);
+
+const KNOWN_SPA_ROUTES = new Set([
+  '/',
+  '/whatsapp-voice-note-to-text',
+  '/whatsapp-trip-planner',
+  '/whatsapp-khata-split',
+  '/whatsapp-chat-summarizer',
+  '/whatsapp-vyapar-order',
+  '/whatsapp-group-roast',
+  '/privacy',
+  '/terms',
+]);
+
+const HTML_CSP =
+  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+
+function getAllowedOriginsSet(requestUrl, env) {
+  const allowed = new Set(DEFAULT_ALLOWED_ORIGINS);
+  try {
+    allowed.add(new URL(requestUrl).origin);
+  } catch {
+    // Ignore malformed request URL
+  }
+  const extra = typeof env?.ALLOWED_ORIGINS === 'string' ? env.ALLOWED_ORIGINS : '';
+  if (extra.trim()) {
+    for (const part of extra.split(',')) {
+      const trimmed = part.trim().replace(/\/+$/, '');
+      if (trimmed) allowed.add(trimmed);
+    }
+  }
+  return allowed;
+}
+
+export function isOriginAllowed(origin, requestUrl, env) {
+  if (!origin) return true;
+  const normalized = String(origin).trim().replace(/\/+$/, '');
+  return getAllowedOriginsSet(requestUrl, env).has(normalized);
+}
+
+function buildCorsHeaders(request, env) {
+  const origin = request?.headers?.get?.('origin');
+  const headers = {
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, x-session-id',
+  };
+  if (origin && isOriginAllowed(origin, request.url, env)) {
+    headers['Access-Control-Allow-Origin'] = origin;
+    headers['Vary'] = 'Origin';
+  }
+  return headers;
+}
+
+function getTrustedClientIp(request) {
+  const cfIp = request?.headers?.get?.('cf-connecting-ip');
+  if (cfIp && cfIp.trim()) return cfIp.trim().slice(0, 64);
+  return 'unknown';
+}
+
+export async function checkWorkerRateLimit(clientIp, env) {
+  if (env?.RATE_LIMITER && typeof env.RATE_LIMITER.limit === 'function') {
+    try {
+      const outcome = await env.RATE_LIMITER.limit({ key: clientIp });
+      if (outcome && outcome.success === false) {
+        return { allowed: false, retryAfterSec: 60 };
+      }
+    } catch {
+      // Fall through to isolate limiter
+    }
+  }
+
+  const now = Date.now();
+  const windowStart = now - RATE_LIMIT_WINDOW_MS;
+
+  for (const [key, timestamps] of workerRateLimitLog.entries()) {
+    const recent = timestamps.filter((t) => t > windowStart);
+    if (recent.length === 0) {
+      workerRateLimitLog.delete(key);
+    } else if (recent.length !== timestamps.length) {
+      workerRateLimitLog.set(key, recent);
+    }
+  }
+
+  if (!workerRateLimitLog.has(clientIp) && workerRateLimitLog.size >= MAX_RATE_LIMIT_ENTRIES) {
+    const oldestKey = workerRateLimitLog.keys().next().value;
+    if (oldestKey !== undefined) workerRateLimitLog.delete(oldestKey);
+  }
+
+  const timestamps = workerRateLimitLog.get(clientIp) ?? [];
+  if (timestamps.length >= RATE_LIMIT_MAX_REQUESTS) {
+    const oldest = timestamps[0];
+    const retryAfterSec = Math.max(1, Math.ceil((oldest + RATE_LIMIT_WINDOW_MS - now) / 1000));
+    return { allowed: false, retryAfterSec };
+  }
+
+  timestamps.push(now);
+  workerRateLimitLog.set(clientIp, timestamps);
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+function applySecurityHeaders(headers, requestUrl, isHtml = false) {
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('X-Frame-Options', 'DENY');
+  headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  headers.set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), payment=()');
+  try {
+    if (new URL(requestUrl).protocol === 'https:') {
+      headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+  } catch {
+    // Ignore URL parse error
+  }
+  if (isHtml) {
+    headers.set('Content-Security-Policy', HTML_CSP);
+  }
+}
 
 const SUPPORTED_AUDIO_MIME_MAP = {
   'audio/mpeg': 'audio/mpeg',
@@ -179,16 +304,17 @@ function sanitizeErrorText(text) {
   return String(text || '').replace(/([?&]key=)[^&\s"']+/gi, '$1[REDACTED]');
 }
 
-function jsonResponse(data, status = 200, extraHeaders = {}) {
+function jsonResponse(data, status = 200, request = null, env = null, extraHeaders = {}) {
+  const headers = new Headers({
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    ...(request ? buildCorsHeaders(request, env) : {}),
+    ...extraHeaders,
+  });
+  applySecurityHeaders(headers, request?.url || 'https://chat2action.app', false);
   return new Response(JSON.stringify(data), {
     status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-      ...CORS_HEADERS,
-      ...extraHeaders,
-    },
+    headers,
   });
 }
 
@@ -1229,22 +1355,95 @@ function normalizeExtractionResponse(parsed, resolvedOutputLanguage, resolvedNat
   };
 }
 
-async function handleApiExtract(request, env) {
+function resolveGeminiModel(env) {
+  const raw = typeof env?.GEMINI_MODEL === 'string' ? env.GEMINI_MODEL.trim() : '';
+  if (raw && /^[a-zA-Z0-9._-]+$/.test(raw)) {
+    return raw;
+  }
+  return 'gemini-3.5-flash-lite';
+}
+
+function logWorkerEvent(payload) {
+  try {
+    console.log(JSON.stringify(payload));
+  } catch {
+    // Ignore logging errors
+  }
+}
+
+export async function handleApiExtract(request, env) {
+  const startedAt = Date.now();
+  const requestId =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${startedAt.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+  const origin = request.headers.get('origin');
+  const originAllowed = isOriginAllowed(origin, request.url, env);
+
   if (request.method === 'OPTIONS') {
-    return new Response(null, {
-      status: 204,
-      headers: {
-        ...CORS_HEADERS,
-        'Cache-Control': 'no-store',
-      },
+    if (!originAllowed) {
+      return new Response(null, { status: 403, headers: { 'Cache-Control': 'no-store' } });
+    }
+    const headers = new Headers({
+      ...buildCorsHeaders(request, env),
+      'Cache-Control': 'no-store',
     });
+    applySecurityHeaders(headers, request.url, false);
+    return new Response(null, { status: 204, headers });
+  }
+
+  if (!originAllowed) {
+    return jsonResponse(
+      { error: 'FORBIDDEN_ORIGIN', message: 'Cross-origin requests from this origin are not allowed.' },
+      403,
+      request,
+      env,
+    );
   }
 
   if (request.method !== 'POST') {
     return jsonResponse(
       { error: `Method ${request.method} not allowed. Use POST /api/extract.` },
       405,
+      request,
+      env,
       { Allow: 'POST, OPTIONS' },
+    );
+  }
+
+  const clientIp = getTrustedClientIp(request);
+  const rateCheck = await checkWorkerRateLimit(clientIp, env);
+  if (!rateCheck.allowed) {
+    return jsonResponse(
+      {
+        error: 'RATE_LIMIT_EXCEEDED',
+        message: 'Too many requests from this network. Please wait a moment and try again.',
+      },
+      429,
+      request,
+      env,
+      { 'Retry-After': String(rateCheck.retryAfterSec) },
+    );
+  }
+
+  const contentType = (request.headers.get('content-type') || '').toLowerCase();
+  if (!contentType.includes('application/json')) {
+    return jsonResponse(
+      { error: 'Unsupported Media Type. Send application/json.' },
+      415,
+      request,
+      env,
+    );
+  }
+
+  const rawContentLength = Number(request.headers.get('content-length') || '0');
+  if (Number.isFinite(rawContentLength) && rawContentLength > MAX_REQUEST_BODY_BYTES) {
+    return jsonResponse(
+      { error: 'Request payload is too large. Combined screenshots must stay under 20 MB and audio under 15 MB.' },
+      413,
+      request,
+      env,
     );
   }
 
@@ -1253,33 +1452,56 @@ async function handleApiExtract(request, env) {
     return trimmed && trimmed !== 'MY_GEMINI_API_KEY' ? trimmed : '';
   };
 
+  let isLocalHost = false;
+  try {
+    const host = new URL(request.url).hostname;
+    isLocalHost = host === 'localhost' || host === '127.0.0.1';
+  } catch {
+    isLocalHost = false;
+  }
+
   const apiKey =
     normalizeCandidateKey(env?.GEMINI_API_KEY) ||
     normalizeCandidateKey(env?.Secret) ||
-    normalizeCandidateKey(env?.API_KEY) ||
-    normalizeCandidateKey(env?.VITE_GEMINI_API_KEY) ||
-    normalizeCandidateKey(request.headers.get('x-gemini-api-key'));
+    (isLocalHost ? normalizeCandidateKey(request.headers.get('x-gemini-api-key')) : '');
 
   if (!apiKey) {
+    logWorkerEvent({
+      requestId,
+      route: '/api/extract',
+      status: 503,
+      durationMs: Date.now() - startedAt,
+      errorCode: 'SERVICE_UNAVAILABLE',
+    });
     return jsonResponse(
       {
-        error: 'MISSING_API_KEY',
-        message: 'GEMINI_API_KEY not found in Worker env.',
-        available_bindings: Object.keys(env || {}),
+        error: 'SERVICE_UNAVAILABLE',
+        message: 'Extraction service is temporarily unavailable. Server configuration is incomplete.',
       },
-      401,
+      503,
+      request,
+      env,
     );
   }
 
   let body;
   try {
-    body = await request.json();
+    const rawTextBody = await request.text();
+    if (rawTextBody.length > MAX_REQUEST_BODY_BYTES) {
+      return jsonResponse(
+        { error: 'Request payload is too large. Combined screenshots must stay under 20 MB and audio under 15 MB.' },
+        413,
+        request,
+        env,
+      );
+    }
+    body = JSON.parse(rawTextBody);
   } catch {
-    return jsonResponse({ error: 'Malformed JSON request body.' }, 400);
+    return jsonResponse({ error: 'Malformed JSON request body.' }, 400, request, env);
   }
 
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return jsonResponse({ error: 'Malformed request body.' }, 400);
+    return jsonResponse({ error: 'Malformed request body.' }, 400, request, env);
   }
 
   const {
@@ -1297,7 +1519,6 @@ async function handleApiExtract(request, env) {
     includeNativeScript,
     contextHint,
     outputLanguage,
-    systemInstruction: customSystemInstruction,
   } = body;
 
   const validContextHints = new Set(['auto', 'trip', 'gossip', 'family', 'office', 'dukan', 'khata']);
@@ -1326,6 +1547,8 @@ async function handleApiExtract(request, env) {
     return jsonResponse(
       { error: 'Invalid input. Provide "text", base64 "audio", or base64 "image(s)".' },
       400,
+      request,
+      env,
     );
   }
 
@@ -1338,27 +1561,25 @@ async function handleApiExtract(request, env) {
   const nowDate = typeof clientDateIso === 'string' && clientDateIso ? new Date(clientDateIso) : new Date();
   const safeDate = Number.isNaN(nowDate.getTime()) ? new Date() : nowDate;
   const istAnchor =
-    typeof istReferenceTimestamp === 'string' && istReferenceTimestamp.trim().length >= 10
-      ? istReferenceTimestamp.trim()
+    typeof istReferenceTimestamp === 'string' &&
+    istReferenceTimestamp.trim().length >= 10 &&
+    istReferenceTimestamp.trim().length <= 64
+      ? istReferenceTimestamp.trim().replace(/[\r\n]/g, ' ')
       : formatIstAnchor(safeDate);
 
-  const hasCustomInstruction =
-    typeof customSystemInstruction === 'string' && customSystemInstruction.trim().length > 0;
-  const effectiveSystemInstruction = hasCustomInstruction
-    ? customSystemInstruction.trim()
-    : buildSystemInstruction(
-        istAnchor,
-        resolvedDialect,
-        resolvedNativeScript,
-        resolvedContextHint,
-        resolvedOutputLanguage,
-      );
+  const effectiveSystemInstruction = buildSystemInstruction(
+    istAnchor,
+    resolvedDialect,
+    resolvedNativeScript,
+    resolvedContextHint,
+    resolvedOutputLanguage,
+  );
 
   let userParts = [];
 
   if (resolvedMode === 'text') {
     if (typeof text !== 'string' || text.trim().length === 0) {
-      return jsonResponse({ error: 'Please paste a chat message or conversation before extracting.' }, 400);
+      return jsonResponse({ error: 'Please paste a chat message or conversation before extracting.' }, 400, request, env);
     }
     if (text.length > MAX_TEXT_CHARS) {
       return jsonResponse(
@@ -1366,6 +1587,8 @@ async function handleApiExtract(request, env) {
           error: `Chat text is too long (${text.length.toLocaleString()} chars). Maximum allowed is ${MAX_TEXT_CHARS.toLocaleString()} characters.`,
         },
         400,
+        request,
+        env,
       );
     }
     userParts = [
@@ -1378,14 +1601,14 @@ async function handleApiExtract(request, env) {
 
     if (Array.isArray(images)) {
       if (images.length === 0) {
-        return jsonResponse({ error: 'Please paste or upload 1 to 5 screenshots or images before extracting.' }, 400);
+        return jsonResponse({ error: 'Please paste or upload 1 to 5 screenshots or images before extracting.' }, 400, request, env);
       }
       if (images.length > MAX_IMAGES_COUNT) {
-        return jsonResponse({ error: 'Maximum 5 screenshots allowed per extraction.' }, 400);
+        return jsonResponse({ error: 'Maximum 5 screenshots allowed per extraction.' }, 400, request, env);
       }
       for (const item of images) {
         if (!item || typeof item !== 'object') {
-          return jsonResponse({ error: 'Malformed image item in images array.' }, 400);
+          return jsonResponse({ error: 'Malformed image item in images array.' }, 400, request, env);
         }
         const rawData =
           typeof item.imageBase64 === 'string'
@@ -1401,7 +1624,7 @@ async function handleApiExtract(request, env) {
       const rawImageInput =
         typeof imageBase64 === 'string' ? imageBase64 : typeof image === 'string' ? image : '';
       if (rawImageInput.trim().length === 0) {
-        return jsonResponse({ error: 'Please paste or upload a screenshot or image before extracting.' }, 400);
+        return jsonResponse({ error: 'Please paste or upload a screenshot or image before extracting.' }, 400, request, env);
       }
       const effectiveMimeInput =
         typeof mimeType === 'string' && mimeType.trim() ? mimeType : 'image/png';
@@ -1420,12 +1643,14 @@ async function handleApiExtract(request, env) {
             error: `Unsupported image format "${entry.rawMime}" on image #${idx + 1}. Please use PNG, JPEG, or WebP images.`,
           },
           400,
+          request,
+          env,
         );
       }
       const cleanBase64 = entry.rawData.replace(/^data:[^;]+;base64,/, '').trim();
       const estimatedBytes = Math.floor((cleanBase64.length * 3) / 4);
       if (estimatedBytes === 0) {
-        return jsonResponse({ error: `Screenshot #${idx + 1} payload is empty.` }, 400);
+        return jsonResponse({ error: `Screenshot #${idx + 1} payload is empty.` }, 400, request, env);
       }
       totalImageBytes += estimatedBytes;
       if (totalImageBytes > MAX_COMBINED_IMAGES_BYTES) {
@@ -1435,6 +1660,8 @@ async function handleApiExtract(request, env) {
               'Combined screenshots exceed the 20 MB payload limit. Please remove a screenshot or upload smaller images.',
           },
           400,
+          request,
+          env,
         );
       }
       imageParts.push({
@@ -1465,7 +1692,7 @@ async function handleApiExtract(request, env) {
     const rawAudioInput =
       typeof audioBase64 === 'string' ? audioBase64 : typeof audio === 'string' ? audio : '';
     if (rawAudioInput.trim().length === 0) {
-      return jsonResponse({ error: 'Please upload a voice note before extracting.' }, 400);
+      return jsonResponse({ error: 'Please upload a voice note before extracting.' }, 400, request, env);
     }
     const effectiveMimeInput =
       typeof mimeType === 'string' && mimeType.trim() ? mimeType : 'audio/ogg';
@@ -1476,6 +1703,8 @@ async function handleApiExtract(request, env) {
           error: `Unsupported audio format "${effectiveMimeInput}". Please upload an MP3, AAC, M4A, OGG, OPUS, FLAC, WAV, AIFF, or WebM audio file.`,
         },
         400,
+        request,
+        env,
       );
     }
 
@@ -1490,6 +1719,8 @@ async function handleApiExtract(request, env) {
               : 'Audio file exceeds the 15 MB limit. Please upload a shorter or compressed voice note.',
         },
         400,
+        request,
+        env,
       );
     }
 
@@ -1506,13 +1737,12 @@ async function handleApiExtract(request, env) {
     ];
   }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const generationConfig = hasCustomInstruction
-    ? { responseMimeType: 'application/json' }
-    : {
-        responseMimeType: 'application/json',
-        responseSchema: buildExtractionSchema(),
-      };
+  const modelId = resolveGeminiModel(env);
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const generationConfig = {
+    responseMimeType: 'application/json',
+    responseSchema: buildExtractionSchema(),
+  };
 
   const geminiRequestBody = JSON.stringify({
     systemInstruction: {
@@ -1529,17 +1759,22 @@ async function handleApiExtract(request, env) {
 
   let geminiResponse;
   let lastFetchError = null;
+  let timedOut = false;
   const maxAttempts = 2;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
-      geminiResponse = await fetch(endpoint, {
+      const fetchOptions = {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: geminiRequestBody,
-      });
+      };
+      if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+        fetchOptions.signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS);
+      }
+      geminiResponse = await fetch(endpoint, fetchOptions);
 
       if (
         (geminiResponse.status === 429 ||
@@ -1553,6 +1788,9 @@ async function handleApiExtract(request, env) {
       break;
     } catch (err) {
       lastFetchError = err;
+      if (err && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+        timedOut = true;
+      }
       if (attempt < maxAttempts - 1) {
         await new Promise((resolve) => setTimeout(resolve, 600));
         continue;
@@ -1561,10 +1799,37 @@ async function handleApiExtract(request, env) {
   }
 
   if (!geminiResponse) {
+    if (timedOut) {
+      logWorkerEvent({
+        requestId,
+        route: '/api/extract',
+        mode: resolvedMode,
+        status: 504,
+        durationMs: Date.now() - startedAt,
+        errorCode: 'UPSTREAM_TIMEOUT',
+      });
+      return jsonResponse(
+        {
+          error: 'UPSTREAM_TIMEOUT',
+          message: 'AI extraction timed out. Please try again with a shorter chat or clip.',
+        },
+        504,
+        request,
+        env,
+      );
+    }
     const detail = sanitizeErrorText(
       lastFetchError instanceof Error ? lastFetchError.message : String(lastFetchError || 'Unknown network failure'),
     );
-    return jsonResponse({ error: `Failed to connect to Gemini API: ${detail}` }, 502);
+    logWorkerEvent({
+      requestId,
+      route: '/api/extract',
+      mode: resolvedMode,
+      status: 502,
+      durationMs: Date.now() - startedAt,
+      errorCode: 'UPSTREAM_FETCH_ERROR',
+    });
+    return jsonResponse({ error: `Failed to connect to Gemini API: ${detail}` }, 502, request, env);
   }
 
   if (!geminiResponse.ok) {
@@ -1584,28 +1849,59 @@ async function handleApiExtract(request, env) {
       geminiResponse.status === 403 ||
       /API_KEY_INVALID|PERMISSION_DENIED/i.test(safeMessage)
     ) {
+      logWorkerEvent({
+        requestId,
+        route: '/api/extract',
+        mode: resolvedMode,
+        status: 502,
+        durationMs: Date.now() - startedAt,
+        errorCode: 'GEMINI_AUTH_ERROR',
+      });
       return jsonResponse(
         {
-          error: `Gemini API key rejected (HTTP ${geminiResponse.status}): ${safeMessage || 'Please check GEMINI_API_KEY in Cloudflare Worker Secrets.'}`,
+          error: 'GEMINI_AUTH_ERROR',
+          message: 'Extraction service authentication failed. Please verify server API key configuration.',
         },
-        geminiResponse.status >= 400 && geminiResponse.status < 500 ? geminiResponse.status : 403,
+        502,
+        request,
+        env,
       );
     }
 
     if (geminiResponse.status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(safeMessage)) {
+      logWorkerEvent({
+        requestId,
+        route: '/api/extract',
+        mode: resolvedMode,
+        status: 429,
+        durationMs: Date.now() - startedAt,
+        errorCode: 'GEMINI_QUOTA_EXCEEDED',
+      });
       return jsonResponse(
         {
           error: `Gemini API quota or rate limit exceeded (HTTP 429): ${safeMessage || 'Please wait a moment and try again.'}`,
         },
         429,
+        request,
+        env,
       );
     }
 
+    logWorkerEvent({
+      requestId,
+      route: '/api/extract',
+      mode: resolvedMode,
+      status: geminiResponse.status >= 400 ? geminiResponse.status : 502,
+      durationMs: Date.now() - startedAt,
+      errorCode: `GEMINI_HTTP_${geminiResponse.status}`,
+    });
     return jsonResponse(
       {
         error: `Gemini API error (HTTP ${geminiResponse.status}): ${safeMessage || 'Upstream model request failed.'}`,
       },
       geminiResponse.status >= 400 ? geminiResponse.status : 502,
+      request,
+      env,
     );
   }
 
@@ -1613,7 +1909,7 @@ async function handleApiExtract(request, env) {
   try {
     geminiJson = await geminiResponse.json();
   } catch {
-    return jsonResponse({ error: 'Gemini API returned invalid JSON payload.' }, 502);
+    return jsonResponse({ error: 'Gemini API returned invalid JSON payload.' }, 502, request, env);
   }
 
   const candidate = geminiJson?.candidates?.[0];
@@ -1632,7 +1928,7 @@ async function handleApiExtract(request, env) {
         : resolvedMode === 'image'
           ? 'Could not read actionable text from this screenshot. Please try a clearer image.'
           : 'Received an empty response from Gemini while analyzing the chat. Please try again.';
-    return jsonResponse({ error: fallbackReason }, 502);
+    return jsonResponse({ error: fallbackReason }, 502, request, env);
   }
 
   let parsed;
@@ -1654,11 +1950,9 @@ async function handleApiExtract(request, env) {
     return jsonResponse(
       { error: 'Could not parse structured JSON action items from Gemini response. Please try again.' },
       502,
+      request,
+      env,
     );
-  }
-
-  if (hasCustomInstruction) {
-    return jsonResponse(parsed, 200);
   }
 
   const normalized = normalizeExtractionResponse(
@@ -1668,17 +1962,85 @@ async function handleApiExtract(request, env) {
     resolvedContextHint,
   );
 
-  return jsonResponse(normalized, 200);
+  logWorkerEvent({
+    requestId,
+    route: '/api/extract',
+    mode: resolvedMode,
+    status: 200,
+    durationMs: Date.now() - startedAt,
+  });
+
+  return jsonResponse(normalized, 200, request, env);
 }
 
-export default {
+function isStaticFilePath(pathname) {
+  const lastSegment = pathname.split('/').pop() || '';
+  return lastSegment.includes('.');
+}
+
+const worker = {
   async fetch(request, env, _ctx) {
     const url = new URL(request.url);
+    const normalizedPath = url.pathname.replace(/\/+$/, '') || '/';
 
-    if (url.pathname === '/api/extract') {
+    if (normalizedPath === '/api/health') {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return jsonResponse({ error: 'Method not allowed' }, 405, request, env, { Allow: 'GET, HEAD' });
+      }
+      return jsonResponse(
+        {
+          ok: true,
+          service: 'chat2action',
+          timestamp: new Date().toISOString(),
+        },
+        200,
+        request,
+        env,
+      );
+    }
+
+    if (normalizedPath === '/api/extract') {
       return handleApiExtract(request, env);
     }
 
-    return env.ASSETS.fetch(request);
+    if (normalizedPath.startsWith('/api/')) {
+      return jsonResponse({ error: 'API endpoint not found.' }, 404, request, env);
+    }
+
+    if (!isStaticFilePath(normalizedPath) && normalizedPath !== '/share-target' && !KNOWN_SPA_ROUTES.has(normalizedPath)) {
+      const headers = new Headers({
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Robots-Tag': 'noindex, nofollow',
+      });
+      applySecurityHeaders(headers, request.url, true);
+      return new Response(
+        '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>404 — Page Not Found | Chat2Action</title></head><body><h1>404 — Page Not Found</h1><p>This Chat2Action route does not exist. <a href="/">Return to Workspace</a></p></body></html>',
+        { status: 404, headers },
+      );
+    }
+
+    const assetResponse = await env.ASSETS.fetch(request);
+    const headers = new Headers(assetResponse.headers);
+    const contentType = (headers.get('content-type') || '').toLowerCase();
+    const isHtml = contentType.includes('text/html');
+
+    applySecurityHeaders(headers, request.url, isHtml);
+
+    if (normalizedPath.startsWith('/assets/aistudio/')) {
+      headers.set('Cache-Control', 'public, max-age=86400');
+    } else if (normalizedPath.startsWith('/assets/')) {
+      headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+    } else if (isHtml || normalizedPath === '/sw.js' || normalizedPath === '/manifest.json') {
+      headers.set('Cache-Control', 'no-cache');
+    }
+
+    return new Response(assetResponse.body, {
+      status: assetResponse.status,
+      statusText: assetResponse.statusText,
+      headers,
+    });
   },
 };
+
+export default worker;

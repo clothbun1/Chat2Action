@@ -216,6 +216,7 @@ export function OutputDashboard({
   const [editAmount, setEditAmount] = useState('');
   const [editDeadline, setEditDeadline] = useState('');
   const [editPriority, setEditPriority] = useState<TaskPriority>('Medium');
+  const [editAmountError, setEditAmountError] = useState<string | null>(null);
 
   // "+ Add Task" quick-add form state
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -224,6 +225,7 @@ export function OutputDashboard({
   const [addAmount, setAddAmount] = useState('');
   const [addDeadline, setAddDeadline] = useState('');
   const [addPriority, setAddPriority] = useState<TaskPriority>('Medium');
+  const [addAmountError, setAddAmountError] = useState<string | null>(null);
 
   useEffect(() => {
     if (result) {
@@ -245,12 +247,14 @@ export function OutputDashboard({
       setCopiedTsv(false);
       setCopiedFormattedText(false);
       setEditingTaskId(null);
+      setEditAmountError(null);
       setIsAddOpen(false);
       setAddDesc('');
       setAddAssignee('');
       setAddAmount('');
       setAddDeadline('');
       setAddPriority('Medium');
+      setAddAmountError(null);
 
       if (result.detected_category === 'Vendor / Dukan Order') {
         setActiveReplyTab('vendor_client');
@@ -431,21 +435,30 @@ export function OutputDashboard({
     );
     setEditDeadline(task.deadline_standardized === 'Not specified' ? '' : task.deadline_standardized);
     setEditPriority(task.priority);
+    setEditAmountError(null);
   };
 
   const cancelEditingTask = () => {
     setEditingTaskId(null);
+    setEditAmountError(null);
   };
 
   const saveEditingTask = (original: ExtractedTask) => {
     const trimmedDesc = editDesc.trim();
     if (!trimmedDesc) return;
 
+    const parsedEditAmount = parseAmountInput(editAmount);
+    if (editAmount.trim() && parsedEditAmount === null) {
+      setEditAmountError('Enter a valid amount greater than ₹0.');
+      return;
+    }
+    setEditAmountError(null);
+
     onEditTask({
       ...original,
       task_description: trimmedDesc,
       assignee: editAssignee.trim() || 'Self',
-      amount_inr: parseAmountInput(editAmount),
+      amount_inr: parsedEditAmount,
       deadline_standardized: editDeadline.trim() || 'Not specified',
       priority: editPriority,
     });
@@ -456,10 +469,17 @@ export function OutputDashboard({
     const trimmedDesc = addDesc.trim();
     if (!trimmedDesc) return;
 
+    const parsedAddAmount = parseAmountInput(addAmount);
+    if (addAmount.trim() && parsedAddAmount === null) {
+      setAddAmountError('Enter a valid amount greater than ₹0.');
+      return;
+    }
+    setAddAmountError(null);
+
     onAddTask({
       task_description: trimmedDesc,
       assignee: addAssignee.trim() || 'Self',
-      amount_inr: parseAmountInput(addAmount),
+      amount_inr: parsedAddAmount,
       deadline_standardized: addDeadline.trim() || 'Not specified',
       priority: addPriority,
     });
@@ -469,6 +489,7 @@ export function OutputDashboard({
     setAddAmount('');
     setAddDeadline('');
     setAddPriority('Medium');
+    setAddAmountError(null);
     setIsAddOpen(false);
   };
 
@@ -1072,6 +1093,7 @@ export function OutputDashboard({
                   id="add-task-desc"
                   type="text"
                   autoFocus
+                  maxLength={240}
                   value={addDesc}
                   onChange={(e) => setAddDesc(e.target.value)}
                   onKeyDown={(e) => {
@@ -1094,6 +1116,7 @@ export function OutputDashboard({
                 <input
                   id="add-task-assignee"
                   type="text"
+                  maxLength={60}
                   value={addAssignee}
                   onChange={(e) => setAddAssignee(e.target.value)}
                   onKeyDown={(e) => {
@@ -1118,8 +1141,12 @@ export function OutputDashboard({
                     id="add-task-amount"
                     type="text"
                     inputMode="decimal"
+                    maxLength={16}
                     value={addAmount}
-                    onChange={(e) => setAddAmount(e.target.value)}
+                    onChange={(e) => {
+                      setAddAmount(e.target.value);
+                      if (addAmountError) setAddAmountError(null);
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault();
@@ -1140,6 +1167,7 @@ export function OutputDashboard({
                   <input
                     id="add-task-deadline"
                     type="text"
+                    maxLength={60}
                     value={addDeadline}
                     onChange={(e) => setAddDeadline(e.target.value)}
                     onKeyDown={(e) => {
@@ -1173,10 +1201,19 @@ export function OutputDashboard({
               </div>
             </div>
 
+            {addAmountError && (
+              <p role="alert" className="mt-2 text-xs font-medium text-red-700 dark:text-red-300">
+                {addAmountError}
+              </p>
+            )}
+
             <div className="mt-2.5 flex items-center justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setIsAddOpen(false)}
+                onClick={() => {
+                  setAddAmountError(null);
+                  setIsAddOpen(false);
+                }}
                 className="min-h-[34px] cursor-pointer rounded-lg border border-[#E5E2DC] bg-white px-3 py-1 text-xs font-medium text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]"
               >
                 Cancel
@@ -1253,6 +1290,7 @@ export function OutputDashboard({
                             id={`edit-desc-${task.id}`}
                             type="text"
                             autoFocus
+                            maxLength={240}
                             value={editDesc}
                             onChange={(e) => setEditDesc(e.target.value)}
                             onKeyDown={(e) => {
@@ -1275,6 +1313,7 @@ export function OutputDashboard({
                           <input
                             id={`edit-assignee-${task.id}`}
                             type="text"
+                            maxLength={60}
                             value={editAssignee}
                             onChange={(e) => setEditAssignee(e.target.value)}
                             onKeyDown={(e) => {
@@ -1298,8 +1337,12 @@ export function OutputDashboard({
                             id={`edit-amount-${task.id}`}
                             type="text"
                             inputMode="decimal"
+                            maxLength={16}
                             value={editAmount}
-                            onChange={(e) => setEditAmount(e.target.value)}
+                            onChange={(e) => {
+                              setEditAmount(e.target.value);
+                              if (editAmountError) setEditAmountError(null);
+                            }}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') {
                                 e.preventDefault();
@@ -1322,6 +1365,7 @@ export function OutputDashboard({
                           <input
                             id={`edit-deadline-${task.id}`}
                             type="text"
+                            maxLength={60}
                             value={editDeadline}
                             onChange={(e) => setEditDeadline(e.target.value)}
                             onKeyDown={(e) => {
@@ -1373,6 +1417,11 @@ export function OutputDashboard({
                           </button>
                         </div>
                       </div>
+                      {editAmountError && (
+                        <p role="alert" className="text-xs font-medium text-red-700 dark:text-red-300">
+                          {editAmountError}
+                        </p>
+                      )}
                     </div>
                   ) : (
                     <>
@@ -1553,6 +1602,7 @@ export function OutputDashboard({
           <textarea
             id="reply-studio-editor"
             rows={4}
+            maxLength={4000}
             value={activeReplyText}
             onChange={(e) => {
               const val = e.target.value;

@@ -16,6 +16,7 @@ export interface ComputedSettlement {
   amount: number;
   type: PaymentTransactionType;
   upi_id: string | null;
+  upi_verified_in_source: boolean;
   note: string;
   settled: boolean;
   isDerivedFromExpenses: boolean;
@@ -76,11 +77,17 @@ export function buildUpiIntentUri(params: {
   note?: string;
 }): string {
   const cleanUpi = params.upiId.trim();
+  if (!isValidUpiHandle(cleanUpi)) {
+    throw new Error('Invalid UPI handle');
+  }
   const pa = encodeURIComponent(cleanUpi).replace(/%40/g, '@');
-  const pn = encodeURIComponent(params.receiverName.trim() || 'Receiver');
-  const numericAmount = Number.isFinite(Number(params.amount)) ? Number(params.amount) : 0;
+  const cleanReceiver = params.receiverName.trim().slice(0, 60) || 'Receiver';
+  const pn = encodeURIComponent(cleanReceiver);
+  const rawAmount = Number(params.amount);
+  const numericAmount = Number.isFinite(rawAmount) && rawAmount > 0 ? rawAmount : 0;
   const am = numericAmount.toFixed(2);
-  const tn = encodeURIComponent((params.note ?? '').trim() || 'Chat2Action Split');
+  const cleanNote = (params.note ?? '').trim().slice(0, 80) || 'Chat2Action Split';
+  const tn = encodeURIComponent(cleanNote);
   return `upi://pay?pa=${pa}&pn=${pn}&am=${am}&cu=INR&tn=${tn}`;
 }
 
@@ -245,6 +252,20 @@ export function lookupUpiForPerson(
   return null;
 }
 
+export function collectVerifiedUpiIdsFromText(text: string): string[] {
+  if (!text) return [];
+  const upiRegex = /\b([a-zA-Z0-9._-]{2,}@[a-zA-Z0-9.-]{2,})\b/g;
+  const seen = new Set<string>();
+  const matches = text.matchAll(upiRegex);
+  for (const m of matches) {
+    const handle = m[1]?.trim();
+    if (handle && isValidUpiHandle(handle)) {
+      seen.add(handle.toLowerCase());
+    }
+  }
+  return Array.from(seen);
+}
+
 export function extractUpiHandlesFromText(text: string): Record<string, string> {
   const found: Record<string, string> = {};
   if (!text) return found;
@@ -369,6 +390,15 @@ export function computeKhataSplitLedger(
   const rawParticipantsAll = Array.isArray(khata.participants_all) ? khata.participants_all : [];
 
   const upiDirectory = buildUpiDirectory(rawContacts, rawTransactions);
+  const hasVerifiedList = Array.isArray(khata.verified_upi_ids);
+  const verifiedUpiSet = new Set(
+    (khata.verified_upi_ids ?? []).map((id) => id.trim().toLowerCase()).filter(Boolean),
+  );
+  const isUpiVerifiedInSource = (upi: string | null): boolean => {
+    if (!upi) return false;
+    if (!hasVerifiedList) return true;
+    return verifiedUpiSet.has(upi.trim().toLowerCase());
+  };
   const canonicalNames = new Map<string, string>();
   const participantsAll: string[] = [];
 
@@ -470,6 +500,7 @@ export function computeKhataSplitLedger(
         amount: Math.round(tx.amount * 100) / 100,
         type: tx.type,
         upi_id: resolvedUpi,
+        upi_verified_in_source: isUpiVerifiedInSource(resolvedUpi),
         note: tx.note || 'Chat2Action Split',
         settled: settledOverrideMap[tx.id] ?? Boolean(tx.settled),
         isDerivedFromExpenses: false,
@@ -670,6 +701,7 @@ export function computeKhataSplitLedger(
       amount: Math.round(transferPaise) / 100,
       type: 'split',
       upi_id: resolvedUpi,
+      upi_verified_in_source: isUpiVerifiedInSource(resolvedUpi),
       note: 'Chat2Action Split',
       settled:
         settledOverrideMap[existingTxMatch?.id || settlementId] ??
@@ -688,19 +720,23 @@ export function computeKhataSplitLedger(
         tx.type !== 'split' &&
         !participantKeySet.has(normalizePersonKey(tx.payee)),
     )
-    .map((tx) => ({
-      id: tx.id,
-      payer: tx.payer,
-      payee: tx.payee,
-      amount: Math.round(tx.amount * 100) / 100,
-      type: tx.type,
-      upi_id:
+    .map((tx) => {
+      const resolvedUpi =
         (tx.upi_id && isValidUpiHandle(tx.upi_id) ? tx.upi_id.trim() : null) ||
-        lookupUpiForPerson(tx.payee, upiDirectory),
-      note: tx.note || 'Chat2Action Split',
-      settled: settledOverrideMap[tx.id] ?? Boolean(tx.settled),
-      isDerivedFromExpenses: false,
-    }));
+        lookupUpiForPerson(tx.payee, upiDirectory);
+      return {
+        id: tx.id,
+        payer: tx.payer,
+        payee: tx.payee,
+        amount: Math.round(tx.amount * 100) / 100,
+        type: tx.type,
+        upi_id: resolvedUpi,
+        upi_verified_in_source: isUpiVerifiedInSource(resolvedUpi),
+        note: tx.note || 'Chat2Action Split',
+        settled: settledOverrideMap[tx.id] ?? Boolean(tx.settled),
+        isDerivedFromExpenses: false,
+      };
+    });
 
   const allSettlements = [...derivedSettlements, ...extraDirectTransactions];
   const totalGroupSpendInr = Math.round(totalSpendPaise) / 100;
@@ -840,6 +876,7 @@ export const SAMPLE_KHATA_EXTRACTION_RESULT: ExtractionResult = {
         phone: null,
       },
     ],
+    verified_upi_ids: ['rahul@okicici'],
     transactions: [
       {
         id: 'sample-tx-vikram-rahul',

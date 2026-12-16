@@ -2,6 +2,78 @@ const MAX_AUDIO_BYTES = 15 * 1024 * 1024; // 15 MB
 const MAX_IMAGES_COUNT = 5;
 const MAX_COMBINED_IMAGES_BYTES = 20 * 1024 * 1024; // 20 MB combined inline limit
 const MAX_TEXT_CHARS = 12000;
+const MAX_REQUEST_BODY_BYTES = 28 * 1024 * 1024; // 28 MB raw JSON cap
+const UPSTREAM_TIMEOUT_MS = 25000;
+const RATE_LIMIT_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT_MAX_REQUESTS = 20;
+const MAX_RATE_LIMIT_ENTRIES = 5000;
+
+const pagesRateLimitLog = new Map();
+
+const DEFAULT_ALLOWED_ORIGINS = new Set([
+  'https://chat2action.app',
+  'https://www.chat2action.app',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+]);
+
+function isOriginAllowed(origin, requestUrl, env) {
+  if (!origin) return true;
+  const normalized = String(origin).trim().replace(/\/+$/, '');
+  const allowed = new Set(DEFAULT_ALLOWED_ORIGINS);
+  try {
+    allowed.add(new URL(requestUrl).origin);
+  } catch {
+    // Ignore invalid request URL
+  }
+  const extra = typeof env?.ALLOWED_ORIGINS === 'string' ? env.ALLOWED_ORIGINS : '';
+  if (extra.trim()) {
+    for (const part of extra.split(',')) {
+      const trimmed = part.trim().replace(/\/+$/, '');
+      if (trimmed) allowed.add(trimmed);
+    }
+  }
+  return allowed.has(normalized);
+}
+
+async function checkPagesRateLimit(clientIp, env) {
+  if (env?.RATE_LIMITER && typeof env.RATE_LIMITER.limit === 'function') {
+    try {
+      const outcome = await env.RATE_LIMITER.limit({ key: clientIp });
+      if (outcome && outcome.success === false) {
+        return { allowed: false, retryAfterSec: 60 };
+      }
+    } catch {
+      // Fall through to isolate limiter
+    }
+  }
+
+  const now = Date.now();
+  const windowStart = now - RATE_LIMIT_WINDOW_MS;
+  for (const [key, timestamps] of pagesRateLimitLog.entries()) {
+    const recent = timestamps.filter((t) => t > windowStart);
+    if (recent.length === 0) pagesRateLimitLog.delete(key);
+    else if (recent.length !== timestamps.length) pagesRateLimitLog.set(key, recent);
+  }
+
+  if (!pagesRateLimitLog.has(clientIp) && pagesRateLimitLog.size >= MAX_RATE_LIMIT_ENTRIES) {
+    const oldestKey = pagesRateLimitLog.keys().next().value;
+    if (oldestKey !== undefined) pagesRateLimitLog.delete(oldestKey);
+  }
+
+  const timestamps = pagesRateLimitLog.get(clientIp) ?? [];
+  if (timestamps.length >= RATE_LIMIT_MAX_REQUESTS) {
+    const oldest = timestamps[0];
+    const retryAfterSec = Math.max(1, Math.ceil((oldest + RATE_LIMIT_WINDOW_MS - now) / 1000));
+    return { allowed: false, retryAfterSec };
+  }
+
+  timestamps.push(now);
+  pagesRateLimitLog.set(clientIp, timestamps);
+  return { allowed: true, retryAfterSec: 0 };
+}
 
 const SUPPORTED_AUDIO_MIME_MAP = {
   'audio/mpeg': 'audio/mpeg',
@@ -169,26 +241,32 @@ function stripMarkdownCodeFences(raw) {
     .trim();
 }
 
-function buildCorsHeaders(request) {
+function buildCorsHeaders(request, env) {
   const headers = {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(), microphone=(self), geolocation=(), payment=()',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, x-session-id',
   };
   const origin = request?.headers?.get?.('origin');
-  if (origin) {
+  if (origin && isOriginAllowed(origin, request.url, env)) {
     headers['Access-Control-Allow-Origin'] = origin;
     headers['Vary'] = 'Origin';
   }
   return headers;
 }
 
-function jsonResponse(data, status, request) {
+function jsonResponse(data, status, request, env = null, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: buildCorsHeaders(request),
+    headers: {
+      ...buildCorsHeaders(request, env),
+      ...extraHeaders,
+    },
   });
 }
 
@@ -1234,39 +1312,102 @@ function normalizeExtractionResponse(parsed, resolvedOutputLanguage, resolvedNat
 }
 
 export async function onRequestOptions(context) {
+  const request = context?.request;
+  const env = context?.env;
+  const origin = request?.headers?.get?.('origin');
+  if (!isOriginAllowed(origin, request?.url, env)) {
+    return new Response(null, { status: 403, headers: { 'Cache-Control': 'no-store' } });
+  }
   return new Response(null, {
     status: 204,
-    headers: buildCorsHeaders(context?.request),
+    headers: buildCorsHeaders(request, env),
   });
 }
 
 export async function onRequestPost(context) {
+  const startedAt = Date.now();
+  const requestId =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${startedAt.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const request = context?.request;
+  const env = context?.env;
+
+  const origin = request?.headers?.get?.('origin');
+  if (!isOriginAllowed(origin, request?.url, env)) {
+    return jsonResponse(
+      { error: 'FORBIDDEN_ORIGIN', message: 'Cross-origin requests from this origin are not allowed.' },
+      403,
+      request,
+      env,
+    );
+  }
+
+  const clientIp = request?.headers?.get?.('cf-connecting-ip')?.trim() || 'unknown';
+  const rateCheck = await checkPagesRateLimit(clientIp, env);
+  if (!rateCheck.allowed) {
+    return jsonResponse(
+      {
+        error: 'RATE_LIMIT_EXCEEDED',
+        message: 'Too many requests from this network. Please wait a moment and try again.',
+      },
+      429,
+      request,
+      env,
+      { 'Retry-After': String(rateCheck.retryAfterSec) },
+    );
+  }
+
+  const reqContentType = (request?.headers?.get?.('content-type') || '').toLowerCase();
+  if (!reqContentType.includes('application/json')) {
+    return jsonResponse({ error: 'Unsupported Media Type. Send application/json.' }, 415, request, env);
+  }
+
+  const rawContentLength = Number(request?.headers?.get?.('content-length') || '0');
+  if (Number.isFinite(rawContentLength) && rawContentLength > MAX_REQUEST_BODY_BYTES) {
+    return jsonResponse(
+      { error: 'Request payload is too large. Combined screenshots must stay under 20 MB and audio under 15 MB.' },
+      413,
+      request,
+      env,
+    );
+  }
 
   const apiKey =
-    context?.env?.GEMINI_API_KEY ||
+    env?.GEMINI_API_KEY ||
+    env?.Secret ||
     (typeof process !== 'undefined' ? process.env?.GEMINI_API_KEY : undefined);
 
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     return jsonResponse(
       {
-        error:
-          'Server configuration error: GEMINI_API_KEY is not set in Cloudflare environment variables.',
+        error: 'SERVICE_UNAVAILABLE',
+        message: 'Extraction service is temporarily unavailable. Server configuration is incomplete.',
       },
-      500,
+      503,
       request,
+      env,
     );
   }
 
   let body;
   try {
-    body = await request.json();
+    const rawTextBody = await request.text();
+    if (rawTextBody.length > MAX_REQUEST_BODY_BYTES) {
+      return jsonResponse(
+        { error: 'Request payload is too large. Combined screenshots must stay under 20 MB and audio under 15 MB.' },
+        413,
+        request,
+        env,
+      );
+    }
+    body = JSON.parse(rawTextBody);
   } catch {
-    return jsonResponse({ error: 'Malformed JSON request body.' }, 400, request);
+    return jsonResponse({ error: 'Malformed JSON request body.' }, 400, request, env);
   }
 
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return jsonResponse({ error: 'Malformed request body.' }, 400, request);
+    return jsonResponse({ error: 'Malformed request body.' }, 400, request, env);
   }
 
   const {
@@ -1511,7 +1652,9 @@ export async function onRequestPost(context) {
     ];
   }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const rawModel = typeof env?.GEMINI_MODEL === 'string' ? env.GEMINI_MODEL.trim() : '';
+  const modelId = rawModel && /^[a-zA-Z0-9._-]+$/.test(rawModel) ? rawModel : 'gemini-3.5-flash-lite';
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const geminiRequestBody = JSON.stringify({
     systemInstruction: {
       parts: [{ text: systemInstruction }],
@@ -1530,17 +1673,22 @@ export async function onRequestPost(context) {
 
   let geminiResponse;
   let lastFetchError = null;
+  let timedOut = false;
   const maxAttempts = 2;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
-      geminiResponse = await fetch(endpoint, {
+      const fetchOptions = {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: geminiRequestBody,
-      });
+      };
+      if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+        fetchOptions.signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS);
+      }
+      geminiResponse = await fetch(endpoint, fetchOptions);
 
       if (
         (geminiResponse.status === 429 ||
@@ -1554,6 +1702,9 @@ export async function onRequestPost(context) {
       break;
     } catch (err) {
       lastFetchError = err;
+      if (err && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+        timedOut = true;
+      }
       if (attempt < maxAttempts - 1) {
         await new Promise((resolve) => setTimeout(resolve, 600));
         continue;
@@ -1562,11 +1713,21 @@ export async function onRequestPost(context) {
   }
 
   if (!geminiResponse) {
+    if (timedOut) {
+      console.log(JSON.stringify({ requestId, route: '/api/extract', mode: resolvedMode, status: 504, durationMs: Date.now() - startedAt, errorCode: 'UPSTREAM_TIMEOUT' }));
+      return jsonResponse(
+        { error: 'UPSTREAM_TIMEOUT', message: 'AI extraction timed out. Please try again with a shorter chat or clip.' },
+        504,
+        request,
+        env,
+      );
+    }
     const detail = sanitizeErrorText(lastFetchError instanceof Error ? lastFetchError.message : String(lastFetchError || 'Unknown network failure'));
     return jsonResponse(
       { error: `Failed to connect to Gemini API: ${detail}` },
       502,
       request,
+      env,
     );
   }
 
@@ -1585,10 +1746,12 @@ export async function onRequestPost(context) {
     if (geminiResponse.status === 401 || geminiResponse.status === 403 || /API_KEY_INVALID|PERMISSION_DENIED/i.test(safeMessage)) {
       return jsonResponse(
         {
-          error: `Gemini API key rejected (HTTP ${geminiResponse.status}): ${safeMessage || 'Please check GEMINI_API_KEY in Cloudflare environment variables.'}`,
+          error: 'GEMINI_AUTH_ERROR',
+          message: 'Extraction service authentication failed. Please verify server API key configuration.',
         },
-        geminiResponse.status >= 400 && geminiResponse.status < 500 ? geminiResponse.status : 403,
+        502,
         request,
+        env,
       );
     }
 
@@ -1671,5 +1834,15 @@ export async function onRequestPost(context) {
     resolvedContextHint,
   );
 
-  return jsonResponse(normalized, 200, request);
+  console.log(
+    JSON.stringify({
+      requestId,
+      route: '/api/extract',
+      mode: resolvedMode,
+      status: 200,
+      durationMs: Date.now() - startedAt,
+    }),
+  );
+
+  return jsonResponse(normalized, 200, request, env);
 }
