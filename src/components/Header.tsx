@@ -72,9 +72,9 @@ export function Header({
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <span
             title="Chats and voice notes are processed ephemerally in memory and never stored on any server"
-            className="hidden items-center gap-1.5 rounded-md border border-[#E4E2DD] bg-[#F4F3EF] px-2 py-1 text-[11px] font-medium text-[#57534E] whitespace-nowrap md:inline-flex dark:border-[#2E2C29] dark:bg-[#272522] dark:text-[#A8A29E]"
+            className="hidden items-center gap-1.5 rounded-md border border-[#E4E2DD] bg-[#F4F3EF] px-2.5 py-1 text-xs font-medium text-[#57534E] whitespace-nowrap md:inline-flex dark:border-[#2E2C29] dark:bg-[#272522] dark:text-[#A8A29E]"
           >
-            <Lock className="h-3 w-3 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+            <Lock className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
             <span>100% Ephemeral</span>
           </span>
 
@@ -82,7 +82,7 @@ export function Header({
             <button
               type="button"
               onClick={onReset}
-              className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#15803D]/30 bg-white px-2.5 py-1 text-xs font-semibold text-[#15803D] whitespace-nowrap shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] sm:gap-1.5 sm:px-3 dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#22C55E] dark:hover:bg-[#272522]"
+              className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#15803D]/30 bg-white px-2.5 py-1 text-[13px] font-semibold text-[#15803D] whitespace-nowrap shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] sm:gap-1.5 sm:px-3 dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#22C55E] dark:hover:bg-[#272522]"
             >
               <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="sm:hidden">New</span>
@@ -96,7 +96,7 @@ export function Header({
             type="button"
             onClick={onOpenHistory}
             aria-label={`Open recent history (${historyCount} saved)`}
-            className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[#E4E2DD] bg-white px-2.5 py-1 text-xs font-medium text-[#18181B] whitespace-nowrap shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
+            className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[#E4E2DD] bg-white px-2.5 py-1 text-[13px] font-medium text-[#18181B] whitespace-nowrap shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
           >
             <History
               className="h-3.5 w-3.5 shrink-0 text-[#57534E] dark:text-[#A8A29E]"

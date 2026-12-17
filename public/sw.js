@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'chat2action-shell-v5';
+const SHELL_CACHE = 'chat2action-shell-v6';
 const SHARE_TARGET_CACHE = 'chat2action-share-target-v1';
 const STATIC_ASSETS = [
   '/',
@@ -61,13 +61,16 @@ self.addEventListener('fetch', (event) => {
   const request = fetchEvent.request;
   const url = new URL(request.url);
 
-  // 0. Crawler & API bypass: never intercept robots.txt, sitemap.xml, manifests, or /api/*
+  // 0. Crawler, API & Vite dev bypass: never intercept robots.txt, sitemap.xml, manifests, /api/*, or Vite dev module paths
   if (
     url.pathname === '/robots.txt' ||
     url.pathname === '/sitemap.xml' ||
     url.pathname === '/manifest.json' ||
     url.pathname === '/manifest.webmanifest' ||
-    url.pathname.startsWith('/api/')
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/@') ||
+    url.pathname.startsWith('/node_modules/')
   ) {
     return;
   }

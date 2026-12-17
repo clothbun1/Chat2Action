@@ -34,6 +34,7 @@ html.dark {
 @layer base {
   html {
     font-family: var(--font-sans);
+    font-size: 106.25%;
     scroll-behavior: smooth;
   }
 

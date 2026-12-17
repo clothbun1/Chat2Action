@@ -1,9 +1,12 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react';
 import { Info, X } from 'lucide-react';
 import { AccessibleDialog } from './components/AccessibleDialog';
+import { BeforeAfterShowcase } from './components/BeforeAfterShowcase';
 import { BottomNav } from './components/BottomNav';
 import type { NavSectionId } from './components/BottomNav';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { ExportGuideSection } from './components/ExportGuideSection';
+import { FaqSection } from './components/FaqSection';
 import { Header } from './components/Header';
 import { InputPanel } from './components/InputPanel';
 import type { SelectedAudio, SelectedImage } from './components/InputPanel';
@@ -11,6 +14,7 @@ import type { LegalDocumentKind } from './components/LegalModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import type { NewTaskDraft } from './components/OutputDashboard';
 import { PrivacyShieldBadge } from './components/PrivacyShieldBadge';
+import { ProgrammaticSeoSection } from './components/ProgrammaticSeoSection';
 import { SkeletonDashboard } from './components/SkeletonDashboard';
 import {
   GOA_MANALI_TRIP_SAMPLE_CHAT,
@@ -64,27 +68,33 @@ import {
 import { redactSensitiveInfo } from './utils/piiRedactor';
 import { captureInitialUtmAttribution } from './utils/attribution';
 
-const OutputDashboard = lazy(() =>
+function lazyWithRetry<T extends ComponentType<any>>(
+  factory: () => Promise<{ default: T }>,
+  retries = 2,
+) {
+  return lazy(async () => {
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= retries; attempt += 1) {
+      try {
+        return await factory();
+      } catch (err) {
+        lastError = err;
+        if (attempt < retries) {
+          await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
+        }
+      }
+    }
+    throw lastError;
+  });
+}
+
+const OutputDashboard = lazyWithRetry(() =>
   import('./components/OutputDashboard').then((m) => ({ default: m.OutputDashboard })),
 );
-const HistoryDrawer = lazy(() =>
+const HistoryDrawer = lazyWithRetry(() =>
   import('./components/HistoryDrawer').then((m) => ({ default: m.HistoryDrawer })),
 );
-const BeforeAfterShowcase = lazy(() =>
-  import('./components/BeforeAfterShowcase').then((m) => ({ default: m.BeforeAfterShowcase })),
-);
-const ExportGuideSection = lazy(() =>
-  import('./components/ExportGuideSection').then((m) => ({ default: m.ExportGuideSection })),
-);
-const FaqSection = lazy(() =>
-  import('./components/FaqSection').then((m) => ({ default: m.FaqSection })),
-);
-const ProgrammaticSeoSection = lazy(() =>
-  import('./components/ProgrammaticSeoSection').then((m) => ({
-    default: m.ProgrammaticSeoSection,
-  })),
-);
-const LegalModal = lazy(() =>
+const LegalModal = lazyWithRetry(() =>
   import('./components/LegalModal').then((m) => ({ default: m.LegalModal })),
 );
 
@@ -1572,7 +1582,7 @@ export default function App() {
       <main className="relative z-10 mx-auto w-full max-w-[780px] flex-1 px-4 pt-6 pb-[env(safe-area-inset-bottom)] sm:px-6 sm:pt-8">
         {/* Asymmetric Left-Aligned Hero Lead-in above centered 780px workspace */}
         <section aria-label="Workspace overview" className="no-print mb-5 text-left sm:mb-6">
-          <h1 className="text-xl font-bold tracking-tight text-[#18181B] sm:text-2xl dark:text-[#F4F3EF]">
+          <h1 className="text-[22px] font-bold tracking-tight text-[#18181B] sm:text-2xl dark:text-[#F4F3EF]">
             {SEO_ROUTES[activeRoutePath].h1Lead}
             <span className="relative inline-block text-[#15803D] dark:text-[#22C55E]">
               {SEO_ROUTES[activeRoutePath].h1Highlight}
@@ -1593,13 +1603,13 @@ export default function App() {
               </svg>
             </span>
           </h1>
-          <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#57534E] sm:text-sm dark:text-[#A8A29E]">
+          <p className="mt-2.5 max-w-2xl text-[15px] leading-[1.6] text-[#57534E] sm:text-base dark:text-[#A8A29E]">
             {SEO_ROUTES[activeRoutePath].subtitle}
           </p>
           <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
             <PrivacyShieldBadge align="left" />
             {activeRoutePath !== '/' && (
-              <span className="mt-2 font-mono text-xs text-[#57534E] dark:text-[#A8A29E]">
+              <span className="mt-2 font-mono text-[13px] text-[#57534E] dark:text-[#A8A29E]">
                 Updated Dec 2026
               </span>
             )}
@@ -1712,24 +1722,22 @@ export default function App() {
           </div>
         )}
 
-        <Suspense fallback={null}>
-          {/* Focused Programmatic SEO Copy for Dedicated Tool Routes */}
-          <ProgrammaticSeoSection
-            activeRoutePath={activeRoutePath}
-            onFocusWorkspace={() => handleSelectRoute('/whatsapp-voice-note-to-text', 'workspace')}
-            onLoadTripSample={handleLoadTripSample}
-            onLoadKhataSample={handleLoadSampleSplit}
-          />
+        {/* Focused Programmatic SEO Copy for Dedicated Tool Routes */}
+        <ProgrammaticSeoSection
+          activeRoutePath={activeRoutePath}
+          onFocusWorkspace={() => handleSelectRoute('/whatsapp-voice-note-to-text', 'workspace')}
+          onLoadTripSample={handleLoadTripSample}
+          onLoadKhataSample={handleLoadSampleSplit}
+        />
 
-          {/* Compact Before -> After Real Example Showcase */}
-          <BeforeAfterShowcase onLoadExample={handleLoadBeforeAfterExample} />
+        {/* Compact Before -> After Real Example Showcase */}
+        <BeforeAfterShowcase onLoadExample={handleLoadBeforeAfterExample} />
 
-          {/* WhatsApp Group Chat Export Guide */}
-          <ExportGuideSection onGoToUpload={handleTryFeature} />
+        {/* WhatsApp Group Chat Export Guide */}
+        <ExportGuideSection onGoToUpload={handleTryFeature} />
 
-          {/* Frequently Asked Questions */}
-          <FaqSection />
-        </Suspense>
+        {/* Frequently Asked Questions */}
+        <FaqSection />
 
         {/* Maker's Note */}
         <section
@@ -1738,26 +1746,26 @@ export default function App() {
         >
           <h2
             id="makers-note-heading"
-            className="text-base font-bold tracking-tight text-[#18181B] dark:text-[#F4F3EF]"
+            className="text-lg font-bold tracking-tight text-[#18181B] dark:text-[#F4F3EF]"
           >
             Why I built this
           </h2>
-          <p className="mt-2 text-sm leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
+          <p className="mt-2 text-[15px] leading-[1.6] text-[#57534E] sm:text-base dark:text-[#A8A29E]">
             I built Chat2Action because I kept missing deadlines, train timings, and bill splits buried inside 300-message family, trip, and work WhatsApp groups. Existing tools either required an account login, stored personal chats on their servers, or failed completely on Hinglish voice notes. This runs straight in your browser with zero sign-up—paste your chat, grab your tasks, and get back to your day.
           </p>
         </section>
       </main>
 
-      <footer className="no-print relative z-10 mx-auto mt-12 w-full max-w-[780px] border-t border-[#E4E2DD] px-4 pt-6 pb-28 text-xs text-[#57534E] sm:px-6 md:pb-12 dark:border-[#2E2C29] dark:text-[#A8A29E]">
+      <footer className="no-print relative z-10 mx-auto mt-12 w-full max-w-[780px] border-t border-[#E4E2DD] px-4 pt-6 pb-28 text-sm text-[#57534E] sm:px-6 md:pb-12 dark:border-[#2E2C29] dark:text-[#A8A29E]">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1 text-center sm:text-left">
-            <p>
+          <div className="space-y-1.5 text-center sm:text-left">
+            <p className="leading-relaxed">
               <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                 Chat2Action
               </strong>{' '}
               · Ephemeral in-memory processing — no database storage
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-3 font-mono text-xs text-[#57534E] sm:justify-start dark:text-[#A8A29E]">
+            <div className="flex flex-wrap items-center justify-center gap-3 font-mono text-[13px] text-[#57534E] sm:justify-start dark:text-[#A8A29E]">
               <span>Updated Dec 2026</span>
               <span aria-hidden="true">·</span>
               <a
@@ -1785,7 +1793,7 @@ export default function App() {
           </div>
 
           <div className="flex flex-col items-center gap-2 sm:items-end">
-            <span className="text-[11px] font-semibold tracking-wide text-[#18181B] dark:text-[#F4F3EF]">
+            <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#18181B] dark:text-[#F4F3EF]">
               Quick Tools
             </span>
             <nav
@@ -1896,13 +1904,13 @@ export default function App() {
       >
         <h2
           id="reset-workspace-title"
-          className="text-base font-bold text-[#18181B] dark:text-[#F4F3EF]"
+          className="text-lg font-bold text-[#18181B] dark:text-[#F4F3EF]"
         >
           Clear current workspace?
         </h2>
         <p
           id="reset-workspace-desc"
-          className="mt-1.5 text-xs leading-relaxed text-[#57534E] dark:text-[#A8A29E]"
+          className="mt-1.5 text-[15px] leading-relaxed text-[#57534E] dark:text-[#A8A29E]"
         >
           This will remove your current input and extracted summary.
         </p>
@@ -1910,14 +1918,14 @@ export default function App() {
           <button
             type="button"
             onClick={() => setIsResetConfirmOpen(false)}
-            className="inline-flex min-h-[36px] cursor-pointer items-center justify-center rounded-[8px] border border-[#E4E2DD] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-semibold text-[#18181B] transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#272522] dark:text-[#F4F3EF] dark:hover:bg-[#2E2C29]"
+            className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-[8px] border border-[#E4E2DD] bg-[#FFFFFF] px-3.5 py-1.5 text-sm font-semibold text-[#18181B] transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#272522] dark:text-[#F4F3EF] dark:hover:bg-[#2E2C29]"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={handleResetWorkspace}
-            className="inline-flex min-h-[36px] cursor-pointer items-center justify-center rounded-[8px] bg-[#B91C1C] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#991B1B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B91C1C]"
+            className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-[8px] bg-[#B91C1C] px-3.5 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-[#991B1B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B91C1C]"
           >
             Yes, Clear All
           </button>
@@ -1929,7 +1937,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="no-print fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 z-50 mx-auto flex max-w-lg items-center justify-between gap-3 rounded-lg border border-[#2E2C29] bg-[#1E1D1B] px-4 py-3 text-xs font-medium text-[#F4F3EF] shadow-[0_4px_16px_rgba(24,24,27,0.16)] md:bottom-6"
+          className="no-print fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 z-50 mx-auto flex max-w-lg items-center justify-between gap-3 rounded-lg border border-[#2E2C29] bg-[#1E1D1B] px-4 py-3 text-sm font-medium text-[#F4F3EF] shadow-[0_4px_16px_rgba(24,24,27,0.16)] md:bottom-6"
         >
           <div className="flex min-w-0 items-center gap-2.5">
             <Info className="h-4 w-4 shrink-0 text-[#22C55E]" aria-hidden="true" />
@@ -1948,7 +1956,7 @@ export default function App() {
                   setNavToast(null);
                   undoFn?.();
                 }}
-                className="cursor-pointer rounded-md border border-[#22C55E]/40 bg-[#15803D]/30 px-2.5 py-1 text-[11px] font-semibold text-[#22C55E] whitespace-nowrap transition-colors hover:bg-[#15803D]/50"
+                className="cursor-pointer rounded-md border border-[#22C55E]/40 bg-[#15803D]/30 px-2.5 py-1 text-[13px] font-semibold text-[#22C55E] whitespace-nowrap transition-colors hover:bg-[#15803D]/50"
               >
                 {navToast.undoLabel || 'Undo'}
               </button>

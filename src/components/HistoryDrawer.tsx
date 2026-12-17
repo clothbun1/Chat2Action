@@ -65,14 +65,14 @@ export function HistoryDrawer({
           </span>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-sm font-bold text-[#18181B] dark:text-[#F4F3EF]">
+              <h2 className="text-base font-bold text-[#18181B] dark:text-[#F4F3EF]">
                 Recent History
               </h2>
-              <span className="rounded-md border border-[#E4E2DD] bg-[#FAF9F6] px-1.5 py-0.5 font-mono text-[11px] font-semibold text-[#57534E] tabular-nums dark:border-[#2E2C29] dark:bg-[#272522] dark:text-[#A8A29E]">
+              <span className="rounded-md border border-[#E4E2DD] bg-[#FAF9F6] px-2 py-0.5 font-mono text-[13px] font-semibold text-[#57534E] tabular-nums dark:border-[#2E2C29] dark:bg-[#272522] dark:text-[#A8A29E]">
                 {entries.length}/5
               </span>
             </div>
-            <p className="text-[11px] text-[#57534E] dark:text-[#A8A29E]">
+            <p className="text-[13px] text-[#57534E] dark:text-[#A8A29E]">
               Reload past results instantly with zero API usage
             </p>
           </div>
@@ -89,8 +89,8 @@ export function HistoryDrawer({
       </div>
 
       <div className="border-b border-[#E4E2DD] bg-[#FAF9F6] px-5 py-3 dark:border-[#2E2C29] dark:bg-[#141413]">
-        <p className="flex items-start gap-2 text-xs leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
-          <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+        <p className="flex items-start gap-2 text-sm leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
+          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
           <span>Stored locally in your browser only — never uploaded to any server.</span>
         </p>
       </div>
@@ -101,7 +101,7 @@ export function HistoryDrawer({
             <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-[#E4E2DD] bg-white text-[#57534E] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E]">
               <Clock className="h-5 w-5" aria-hidden="true" />
             </span>
-            <p className="max-w-xs text-xs leading-relaxed font-medium text-[#57534E] dark:text-[#A8A29E]">
+            <p className="max-w-xs text-[15px] leading-relaxed font-medium text-[#57534E] dark:text-[#A8A29E]">
               No recent extractions yet. Your last 5 chats will appear here automatically.
             </p>
           </div>
@@ -125,24 +125,24 @@ export function HistoryDrawer({
                   >
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <span
-                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${getModeTagClasses(
+                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[13px] font-semibold ${getModeTagClasses(
                           entry.mode,
                         )}`}
                       >
-                        <SourceIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <SourceIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                         <span>{entry.mode}</span>
                       </span>
-                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#15803D] opacity-0 transition-opacity group-hover:opacity-100 dark:text-[#22C55E]">
-                        <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1 text-[13px] font-medium text-[#15803D] opacity-0 transition-opacity group-hover:opacity-100 dark:text-[#22C55E]">
+                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Reload</span>
                       </span>
                     </div>
 
-                    <p className="truncate text-sm font-semibold text-[#18181B] dark:text-[#F4F3EF]">
+                    <p className="truncate text-[15px] font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                       {entry.previewTitle}
                     </p>
 
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[13px]">
                       <span className="font-mono text-[#57534E] tabular-nums dark:text-[#A8A29E]">
                         {entry.createdAt}
                       </span>

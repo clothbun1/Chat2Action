@@ -51,7 +51,7 @@ export function PrivacyShieldBadge({ align = 'center' }: PrivacyShieldBadgeProps
         onClick={() => setIsPinnedOpen((prev) => !prev)}
         onFocus={() => setIsHovered(true)}
         onBlur={() => setIsHovered(false)}
-        className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E4E2DD] bg-white px-3 py-1 text-xs font-medium text-[#57534E] shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors hover:border-[#15803D]/50 hover:text-[#18181B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]"
+        className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E4E2DD] bg-white px-3 py-1 text-[13px] font-medium text-[#57534E] shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors hover:border-[#15803D]/50 hover:text-[#18181B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]"
       >
         <Lock className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
         <span className="whitespace-nowrap">100% Ephemeral — Zero Chats Stored on Server</span>
@@ -61,7 +61,7 @@ export function PrivacyShieldBadge({ align = 'center' }: PrivacyShieldBadgeProps
         <div
           id={popoverId}
           role="tooltip"
-          className={`absolute top-full z-40 mt-2 w-[min(90vw,21rem)] rounded-[10px] border border-[#E4E2DD] bg-white p-3.5 text-left shadow-[0_2px_8px_rgba(24,24,27,0.08)] dark:border-[#2E2C29] dark:bg-[#1E1D1B] ${
+          className={`absolute top-full z-40 mt-2 w-[min(90vw,22rem)] rounded-[10px] border border-[#E4E2DD] bg-white p-3.5 text-left shadow-[0_2px_8px_rgba(24,24,27,0.08)] dark:border-[#2E2C29] dark:bg-[#1E1D1B] ${
             align === 'left' ? 'left-0' : 'left-1/2 -translate-x-1/2'
           }`}
         >
@@ -69,7 +69,7 @@ export function PrivacyShieldBadge({ align = 'center' }: PrivacyShieldBadgeProps
             <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] text-[#15803D] dark:border-[#2E2C29] dark:bg-[#272522] dark:text-[#22C55E]">
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
-            <p className="text-xs leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
+            <p className="text-[14px] leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
               Your chats and voice notes are handled transiently in memory via Google Gemini API and immediately discarded. Nothing is written to any database.
             </p>
           </div>

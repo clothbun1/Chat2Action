@@ -31,22 +31,22 @@ export function FaqSection() {
       <div>
         <h2
           id="faq-heading"
-          className="text-base font-bold tracking-tight text-[#18181B] dark:text-[#F4F3EF]"
+          className="text-lg font-bold tracking-tight text-[#18181B] dark:text-[#F4F3EF]"
         >
           Frequently asked questions
         </h2>
-        <p className="mt-0.5 text-xs text-[#57534E] dark:text-[#A8A29E]">
+        <p className="mt-1 text-[15px] leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
           Answers about voice notes, zero-server privacy, Hinglish &amp; ₹ splits, and exports.
         </p>
       </div>
 
-      <div className="mt-3 space-y-2">
+      <div className="mt-3.5 space-y-2.5">
         {FAQ_ITEMS.map((item) => (
           <details
             key={item.question}
             className="group rounded-[10px] border border-[#E4E2DD] bg-white shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
           >
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-[10px] px-4 py-3.5 text-left text-sm font-semibold text-[#18181B] transition-colors hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#F4F3EF] dark:hover:text-[#22C55E] [&::-webkit-details-marker]:hidden">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-[10px] px-4 py-3.5 text-left text-[15px] font-semibold text-[#18181B] transition-colors hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] sm:text-base dark:text-[#F4F3EF] dark:hover:text-[#22C55E] [&::-webkit-details-marker]:hidden">
               <span>{item.question}</span>
               <span
                 aria-hidden="true"
@@ -56,8 +56,8 @@ export function FaqSection() {
                 <span className="absolute h-3 w-[1.5px] rounded-full bg-current transition-all duration-200 group-open:rotate-90 group-open:opacity-0" />
               </span>
             </summary>
-            <div className="border-t border-[#E4E2DD]/70 px-4 pt-2.5 pb-3.5 dark:border-[#2E2C29]">
-              <p className="pr-4 text-xs leading-relaxed text-[#57534E] sm:text-sm dark:text-[#A8A29E]">
+            <div className="border-t border-[#E4E2DD]/70 px-4 pt-3 pb-4 dark:border-[#2E2C29]">
+              <p className="pr-2 text-[15px] leading-[1.6] text-[#57534E] sm:text-base dark:text-[#A8A29E]">
                 {item.answer}
               </p>
             </div>

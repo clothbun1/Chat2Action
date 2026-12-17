@@ -48,7 +48,7 @@ export function GroupVibeCard({ stats, onShowToast }: GroupVibeCardProps) {
       {/* Header Row */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="text-[11px] font-semibold tracking-wide text-[#A8A29E]">
+          <p className="text-[13px] font-semibold tracking-wide text-[#A8A29E]">
             Friends Gossip Recap · Roast &amp; Drama Meter
           </p>
           <h2 className="mt-0.5 text-lg font-bold tracking-tight text-white">
@@ -56,7 +56,7 @@ export function GroupVibeCard({ stats, onShowToast }: GroupVibeCardProps) {
           </h2>
         </div>
 
-        <div className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-md border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 font-mono text-xs font-bold text-amber-200 tabular-nums whitespace-nowrap">
+        <div className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-md border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 font-mono text-[13px] font-bold text-amber-200 tabular-nums whitespace-nowrap">
           <Flame className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-hidden="true" />
           <span>🔥 Drama Level: {score}/10</span>
         </div>
@@ -91,7 +91,7 @@ export function GroupVibeCard({ stats, onShowToast }: GroupVibeCardProps) {
           })}
         </div>
 
-        <p className="mt-3 text-sm leading-relaxed font-semibold text-white">
+        <p className="mt-3 text-[15px] sm:text-base leading-[1.6] font-semibold text-white">
           &ldquo;{stats.drama_verdict}&rdquo;
         </p>
       </div>
@@ -118,11 +118,11 @@ export function GroupVibeCard({ stats, onShowToast }: GroupVibeCardProps) {
               className={`flex flex-col justify-between rounded-lg border ${accentBorder} bg-[#141413] p-3.5`}
             >
               <div>
-                <p className={`text-xs font-bold ${titleColor}`}>{award.title}</p>
-                <p className="mt-1.5 text-sm font-extrabold tracking-tight text-white">
+                <p className={`text-[13px] font-bold ${titleColor}`}>{award.title}</p>
+                <p className="mt-1.5 text-[15px] sm:text-base font-extrabold tracking-tight text-white">
                   {award.winner || 'Mystery Member'}
                 </p>
-                <p className="mt-1 text-xs leading-relaxed text-[#A8A29E]">{award.reason}</p>
+                <p className="mt-1 text-[15px] leading-[1.55] text-[#A8A29E]">{award.reason}</p>
               </div>
             </article>
           );
@@ -131,7 +131,7 @@ export function GroupVibeCard({ stats, onShowToast }: GroupVibeCardProps) {
 
       {/* Footer: Viral Watermark + Share & Download Actions */}
       <div className="mt-5 flex flex-col gap-3 border-t border-[#2E2C29] pt-4 sm:flex-row sm:items-center sm:justify-between">
-        <p className="font-mono text-[11px] text-[#A8A29E]">
+        <p className="font-mono text-[13px] text-[#A8A29E]">
           Analyzed by Chat2Action · {brandHost}
         </p>
 
@@ -140,12 +140,12 @@ export function GroupVibeCard({ stats, onShowToast }: GroupVibeCardProps) {
             href={whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-[#15803D] px-4 py-2 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#166534] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg bg-[#15803D] px-4 py-2 text-sm font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#166534] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
           >
             <svg
               viewBox="0 0 24 24"
               fill="currentColor"
-              className="h-3.5 w-3.5 shrink-0"
+              className="h-4 w-4 shrink-0"
               aria-hidden="true"
             >
               <path d="M12.03 2C6.51 2 2.02 6.49 2.02 12c0 1.93.55 3.81 1.59 5.44L2 22l4.69-1.55A9.94 9.94 0 0012.03 22c5.52 0 10-4.49 10-10S17.55 2 12.03 2zm5.82 14.12c-.25.7-1.45 1.33-2.01 1.41-.51.08-1.15.11-1.86-.12-.44-.14-.99-.32-1.7-.63-2.99-1.29-4.94-4.32-5.09-4.52-.15-.2-1.21-1.61-1.21-3.07 0-1.46.77-2.18 1.04-2.48.27-.3.59-.38.79-.38h.57c.18 0 .43-.07.67.51.25.6.84 2.05.91 2.2.08.15.13.33.03.53-.1.2-.15.33-.3.5-.15.17-.31.38-.45.51-.15.15-.3.31-.13.61.17.3.77 1.27 1.65 2.05 1.14 1.01 2.1 1.33 2.4 1.48.3.15.48.13.66-.08.18-.2.75-.87.95-1.17.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.97.3.15.5.22.57.35.08.13.08.73-.17 1.43z" />
@@ -157,21 +157,21 @@ export function GroupVibeCard({ stats, onShowToast }: GroupVibeCardProps) {
             type="button"
             onClick={() => void handleDownloadPng()}
             disabled={isExportingPng}
-            className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#3F3F46] bg-[#272522] px-4 py-2 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:border-[#52525B] hover:bg-[#3F3F46] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-60"
+            className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#3F3F46] bg-[#272522] px-4 py-2 text-sm font-semibold text-white whitespace-nowrap transition-colors hover:border-[#52525B] hover:bg-[#3F3F46] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-60"
           >
             {isExportingPng ? (
               <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" aria-hidden="true" />
+                <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
                 <span>Rendering PNG...</span>
               </>
             ) : savedPng ? (
               <>
-                <Check className="h-3.5 w-3.5 shrink-0 text-[#22C55E]" aria-hidden="true" />
+                <Check className="h-4 w-4 shrink-0 text-[#22C55E]" aria-hidden="true" />
                 <span>Saved Story Card!</span>
               </>
             ) : (
               <>
-                <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Download Story Card (.png)</span>
               </>
             )}

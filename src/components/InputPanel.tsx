@@ -1004,7 +1004,7 @@ export function InputPanel({
   const totalImagesBytes = attachedImages.reduce((sum, img) => sum + img.size, 0);
 
   const keycapClass =
-    'inline-flex items-center rounded-[5px] border border-[#D6D3CD] border-b-2 bg-[#F4F3EF] px-1.5 py-0.5 font-mono text-[11px] leading-none font-medium text-[#44403C] shadow-[0_1px_0_rgba(0,0,0,0.06)] dark:border-[#3F3F46] dark:bg-[#272522] dark:text-[#E4E4E7]';
+    'inline-flex items-center rounded-[5px] border border-[#D6D3CD] border-b-2 bg-[#F4F3EF] px-1.5 py-0.5 font-mono text-xs leading-none font-medium text-[#44403C] shadow-[0_1px_0_rgba(0,0,0,0.06)] dark:border-[#3F3F46] dark:bg-[#272522] dark:text-[#E4E4E7]';
 
   return (
     <section
@@ -1028,10 +1028,10 @@ export function InputPanel({
           <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-[#E4E2DD] bg-white text-[#15803D] shadow-[0_1px_2px_rgba(24,24,27,0.04)] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#22C55E]">
             <ImageIcon className="h-6 w-6" />
           </div>
-          <p className="mt-3 text-sm font-bold text-[#18181B] dark:text-[#F4F3EF]">
+          <p className="mt-3 text-base font-bold text-[#18181B] dark:text-[#F4F3EF]">
             Drop up to 5 screenshots, a voice note, or exported chat (.txt / .zip)
           </p>
-          <p className="mt-1 text-xs text-[#57534E] dark:text-[#A8A29E]">
+          <p className="mt-1 text-[15px] text-[#57534E] dark:text-[#A8A29E]">
             Processed &amp; compressed locally in your browser — no microphone access needed
           </p>
         </div>
@@ -1056,14 +1056,14 @@ export function InputPanel({
                   title={description}
                   disabled={isLoading}
                   onClick={() => onContextHintChange(value)}
-                  className={`inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:opacity-50 ${
+                  className={`inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:opacity-50 ${
                     active
                       ? 'bg-white font-semibold text-[#18181B] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]'
                       : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
                   }`}
                 >
                   <Icon
-                    className={`h-3.5 w-3.5 shrink-0 ${
+                    className={`h-4 w-4 shrink-0 ${
                       active
                         ? 'text-[#15803D] dark:text-[#22C55E]'
                         : 'opacity-75'
@@ -1077,8 +1077,8 @@ export function InputPanel({
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-2.5 py-1 transition-colors duration-200 dark:border-[#2E2C29] dark:bg-[#141413]">
-            <Globe className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+          <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1 transition-colors duration-200 dark:border-[#2E2C29] dark:bg-[#141413]">
+            <Globe className="h-4 w-4 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
             <label htmlFor="dialect-select" className="sr-only">
               Language and dialect preset
             </label>
@@ -1087,7 +1087,7 @@ export function InputPanel({
               value={dialectPreset}
               disabled={isLoading}
               onChange={(e) => onDialectPresetChange(e.target.value as DialectPreset)}
-              className="cursor-pointer bg-transparent py-1 text-xs font-medium text-[#18181B] focus:outline-none dark:text-[#F4F3EF]"
+              className="cursor-pointer bg-transparent py-1 text-sm font-medium text-[#18181B] focus:outline-none dark:text-[#F4F3EF]"
             >
               {DIALECT_OPTIONS.map((opt) => (
                 <option
@@ -1106,7 +1106,7 @@ export function InputPanel({
             aria-pressed={includeNativeScript}
             disabled={isLoading}
             onClick={() => onIncludeNativeScriptChange(!includeNativeScript)}
-            className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:opacity-50 ${
+            className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:opacity-50 ${
               includeNativeScript
                 ? 'border-[#15803D]/40 bg-[#DCFCE7]/70 text-[#15803D] dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-[#22C55E]'
                 : 'border-[#E4E2DD] bg-white text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
@@ -1117,7 +1117,7 @@ export function InputPanel({
           </div>
         </div>
 
-        <p className="text-[11px] font-medium text-[#57534E] dark:text-[#A8A29E]">
+        <p className="text-[15px] leading-relaxed font-medium text-[#57534E] dark:text-[#A8A29E]">
           <span className="font-semibold text-[#15803D] dark:text-[#22C55E]">
             {activeModeMeta.label}:
           </span>{' '}
@@ -1141,13 +1141,13 @@ export function InputPanel({
               onModeChange('text');
               window.requestAnimationFrame(() => textareaRef.current?.focus({ preventScroll: true }));
             }}
-            className={`inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:opacity-50 ${
+            className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-md px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:opacity-50 ${
               mode !== 'audio'
                 ? 'bg-white font-semibold text-[#18181B] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]'
                 : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
             }`}
           >
-            <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Paste Chat</span>
           </button>
           <button
@@ -1162,13 +1162,13 @@ export function InputPanel({
                 btn?.focus({ preventScroll: true });
               });
             }}
-            className={`inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:opacity-50 ${
+            className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-md px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:opacity-50 ${
               mode === 'audio'
                 ? 'bg-white font-semibold text-[#18181B] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]'
                 : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
             }`}
           >
-            <FileAudio className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <FileAudio className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Upload Voice Note / Exported Chat</span>
           </button>
         </div>
@@ -1178,7 +1178,7 @@ export function InputPanel({
           aria-hidden="true"
           className="hidden items-end gap-1.5 pr-1 select-none md:flex"
         >
-          <span className="-rotate-2 text-xs font-medium tracking-tight text-[#57534E] italic dark:text-[#A8A29E]">
+          <span className="-rotate-2 text-[13px] font-medium tracking-tight text-[#57534E] italic dark:text-[#A8A29E]">
             Try pasting a screenshot (Ctrl+V)
           </span>
           <svg
@@ -1208,10 +1208,10 @@ export function InputPanel({
         {trimmedNotice && (
           <div
             role="status"
-            className="mb-2.5 flex items-start justify-between gap-2 rounded-lg border border-[#15803D]/25 bg-[#DCFCE7]/50 px-3 py-2 text-xs text-[#14532D] dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200"
+            className="mb-2.5 flex items-start justify-between gap-2 rounded-lg border border-[#15803D]/25 bg-[#DCFCE7]/50 px-3.5 py-2.5 text-sm text-[#14532D] dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200"
           >
             <div className="flex items-start gap-2">
-              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
               <p className="leading-relaxed font-medium">{trimmedNotice}</p>
             </div>
             <button
@@ -1220,7 +1220,7 @@ export function InputPanel({
               aria-label="Dismiss trim notice"
               className="shrink-0 cursor-pointer rounded p-0.5 text-[#15803D] hover:bg-[#DCFCE7] dark:text-emerald-300 dark:hover:bg-emerald-900/40"
             >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         )}
@@ -1231,7 +1231,7 @@ export function InputPanel({
         {feedbackNotice && (
           <div
             role="status"
-            className="pointer-events-none absolute top-3 right-3 z-10 rounded-md border border-[#15803D]/25 bg-[#DCFCE7]/90 px-2.5 py-1 text-[11px] font-semibold text-[#15803D] dark:border-emerald-800 dark:bg-emerald-950/90 dark:text-[#22C55E]"
+            className="pointer-events-none absolute top-3 right-3 z-10 rounded-md border border-[#15803D]/25 bg-[#DCFCE7]/90 px-2.5 py-1 text-[13px] font-semibold text-[#15803D] dark:border-emerald-800 dark:bg-emerald-950/90 dark:text-[#22C55E]"
           >
             {feedbackNotice}
           </div>
@@ -1250,13 +1250,13 @@ export function InputPanel({
           placeholder={activeModeMeta.placeholder}
           rows={6}
           disabled={isLoading}
-          className="w-full resize-y rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] p-4 text-sm leading-relaxed text-[#18181B] placeholder:text-[#A8A29E] transition-colors duration-200 focus:border-[#15803D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/15 disabled:opacity-60 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:placeholder:text-[#71717A] dark:focus:border-[#22C55E] dark:focus:bg-[#141413]"
+          className="w-full resize-y rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] p-4 text-[16px] leading-[1.6] text-[#18181B] placeholder:text-[#A8A29E] transition-colors duration-200 focus:border-[#15803D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/15 disabled:opacity-60 md:text-base dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:placeholder:text-[#71717A] dark:focus:border-[#22C55E] dark:focus:bg-[#141413]"
         />
 
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#57534E] dark:text-[#A8A29E]">
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[13px] text-[#57534E] dark:text-[#A8A29E]">
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <span
-              className={`font-mono tabular-nums ${
+              className={`font-mono text-[13px] tabular-nums ${
                 chatText.length > 12000 ? 'font-semibold text-red-600 dark:text-red-400' : ''
               }`}
             >
@@ -1267,9 +1267,9 @@ export function InputPanel({
                 type="button"
                 onClick={handleManualClean}
                 disabled={isLoading}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#15803D]/30 bg-[#DCFCE7]/50 px-2.5 py-0.5 text-[11px] font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7] disabled:opacity-50 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-[#22C55E] dark:hover:bg-emerald-950"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#15803D]/30 bg-[#DCFCE7]/50 px-2.5 py-0.5 text-[13px] font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7] disabled:opacity-50 dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-[#22C55E] dark:hover:bg-emerald-950"
               >
-                <Eraser className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <Eraser className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Clean Timestamps</span>
               </button>
             )}
@@ -1289,15 +1289,15 @@ export function InputPanel({
                   onDismissError();
                 }}
                 disabled={isLoading || isUnzipping}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium text-[#57534E] hover:bg-[#F4F1EA] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:bg-[#272522] dark:hover:text-[#F4F3EF]"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[13px] font-medium text-[#57534E] hover:bg-[#F4F1EA] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:bg-[#272522] dark:hover:text-[#F4F3EF]"
               >
-                <X className="h-3 w-3" aria-hidden="true" />
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Clear</span>
               </button>
             )}
           </div>
           <div className="hidden items-center gap-2 sm:flex">
-            <span className="inline-flex items-center gap-1 text-[11px] text-[#57534E] dark:text-[#A8A29E]">
+            <span className="inline-flex items-center gap-1.5 text-[13px] text-[#57534E] dark:text-[#A8A29E]">
               <span>Paste screenshot with</span>
               {isMac ? (
                 <kbd className={keycapClass}>⌘V</kbd>
@@ -1310,7 +1310,7 @@ export function InputPanel({
               )}
             </span>
             <span className="text-[#D6D3CE] dark:text-[#3F3F46]" aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-1 text-[11px] text-[#57534E] dark:text-[#A8A29E]">
+            <span className="inline-flex items-center gap-1.5 text-[13px] text-[#57534E] dark:text-[#A8A29E]">
               <kbd className={keycapClass}>{isMac ? '⌘↵' : 'Ctrl + Enter'}</kbd>
               <span>to extract</span>
             </span>
@@ -1382,30 +1382,30 @@ export function InputPanel({
             <div className="min-w-0">
               {isUnzipping ? (
                 <div role="status" className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-[#15803D] dark:text-[#22C55E]">
+                  <span className="text-sm font-semibold text-[#15803D] dark:text-[#22C55E]">
                     Unzipping WhatsApp export locally...
                   </span>
                 </div>
               ) : isConvertingAudio ? (
                 <div role="status" className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-[#15803D] dark:text-[#22C55E]">
+                  <span className="text-sm font-semibold text-[#15803D] dark:text-[#22C55E]">
                     Normalizing audio to 16kHz WAV locally...
                   </span>
                 </div>
               ) : isCompressingImage ? (
                 <div role="status" className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-[#15803D] dark:text-[#22C55E]">
+                  <span className="text-sm font-semibold text-[#15803D] dark:text-[#22C55E]">
                     Compressing screenshot(s) locally...
                   </span>
                 </div>
               ) : attachedImages.length > 0 ? (
                 <div className="space-y-1">
-                  <p className="truncate text-xs font-semibold text-[#18181B] dark:text-[#F4F3EF]">
+                  <p className="truncate text-sm font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                     {attachedImages.length === 1
                       ? attachedImages[0].name
                       : `${attachedImages.length} / ${MAX_ATTACHED_IMAGES} Screenshots attached`}
                   </p>
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#57534E] dark:text-[#A8A29E]">
+                  <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#57534E] dark:text-[#A8A29E]">
                     <span className="font-mono font-semibold text-[#15803D] dark:text-[#22C55E]">
                       {attachedImages.length === 1
                         ? attachedImages[0].formatLabel
@@ -1419,24 +1419,24 @@ export function InputPanel({
                 </div>
               ) : selectedAudio ? (
                 <div className="space-y-1">
-                  <p className="truncate text-xs font-semibold text-[#18181B] dark:text-[#F4F3EF]">
+                  <p className="truncate text-sm font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                     {selectedAudio.name}
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center rounded-md border border-[#15803D]/30 bg-white px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wide text-[#15803D] whitespace-nowrap dark:border-emerald-800 dark:bg-[#1E1D1B] dark:text-[#22C55E]">
+                    <span className="inline-flex items-center rounded-md border border-[#15803D]/30 bg-white px-2 py-0.5 font-mono text-xs font-semibold tracking-wide text-[#15803D] whitespace-nowrap dark:border-emerald-800 dark:bg-[#1E1D1B] dark:text-[#22C55E]">
                       {selectedAudio.formatLabel}
                     </span>
-                    <span className="font-mono text-[11px] text-[#57534E] tabular-nums dark:text-[#A8A29E]">
+                    <span className="font-mono text-[13px] text-[#57534E] tabular-nums dark:text-[#A8A29E]">
                       {formatFileSize(selectedAudio.size)}
                     </span>
                   </div>
                 </div>
               ) : parsedExport ? (
                 <div className="space-y-0.5">
-                  <p className="truncate font-mono text-xs font-semibold text-[#18181B] tabular-nums dark:text-[#F4F3EF]">
+                  <p className="truncate font-mono text-[13px] font-semibold text-[#18181B] tabular-nums dark:text-[#F4F3EF]">
                     {parsedExport.fileName} • {formatFileSize(parsedExport.fileSizeBytes ?? parsedExport.totalRawChars)} • {parsedExport.totalRawLines.toLocaleString()} lines
                   </p>
-                  <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-[#57534E] tabular-nums dark:text-[#A8A29E]">
+                  <div className="flex flex-wrap items-center gap-1.5 font-mono text-[13px] text-[#57534E] tabular-nums dark:text-[#A8A29E]">
                     <span className="font-semibold text-[#15803D] dark:text-[#22C55E]">
                       {parsedExport.source === 'zip' ? 'ZIP → TXT' : 'UTF-8 TXT'}
                     </span>
@@ -1454,7 +1454,7 @@ export function InputPanel({
                 </div>
               ) : (
                 <div>
-                  <p className="text-xs font-semibold text-[#18181B] dark:text-[#F4F3EF]">
+                  <p className="text-sm font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                     Drop a WhatsApp voice note (.opus, .m4a) or exported chat (.txt, .zip) — Paste screenshot with{' '}
                     {isMac ? (
                       <kbd className={keycapClass}>⌘V</kbd>
@@ -1466,7 +1466,7 @@ export function InputPanel({
                       </>
                     )}
                   </p>
-                  <p className="mt-0.5 font-mono text-[11px] text-[#57534E] tabular-nums dark:text-[#A8A29E]">
+                  <p className="mt-1 font-mono text-[13px] text-[#57534E] tabular-nums dark:text-[#A8A29E]">
                     PNG/JPG/WebP (up to 5) • .opus • .ogg • .m4a • .mp3 • .wav • .txt • .zip
                   </p>
                 </div>
@@ -1481,7 +1481,7 @@ export function InputPanel({
                   type="button"
                   onClick={() => textareaRef.current?.focus()}
                   disabled={isLoading}
-                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-lg border border-[#15803D]/35 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7]/50 dark:border-emerald-800 dark:bg-[#1E1D1B] dark:text-[#22C55E]"
+                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-lg border border-[#15803D]/35 bg-white px-3 py-1.5 text-sm font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7]/50 dark:border-emerald-800 dark:bg-[#1E1D1B] dark:text-[#22C55E]"
                 >
                   <span>Preview / Edit</span>
                 </button>
@@ -1495,7 +1495,7 @@ export function InputPanel({
                   }}
                   disabled={isLoading}
                   aria-label="Remove attached chat file"
-                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-lg border border-[#E4E2DD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#57534E] transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E] dark:hover:text-red-400"
+                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 text-sm font-medium text-[#57534E] transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E] dark:hover:text-red-400"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Remove</span>
@@ -1507,7 +1507,7 @@ export function InputPanel({
               <button
                 type="button"
                 onClick={() => onModeChange('image')}
-                className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#15803D]/35 bg-white px-3 py-1.5 text-xs font-semibold text-[#15803D] whitespace-nowrap hover:bg-[#DCFCE7]/50 dark:border-emerald-800 dark:bg-[#1E1D1B] dark:text-[#22C55E]"
+                className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#15803D]/35 bg-white px-3.5 py-1.5 text-sm font-semibold text-[#15803D] whitespace-nowrap hover:bg-[#DCFCE7]/50 dark:border-emerald-800 dark:bg-[#1E1D1B] dark:text-[#22C55E]"
               >
                 <span>Use {attachedImages.length > 1 ? 'Screenshots' : 'Screenshot'}</span>
               </button>
@@ -1519,7 +1519,7 @@ export function InputPanel({
                   <button
                     type="button"
                     onClick={() => onModeChange('audio')}
-                    className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#15803D]/35 bg-white px-3 py-1.5 text-xs font-semibold text-[#15803D] whitespace-nowrap hover:bg-[#DCFCE7]/50 dark:border-emerald-800 dark:bg-[#1E1D1B] dark:text-[#22C55E]"
+                    className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#15803D]/35 bg-white px-3.5 py-1.5 text-sm font-semibold text-[#15803D] whitespace-nowrap hover:bg-[#DCFCE7]/50 dark:border-emerald-800 dark:bg-[#1E1D1B] dark:text-[#22C55E]"
                   >
                     <span>Use Audio</span>
                   </button>
@@ -1529,7 +1529,7 @@ export function InputPanel({
                   onClick={removeAudio}
                   disabled={isLoading || isConvertingAudio}
                   aria-label="Remove attached audio"
-                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-lg border border-[#E4E2DD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#57534E] whitespace-nowrap transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E] dark:hover:text-red-400"
+                  className="inline-flex min-h-[38px] cursor-pointer items-center gap-1 rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 text-sm font-medium text-[#57534E] whitespace-nowrap transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-700 dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E] dark:hover:text-red-400"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Remove</span>
@@ -1542,9 +1542,9 @@ export function InputPanel({
               type="button"
               disabled={isLoading || isUnzipping || isConvertingAudio || isCompressingImage}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#15803D]/30 bg-white px-3.5 py-1.5 text-xs font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7]/50 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-emerald-800 dark:bg-[#1E1D1B] dark:text-[#22C55E] dark:hover:bg-emerald-950/60"
+              className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#15803D]/30 bg-white px-3.5 py-1.5 text-sm font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7]/50 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-emerald-800 dark:bg-[#1E1D1B] dark:text-[#22C55E] dark:hover:bg-emerald-950/60"
             >
-              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+              <Upload className="h-4 w-4" aria-hidden="true" />
               <span>Upload Screenshots / Voice / Chat</span>
             </button>
           </div>
@@ -1554,9 +1554,9 @@ export function InputPanel({
         {parsedExport && sliceOptions && activeSliceMeta && (
           <div className="mt-3 space-y-2.5 border-t border-[#E4E2DD]/70 pt-3 dark:border-[#2E2C29]">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#18181B] dark:text-[#F4F3EF]">
+              <div className="flex items-center gap-1.5 text-sm font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                 <Clock
-                  className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]"
+                  className="h-4 w-4 shrink-0 text-[#15803D] dark:text-[#22C55E]"
                   aria-hidden="true"
                 />
                 <span>Smart Time-Range Slicer</span>
@@ -1584,7 +1584,7 @@ export function InputPanel({
                           ? 'No WhatsApp timestamps detected in this file'
                           : `Slice to ${opt.label} (${opt.result.selectedMessageCount} msgs)`
                       }
-                      className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:cursor-not-allowed disabled:opacity-45 ${
+                      className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-md px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:cursor-not-allowed disabled:opacity-45 ${
                         isActive
                           ? 'bg-[#15803D] font-semibold text-white dark:bg-[#22C55E] dark:text-[#09090B]'
                           : 'text-[#57534E] hover:bg-[#FAF9F6] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:bg-[#272522] dark:hover:text-[#F4F3EF]'
@@ -1592,7 +1592,7 @@ export function InputPanel({
                     >
                       <span>{opt.label}</span>
                       <span
-                        className={`font-mono text-[11px] tabular-nums ${
+                        className={`font-mono text-[13px] tabular-nums ${
                           isActive
                             ? 'text-white/90 dark:text-[#09090B]/85'
                             : 'text-[#57534E]/80 dark:text-[#A8A29E]/80'
@@ -1606,14 +1606,14 @@ export function InputPanel({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#57534E] tabular-nums dark:text-[#A8A29E]">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[#57534E] tabular-nums dark:text-[#A8A29E]">
               <span className="font-medium text-[#18181B] dark:text-[#F4F3EF]">
                 {activeSliceMeta.selectedMessageCount.toLocaleString()} messages loaded
               </span>
               {activeSliceMeta.windowStartMs !== null && activeSliceMeta.windowEndMs !== null && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span>
+                  <span className="font-mono">
                     {formatShortDateSpan(activeSliceMeta.windowStartMs, activeSliceMeta.windowEndMs)}
                   </span>
                 </>
@@ -1625,7 +1625,7 @@ export function InputPanel({
               {activeSliceMeta.estimatedTokensSavedPct > 0 && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="font-semibold text-[#15803D] dark:text-[#22C55E]">
+                  <span className="font-mono font-semibold text-[#15803D] dark:text-[#22C55E]">
                     ~{activeSliceMeta.estimatedTokensSavedPct}% tokens saved
                   </span>
                 </>
@@ -1646,7 +1646,7 @@ export function InputPanel({
         {attachedImages.length > 0 && (
           <div className="mt-3 space-y-2.5 border-t border-[#E4E2DD]/70 pt-3 dark:border-[#2E2C29]">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[11px] font-medium text-[#57534E] dark:text-[#A8A29E]">
+              <p className="text-[13px] font-medium text-[#57534E] dark:text-[#A8A29E]">
                 <span className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                   Reading sequence (#1 → #{attachedImages.length}):
                 </span>{' '}
@@ -1670,9 +1670,9 @@ export function InputPanel({
                     }
                     addMoreImageInputRef.current?.click();
                   }}
-                  className="inline-flex min-h-[30px] cursor-pointer items-center gap-1 rounded-md border border-[#15803D]/35 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7]/50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-800 dark:bg-[#1E1D1B] dark:text-[#22C55E] dark:hover:bg-emerald-950/60"
+                  className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-md border border-[#15803D]/35 bg-white px-3 py-1 text-[13px] font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7]/50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-800 dark:bg-[#1E1D1B] dark:text-[#22C55E] dark:hover:bg-emerald-950/60"
                 >
-                  <Plus className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>
                     Add More ({attachedImages.length}/{MAX_ATTACHED_IMAGES})
                   </span>
@@ -1682,7 +1682,7 @@ export function InputPanel({
                   type="button"
                   disabled={isLoading || isCompressingImage}
                   onClick={clearAllImages}
-                  className="cursor-pointer rounded-md px-2 py-1 text-[11px] font-semibold text-[#57534E] underline-offset-2 transition-colors hover:text-red-700 hover:underline disabled:opacity-50 dark:text-[#A8A29E] dark:hover:text-red-400"
+                  className="cursor-pointer rounded-md px-2 py-1 text-[13px] font-semibold text-[#57534E] underline-offset-2 transition-colors hover:text-red-700 hover:underline disabled:opacity-50 dark:text-[#A8A29E] dark:hover:text-red-400"
                 >
                   Clear All
                 </button>
@@ -1726,7 +1726,7 @@ export function InputPanel({
                       referrerPolicy="no-referrer"
                       className="h-full w-full object-cover object-top"
                     />
-                    <span className="absolute top-1.5 left-1.5 inline-flex items-center rounded-md bg-[#18181B]/85 px-1.5 py-0.5 font-mono text-[10px] font-bold text-white backdrop-blur-xs">
+                    <span className="absolute top-1.5 left-1.5 inline-flex items-center rounded-md bg-[#18181B]/85 px-1.5 py-0.5 font-mono text-xs font-bold text-white backdrop-blur-xs">
                       #{idx + 1}
                     </span>
                     <button
@@ -1744,10 +1744,10 @@ export function InputPanel({
                   {/* Compact Meta + Left/Right Reorder Controls */}
                   <div className="flex flex-1 flex-col justify-between gap-1.5 p-2">
                     <div className="min-w-0">
-                      <p className="truncate text-[11px] font-semibold text-[#18181B] dark:text-[#F4F3EF]">
+                      <p className="truncate text-[13px] font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                         {img.name}
                       </p>
-                      <p className="font-mono text-[10px] text-[#57534E] tabular-nums dark:text-[#A8A29E]">
+                      <p className="font-mono text-xs text-[#57534E] tabular-nums dark:text-[#A8A29E]">
                         {formatFileSize(img.size)}
                       </p>
                     </div>
@@ -1787,7 +1787,7 @@ export function InputPanel({
         {selectedAudio && (
           <div className="mt-3 border-t border-[#E4E2DD]/70 pt-3 dark:border-[#2E2C29]">
             {previewError ? (
-              <div className="flex items-center gap-2 rounded-lg border border-[#E4E2DD] bg-white px-3 py-2 text-xs font-medium text-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#22C55E]">
+              <div className="flex items-center gap-2 rounded-lg border border-[#E4E2DD] bg-white px-3 py-2 text-sm font-medium text-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#22C55E]">
                 <FileAudio className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>WhatsApp Opus/M4A voice note attached — ready for Gemini extraction</span>
               </div>
@@ -1804,7 +1804,7 @@ export function InputPanel({
         )}
 
         {zipMediaHint && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#15803D]/25 bg-white px-3 py-1.5 text-[11px] text-[#15803D] dark:border-emerald-900/50 dark:bg-[#1E1D1B] dark:text-[#22C55E]">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#15803D]/25 bg-white px-3.5 py-2 text-[13px] text-[#15803D] dark:border-emerald-900/50 dark:bg-[#1E1D1B] dark:text-[#22C55E]">
             <span className="inline-flex items-center gap-1.5 font-medium">
               <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Tip: For fastest results, choose &lsquo;Without Media&rsquo; when exporting from WhatsApp.</span>
@@ -1815,7 +1815,7 @@ export function InputPanel({
               aria-label="Dismiss export tip"
               className="shrink-0 cursor-pointer rounded p-0.5 hover:bg-[#DCFCE7]/50 dark:hover:bg-emerald-950/50"
             >
-              <X className="h-3 w-3" aria-hidden="true" />
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         )}
@@ -1827,12 +1827,12 @@ export function InputPanel({
             aria-expanded={showVoiceHelp}
             aria-controls="whatsapp-voice-guide"
             onClick={() => setShowVoiceHelp((prev) => !prev)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg py-1 text-xs font-medium text-[#57534E] transition-colors hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#A8A29E] dark:hover:text-[#22C55E]"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg py-1 text-sm font-medium text-[#57534E] transition-colors hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#A8A29E] dark:hover:text-[#22C55E]"
           >
-            <HelpCircle className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+            <HelpCircle className="h-4 w-4 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
             <span>Need help? How to upload a screenshot, voice note, or chat</span>
             <ChevronDown
-              className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${
+              className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
                 showVoiceHelp ? 'rotate-180' : ''
               }`}
               aria-hidden="true"
@@ -1842,48 +1842,48 @@ export function InputPanel({
           {showVoiceHelp && (
             <div
               id="whatsapp-voice-guide"
-              className="mt-2.5 rounded-lg border border-[#E4E2DD] bg-white p-3.5 text-xs transition-all dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
+              className="mt-2.5 rounded-lg border border-[#E4E2DD] bg-white p-4 text-[15px] transition-all dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
             >
-              <ol className="space-y-2 border-b border-[#E4E2DD]/70 pb-3 text-[12px] leading-relaxed text-[#57534E] dark:border-[#2E2C29] dark:text-[#A8A29E]">
+              <ol className="space-y-2.5 border-b border-[#E4E2DD]/70 pb-3.5 text-[15px] leading-[1.6] text-[#57534E] dark:border-[#2E2C29] dark:text-[#A8A29E]">
                 <li className="flex items-start gap-2.5">
-                  <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#DCFCE7] text-[11px] font-bold text-[#15803D] dark:bg-emerald-950 dark:text-[#22C55E]">
+                  <span className="mt-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#DCFCE7] font-mono text-[13px] font-bold text-[#15803D] dark:bg-emerald-950 dark:text-[#22C55E]">
                     1
                   </span>
                   <span>
                     <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">Multi-Screenshots (Up to 5):</strong>{' '}
-                    Press <code className="rounded bg-[#FAF9F6] px-1 py-0.5 font-mono text-[11px] text-[#15803D] dark:bg-[#141413] dark:text-[#22C55E]">Ctrl+V</code> / <code className="rounded bg-[#FAF9F6] px-1 py-0.5 font-mono text-[11px] text-[#15803D] dark:bg-[#141413] dark:text-[#22C55E]">Cmd+V</code> repeatedly or upload 1–5 sequential chat screens, multi-page kacha bills, wedding invites, or PNR tickets.
+                    Press <code className="rounded bg-[#FAF9F6] px-1.5 py-0.5 font-mono text-[13px] text-[#15803D] dark:bg-[#141413] dark:text-[#22C55E]">Ctrl+V</code> / <code className="rounded bg-[#FAF9F6] px-1.5 py-0.5 font-mono text-[13px] text-[#15803D] dark:bg-[#141413] dark:text-[#22C55E]">Cmd+V</code> repeatedly or upload 1–5 sequential chat screens, multi-page kacha bills, wedding invites, or PNR tickets.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#DCFCE7] text-[11px] font-bold text-[#15803D] dark:bg-emerald-950 dark:text-[#22C55E]">
+                  <span className="mt-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#DCFCE7] font-mono text-[13px] font-bold text-[#15803D] dark:bg-emerald-950 dark:text-[#22C55E]">
                     2
                   </span>
                   <span>
                     <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">Voice Note:</strong>{' '}
                     Long-press voice note &rarr; Share &rarr; Save to Files (
-                    <code className="rounded bg-[#FAF9F6] px-1 py-0.5 font-mono text-[11px] text-[#15803D] dark:bg-[#141413] dark:text-[#22C55E]">.opus</code>
+                    <code className="rounded bg-[#FAF9F6] px-1.5 py-0.5 font-mono text-[13px] text-[#15803D] dark:bg-[#141413] dark:text-[#22C55E]">.opus</code>
                     {' / '}
-                    <code className="rounded bg-[#FAF9F6] px-1 py-0.5 font-mono text-[11px] text-[#15803D] dark:bg-[#141413] dark:text-[#22C55E]">.m4a</code>
+                    <code className="rounded bg-[#FAF9F6] px-1.5 py-0.5 font-mono text-[13px] text-[#15803D] dark:bg-[#141413] dark:text-[#22C55E]">.m4a</code>
                     ).
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#DCFCE7] text-[11px] font-bold text-[#15803D] dark:bg-emerald-950 dark:text-[#22C55E]">
+                  <span className="mt-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#DCFCE7] font-mono text-[13px] font-bold text-[#15803D] dark:bg-emerald-950 dark:text-[#22C55E]">
                     3
                   </span>
                   <span>
                     <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">Exported Chat:</strong>{' '}
                     Open Chat &rarr; Tap Name &rarr; 3 Dots (<code className="font-mono">···</code>) &rarr; Export Chat &rarr; Without Media (
-                    <code className="rounded bg-[#FAF9F6] px-1 py-0.5 font-mono text-[11px] text-[#15803D] dark:bg-[#141413] dark:text-[#22C55E]">.txt</code>
+                    <code className="rounded bg-[#FAF9F6] px-1.5 py-0.5 font-mono text-[13px] text-[#15803D] dark:bg-[#141413] dark:text-[#22C55E]">.txt</code>
                     {' / '}
-                    <code className="rounded bg-[#FAF9F6] px-1 py-0.5 font-mono text-[11px] text-[#15803D] dark:bg-[#141413] dark:text-[#22C55E]">.zip</code>
+                    <code className="rounded bg-[#FAF9F6] px-1.5 py-0.5 font-mono text-[13px] text-[#15803D] dark:bg-[#141413] dark:text-[#22C55E]">.zip</code>
                     ).
                   </span>
                 </li>
               </ol>
 
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 pb-2">
-                <p className="text-[11px] font-semibold text-[#18181B] dark:text-[#F4F3EF]">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pb-2">
+                <p className="text-[13px] font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                   Device steps for voice notes
                 </p>
 
@@ -1897,7 +1897,7 @@ export function InputPanel({
                     role="tab"
                     aria-selected={helpPlatform === 'android'}
                     onClick={() => setHelpPlatform('android')}
-                    className={`cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                    className={`cursor-pointer rounded-md px-3 py-1 text-[13px] font-semibold whitespace-nowrap transition-colors ${
                       helpPlatform === 'android'
                         ? 'bg-white text-[#15803D] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#1E1D1B] dark:text-[#22C55E]'
                         : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
@@ -1910,7 +1910,7 @@ export function InputPanel({
                     role="tab"
                     aria-selected={helpPlatform === 'ios'}
                     onClick={() => setHelpPlatform('ios')}
-                    className={`cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                    className={`cursor-pointer rounded-md px-3 py-1 text-[13px] font-semibold whitespace-nowrap transition-colors ${
                       helpPlatform === 'ios'
                         ? 'bg-white text-[#15803D] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#1E1D1B] dark:text-[#22C55E]'
                         : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
@@ -1922,16 +1922,16 @@ export function InputPanel({
               </div>
 
               {helpPlatform === 'android' ? (
-                <p className="text-[11px] leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
-                  Long-press voice note &rarr; tap the <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">Share icon</strong> (three connected dots) &rarr; save to <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">Files / Downloads</strong>, then select that <code className="font-mono">.opus</code> or <code className="font-mono">.ogg</code> file above.
+                <p className="text-[15px] leading-[1.6] text-[#57534E] dark:text-[#A8A29E]">
+                  Long-press voice note &rarr; tap the <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">Share icon</strong> (three connected dots) &rarr; save to <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">Files / Downloads</strong>, then select that <code className="font-mono text-[13px]">.opus</code> or <code className="font-mono text-[13px]">.ogg</code> file above.
                 </p>
               ) : (
-                <p className="text-[11px] leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
-                  Long-press voice note &rarr; tap <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">Forward</strong> &rarr; tap <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">Share</strong> (bottom-right) &rarr; <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">Save to Files</strong>, then pick the <code className="font-mono">.m4a</code> file above.
+                <p className="text-[15px] leading-[1.6] text-[#57534E] dark:text-[#A8A29E]">
+                  Long-press voice note &rarr; tap <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">Forward</strong> &rarr; tap <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">Share</strong> (bottom-right) &rarr; <strong className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">Save to Files</strong>, then pick the <code className="font-mono text-[13px]">.m4a</code> file above.
                 </p>
               )}
 
-              <p className="mt-2.5 border-t border-[#E4E2DD]/70 pt-2 text-[11px] italic text-[#57534E] dark:border-[#2E2C29] dark:text-[#A8A29E]">
+              <p className="mt-3 border-t border-[#E4E2DD]/70 pt-2.5 text-[15px] leading-[1.6] italic text-[#57534E] dark:border-[#2E2C29] dark:text-[#A8A29E]">
                 Tip: Using WhatsApp Web on a laptop? Click the down-arrow (⌄) on any voice message and select Download.
               </p>
             </div>
@@ -1941,7 +1941,7 @@ export function InputPanel({
 
       {/* Quick-Try Sample Chat Presets */}
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold text-[#57534E] dark:text-[#A8A29E]">
+        <span className="text-sm font-semibold text-[#57534E] dark:text-[#A8A29E]">
           Try a real Indian chat:
         </span>
         {MODE_SAMPLE_PRESETS.slice(0, 4).map((preset) => (
@@ -1950,7 +1950,7 @@ export function InputPanel({
             type="button"
             disabled={isLoading}
             onClick={() => applyQuickSample(preset.label, preset.text, preset.mode)}
-            className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1.5 text-xs font-medium text-[#18181B] whitespace-nowrap transition-colors hover:border-[#15803D]/40 hover:bg-[#DCFCE7]/40 hover:text-[#15803D] disabled:opacity-50 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:hover:border-emerald-800 dark:hover:text-[#22C55E]"
+            className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3.5 py-1.5 text-sm font-medium text-[#18181B] whitespace-nowrap transition-colors hover:border-[#15803D]/40 hover:bg-[#DCFCE7]/40 hover:text-[#15803D] disabled:opacity-50 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:hover:border-emerald-800 dark:hover:text-[#22C55E]"
           >
             <span>{preset.label}</span>
           </button>
@@ -1960,9 +1960,9 @@ export function InputPanel({
           type="button"
           disabled={isLoading}
           onClick={handleCycleMoreSamples}
-          className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border border-transparent px-2.5 py-1.5 text-xs font-medium text-[#57534E] whitespace-nowrap transition-colors hover:bg-[#FAF9F6] hover:text-[#18181B] disabled:opacity-50 dark:text-[#A8A29E] dark:hover:bg-[#272522] dark:hover:text-[#F4F3EF]"
+          className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-transparent px-3 py-1.5 text-sm font-medium text-[#57534E] whitespace-nowrap transition-colors hover:bg-[#FAF9F6] hover:text-[#18181B] disabled:opacity-50 dark:text-[#A8A29E] dark:hover:bg-[#272522] dark:hover:text-[#F4F3EF]"
         >
-          <Sparkles className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+          <Sparkles className="h-4 w-4 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
           <span>More Samples</span>
         </button>
       </div>
@@ -1971,7 +1971,7 @@ export function InputPanel({
       {errorMessage && (
         <div
           role="alert"
-          className={`mt-4 flex items-start justify-between gap-2.5 rounded-lg border px-3.5 py-2.5 text-xs ${
+          className={`mt-4 flex items-start justify-between gap-2.5 rounded-lg border px-4 py-3 text-[15px] ${
             errorTone === 'warning'
               ? 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200'
               : 'border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300'
@@ -1987,7 +1987,7 @@ export function InputPanel({
             aria-label="Dismiss notification"
             className="shrink-0 cursor-pointer rounded p-1 hover:bg-black/5 dark:hover:bg-white/10"
           >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       )}
@@ -2022,7 +2022,7 @@ export function InputPanel({
 
             <label
               htmlFor="pii-mask-toggle"
-              className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[#18181B] select-none dark:text-[#F4F3EF]"
+              className="flex cursor-pointer items-center gap-1.5 text-sm font-medium text-[#18181B] select-none dark:text-[#F4F3EF]"
             >
               <ShieldCheck
                 className={`h-4 w-4 shrink-0 ${
@@ -2041,8 +2041,8 @@ export function InputPanel({
               maskPiiEnabled ? (
                 hasDetectedPii ? (
                   <>
-                    <span className="inline-flex items-center gap-1.5 rounded-md border border-[#15803D]/25 bg-[#DCFCE7]/70 px-2 py-0.5 text-[11px] font-semibold text-[#15803D] tabular-nums dark:border-[#22C55E]/30 dark:bg-[#14532D]/40 dark:text-[#22C55E]">
-                      <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span className="inline-flex items-center gap-1.5 rounded-md border border-[#15803D]/25 bg-[#DCFCE7]/70 px-2.5 py-0.5 font-mono text-[13px] font-semibold text-[#15803D] tabular-nums dark:border-[#22C55E]/30 dark:bg-[#14532D]/40 dark:text-[#22C55E]">
+                      <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span>
                         {piiScan.totalMasked} sensitive{' '}
                         {piiScan.totalMasked === 1 ? 'item' : 'items'} masked before sending
@@ -2052,25 +2052,25 @@ export function InputPanel({
                       type="button"
                       onClick={() => setIsMaskPreviewOpen(true)}
                       disabled={isLoading}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-[#15803D] underline decoration-[#15803D]/50 underline-offset-2 transition-colors hover:text-[#166534] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#22C55E] dark:hover:text-[#86EFAC]"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[13px] font-semibold text-[#15803D] underline decoration-[#15803D]/50 underline-offset-2 transition-colors hover:text-[#166534] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#22C55E] dark:hover:text-[#86EFAC]"
                     >
-                      <Eye className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span>Preview masked text</span>
                     </button>
                   </>
                 ) : (
-                  <span className="text-[11px] font-medium text-[#15803D] dark:text-[#22C55E]">
+                  <span className="text-[13px] font-medium text-[#15803D] dark:text-[#22C55E]">
                     No phone numbers, accounts, or emails detected
                   </span>
                 )
               ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300">
-                  <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[13px] font-semibold text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>Masking off — raw text will be sent</span>
                 </span>
               )
             ) : (
-              <span className="text-[11px] text-[#57534E] dark:text-[#A8A29E]">
+              <span className="text-[13px] text-[#57534E] dark:text-[#A8A29E]">
                 Runs locally before sending
               </span>
             )}
@@ -2082,9 +2082,9 @@ export function InputPanel({
       <div className="mt-3.5 rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3.5 py-2.5 transition-colors duration-200 dark:border-[#2E2C29] dark:bg-[#141413]">
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#18181B] whitespace-nowrap dark:text-[#F4F3EF]">
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#18181B] whitespace-nowrap dark:text-[#F4F3EF]">
               <Languages
-                className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]"
+                className="h-4 w-4 shrink-0 text-[#15803D] dark:text-[#22C55E]"
                 aria-hidden="true"
               />
               <span>Output Language:</span>
@@ -2106,7 +2106,7 @@ export function InputPanel({
                     title={opt.hint}
                     disabled={isLoading}
                     onClick={() => onOutputLanguageChange(opt.value)}
-                    className={`inline-flex min-h-[32px] cursor-pointer items-center rounded-md px-2.5 py-1 text-xs leading-snug font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:opacity-50 ${
+                    className={`inline-flex min-h-[36px] cursor-pointer items-center rounded-md px-3.5 py-1.5 text-sm leading-snug font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:opacity-50 ${
                       isSelected
                         ? 'bg-[#DCFCE7]/80 font-semibold text-[#15803D] dark:bg-[#14532D]/50 dark:text-[#22C55E]'
                         : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
@@ -2127,9 +2127,9 @@ export function InputPanel({
                 type="button"
                 disabled={isLoading}
                 onClick={() => onReextractInLanguage(outputLanguage)}
-                className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center justify-center gap-1.5 self-start rounded-lg border border-[#15803D]/30 bg-[#DCFCE7]/60 px-3 py-1.5 text-xs leading-snug font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7] disabled:opacity-50 lg:self-auto dark:border-[#22C55E]/35 dark:bg-[#14532D]/40 dark:text-[#22C55E] dark:hover:bg-[#14532D]/70"
+                className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center justify-center gap-1.5 self-start rounded-lg border border-[#15803D]/30 bg-[#DCFCE7]/60 px-3.5 py-1.5 text-sm leading-snug font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7] disabled:opacity-50 lg:self-auto dark:border-[#22C55E]/35 dark:bg-[#14532D]/40 dark:text-[#22C55E] dark:hover:bg-[#14532D]/70"
               >
-                <RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>
                   Re-extract in{' '}
                   {OUTPUT_LANGUAGE_OPTIONS.find((o) => o.value === outputLanguage)?.label ??
@@ -2139,7 +2139,7 @@ export function InputPanel({
             )}
         </div>
 
-        <p className="mt-1.5 text-[11px] leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
+        <p className="mt-2 text-sm leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
           Supports voice notes &amp; chats in Hindi, Hinglish, Marathi, Tamil, Telugu, Bengali, Gujarati &amp; more.
         </p>
       </div>
@@ -2150,7 +2150,7 @@ export function InputPanel({
         type="button"
         onClick={onExtract}
         disabled={isLoading || isUnzipping || isConvertingAudio || isCompressingImage}
-        className="mt-4 inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#15803D] px-6 py-3 text-sm font-semibold text-white whitespace-nowrap shadow-[0_1px_2px_rgba(24,24,27,0.08)] transition-colors hover:bg-[#166534] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
+        className="mt-4 inline-flex min-h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#15803D] px-6 py-3 text-base font-semibold text-white whitespace-nowrap shadow-[0_1px_2px_rgba(24,24,27,0.08)] transition-colors hover:bg-[#166534] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
       >
         {isLoading ? (
           <>
@@ -2172,7 +2172,7 @@ export function InputPanel({
       </button>
 
       {/* Plain-English Trust Line */}
-      <p className="mt-2.5 text-center text-xs text-[#57534E] dark:text-[#A8A29E]">
+      <p className="mt-2.5 text-center text-sm text-[#57534E] dark:text-[#A8A29E]">
         No login required • Nothing saved on our servers • Works with Hinglish
       </p>
 
@@ -2188,11 +2188,11 @@ export function InputPanel({
               <Lock className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
-              <h3 className="text-xs font-bold text-[#18181B] dark:text-[#F4F3EF]">
+              <h3 className="text-sm font-bold text-[#18181B] dark:text-[#F4F3EF]">
                 Local Dev API Key Not Configured Yet
               </h3>
-              <p className="mt-0.5 text-[11px] leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
-                Add <code className="rounded bg-white/80 px-1 py-0.5 font-mono text-[10px] font-semibold dark:bg-[#1E1D1B]">GEMINI_API_KEY</code> in <code className="font-mono">.env</code>, or paste a temporary local dev key below:
+              <p className="mt-0.5 text-[13px] leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
+                Add <code className="rounded bg-white/80 px-1 py-0.5 font-mono text-xs font-semibold dark:bg-[#1E1D1B]">GEMINI_API_KEY</code> in <code className="font-mono">.env</code>, or paste a temporary local dev key below:
               </p>
 
               <form
@@ -2215,13 +2215,13 @@ export function InputPanel({
                   disabled={isLoading}
                   onChange={(e) => onTempApiKeyChange?.(e.target.value)}
                   placeholder="Paste Gemini API key (AIza...)"
-                  className="min-h-[38px] w-full flex-1 rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 font-mono text-xs text-[#18181B] placeholder:font-sans placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none focus:ring-2 focus:ring-[#15803D]/15 disabled:opacity-60 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:placeholder:text-[#71717A]"
+                  className="min-h-[40px] w-full flex-1 rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 font-mono text-sm text-[#18181B] placeholder:font-sans placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none focus:ring-2 focus:ring-[#15803D]/15 disabled:opacity-60 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:placeholder:text-[#71717A]"
                 />
                 <div className="flex shrink-0 items-center gap-2">
                   <button
                     type="submit"
                     disabled={isLoading || !tempApiKey.trim()}
-                    className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-lg bg-[#15803D] px-3.5 py-1.5 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-lg bg-[#15803D] px-3.5 py-1.5 text-sm font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Use Key &amp; Extract
                   </button>
@@ -2230,14 +2230,14 @@ export function InputPanel({
                       type="button"
                       disabled={isLoading}
                       onClick={() => onTempApiKeyChange?.('')}
-                      className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-lg border border-[#E4E2DD] bg-white px-2.5 py-1.5 text-xs font-medium text-[#57534E] transition-colors hover:bg-[#FAF9F6] disabled:opacity-50 dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E]"
+                      className="inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 text-sm font-medium text-[#57534E] transition-colors hover:bg-[#FAF9F6] disabled:opacity-50 dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E]"
                     >
                       Clear
                     </button>
                   )}
                 </div>
               </form>
-              <p className="mt-1.5 text-[10px] text-[#57534E] dark:text-[#A8A29E]">
+              <p className="mt-1.5 text-xs text-[#57534E] dark:text-[#A8A29E]">
                 Stored only in this local dev tab&apos;s sessionStorage and accepted only on localhost.
               </p>
             </div>
@@ -2260,11 +2260,11 @@ export function InputPanel({
             <div>
               <h2
                 id="masked-preview-title"
-                className="text-sm font-bold text-[#18181B] dark:text-[#F4F3EF]"
+                className="text-base font-bold text-[#18181B] dark:text-[#F4F3EF]"
               >
                 Preview Masked Text Sent to AI
               </h2>
-              <p className="text-[11px] text-[#57534E] dark:text-[#A8A29E]">
+              <p className="text-[13px] text-[#57534E] dark:text-[#A8A29E]">
                 Original phone numbers, bank/card numbers, and emails stay masked locally.
               </p>
             </div>
@@ -2280,7 +2280,7 @@ export function InputPanel({
         </div>
 
         <div className="space-y-3 p-5">
-          <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-[#57534E] tabular-nums dark:text-[#A8A29E]">
+          <div className="flex flex-wrap items-center gap-3 font-mono text-[13px] font-medium text-[#57534E] tabular-nums dark:text-[#A8A29E]">
             <span className="font-semibold text-[#15803D] dark:text-[#22C55E]">
               {piiScan.totalMasked} masked total
             </span>
@@ -2292,7 +2292,7 @@ export function InputPanel({
             <span>Emails: {piiScan.counts.emails}</span>
           </div>
 
-          <div className="max-h-72 overflow-y-auto rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words text-[#18181B] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]">
+          <div className="max-h-72 overflow-y-auto rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] p-4 font-mono text-[13px] leading-relaxed whitespace-pre-wrap break-words text-[#18181B] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]">
             {piiScan.maskedText
               .split(/(\[(?:PHONE|ACCOUNT|EMAIL)_MASKED\])/g)
               .map((segment, index) => {
@@ -2304,7 +2304,7 @@ export function InputPanel({
                   return (
                     <span
                       key={index}
-                      className="mx-0.5 inline-block rounded-md border border-[#15803D]/30 bg-[#DCFCE7]/80 px-1.5 py-0.5 text-[11px] font-bold text-[#15803D] dark:border-[#22C55E]/40 dark:bg-[#14532D]/60 dark:text-[#22C55E]"
+                      className="mx-0.5 inline-block rounded-md border border-[#15803D]/30 bg-[#DCFCE7]/80 px-1.5 py-0.5 text-xs font-bold text-[#15803D] dark:border-[#22C55E]/40 dark:bg-[#14532D]/60 dark:text-[#22C55E]"
                     >
                       {segment}
                     </span>
@@ -2319,7 +2319,7 @@ export function InputPanel({
           <button
             type="button"
             onClick={() => setIsMaskPreviewOpen(false)}
-            className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-lg border border-[#E4E2DD] bg-white px-4 py-2 text-xs font-semibold text-[#18181B] transition-colors hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
+            className="inline-flex min-h-[40px] cursor-pointer items-center justify-center rounded-lg border border-[#E4E2DD] bg-white px-4 py-2 text-sm font-semibold text-[#18181B] transition-colors hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
           >
             Close
           </button>
@@ -2330,9 +2330,9 @@ export function InputPanel({
               onExtract();
             }}
             disabled={isLoading}
-            className="inline-flex min-h-[38px] cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#15803D] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#166534] disabled:opacity-60"
+            className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#15803D] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#166534] disabled:opacity-60"
           >
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
             <span>Extract with Masked Text</span>
           </button>
         </div>

@@ -1187,10 +1187,10 @@ async function startServer() {
     }
 
     res.set('X-Content-Type-Options', 'nosniff');
-    res.set('X-Frame-Options', 'DENY');
     res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), payment=()');
     if (process.env.NODE_ENV === 'production') {
+      res.set('X-Frame-Options', 'DENY');
       res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     }
     next();

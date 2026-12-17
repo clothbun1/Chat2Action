@@ -37,11 +37,11 @@ export function LegalModal({
           <div>
             <h2
               id="legal-modal-title"
-              className="text-sm font-bold text-[#18181B] dark:text-[#F4F3EF]"
+              className="text-base font-bold text-[#18181B] dark:text-[#F4F3EF]"
             >
               {isPrivacy ? 'Privacy Policy (Chat2Action)' : 'Terms of Service (Chat2Action)'}
             </h2>
-            <p className="font-mono text-[11px] text-[#57534E] dark:text-[#A8A29E]">
+            <p className="font-mono text-[13px] text-[#57534E] dark:text-[#A8A29E]">
               Last updated Dec 2026 · Zero-account ephemeral utility
             </p>
           </div>
@@ -62,7 +62,7 @@ export function LegalModal({
         <button
           type="button"
           onClick={() => onSwitchKind('privacy')}
-          className={`cursor-pointer rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
+          className={`cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-semibold transition-colors ${
             isPrivacy
               ? 'bg-[#DCFCE7]/80 text-[#15803D] dark:bg-[#14532D]/50 dark:text-[#22C55E]'
               : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
@@ -73,7 +73,7 @@ export function LegalModal({
         <button
           type="button"
           onClick={() => onSwitchKind('terms')}
-          className={`cursor-pointer rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
+          className={`cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-semibold transition-colors ${
             !isPrivacy
               ? 'bg-[#DCFCE7]/80 text-[#15803D] dark:bg-[#14532D]/50 dark:text-[#22C55E]'
               : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
@@ -83,7 +83,7 @@ export function LegalModal({
         </button>
       </div>
 
-      <div className="max-h-[65vh] space-y-4 overflow-y-auto px-5 py-4 text-xs leading-relaxed text-[#57534E] sm:text-sm dark:text-[#A8A29E]">
+      <div className="max-h-[65vh] space-y-4 overflow-y-auto px-5 py-4 text-[15px] leading-[1.6] text-[#57534E] sm:text-base dark:text-[#A8A29E]">
         {isPrivacy ? (
           <>
             <section className="space-y-1.5">

@@ -3,10 +3,16 @@ const MAX_IMAGES_COUNT = 5;
 const MAX_COMBINED_IMAGES_BYTES = 20 * 1024 * 1024; // 20 MB combined inline limit
 const MAX_TEXT_CHARS = 12000;
 const MAX_REQUEST_BODY_BYTES = 28 * 1024 * 1024; // 28 MB raw JSON cap
-const UPSTREAM_TIMEOUT_MS = 25000;
+const UPSTREAM_TIMEOUT_MS = 20000;
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const RATE_LIMIT_MAX_REQUESTS = 20;
 const MAX_RATE_LIMIT_ENTRIES = 5000;
+
+export const MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3-flash',
+  'gemini-2.5-flash-lite',
+];
 
 const workerRateLimitLog = new Map();
 
@@ -1355,12 +1361,136 @@ function normalizeExtractionResponse(parsed, resolvedOutputLanguage, resolvedNat
   };
 }
 
-function resolveGeminiModel(env) {
+export function resolveModelCascade(env) {
   const raw = typeof env?.GEMINI_MODEL === 'string' ? env.GEMINI_MODEL.trim() : '';
   if (raw && /^[a-zA-Z0-9._-]+$/.test(raw)) {
-    return raw;
+    return [raw, ...MODELS.filter((m) => m !== raw)];
   }
-  return 'gemini-3.5-flash-lite';
+  return [...MODELS];
+}
+
+export async function callGeminiWithResilience(apiKey, payload, models = MODELS, telemetry = null) {
+  const bodyString = typeof payload === 'string' ? payload : JSON.stringify(payload);
+  const attemptedModels = [];
+  let totalAttempts = 0;
+  let lastTransientStatus = 503;
+  let lastFetchError = null;
+  let sawTimeout = false;
+
+  for (let modelIdx = 0; modelIdx < models.length; modelIdx++) {
+    const model = models[modelIdx];
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    attemptedModels.push(model);
+
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      totalAttempts += 1;
+      try {
+        const fetchOptions = {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: bodyString,
+        };
+        if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+          fetchOptions.signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS);
+        }
+
+        const response = await fetch(endpoint, fetchOptions);
+
+        if (response.ok) {
+          let parsedJson;
+          try {
+            parsedJson = await response.json();
+          } catch {
+            const parseErr = new Error('Gemini API returned invalid JSON payload.');
+            parseErr.status = 502;
+            parseErr.code = 'INVALID_GEMINI_JSON';
+            parseErr.isNonTransient = true;
+            throw parseErr;
+          }
+          if (telemetry && typeof telemetry === 'object') {
+            telemetry.model = model;
+            telemetry.fallbackUsed = modelIdx > 0;
+            telemetry.attempts = totalAttempts;
+            telemetry.attemptedModels = attemptedModels;
+          }
+          return parsedJson;
+        }
+
+        const rawErrText = await response.text().catch(() => '');
+        let apiErrMessage = '';
+        try {
+          const errJson = JSON.parse(rawErrText);
+          apiErrMessage = errJson?.error?.message || '';
+        } catch {
+          apiErrMessage = rawErrText.slice(0, 300);
+        }
+        const safeMessage = sanitizeErrorText(apiErrMessage).trim();
+
+        if (response.status === 503 || response.status === 429) {
+          lastTransientStatus = response.status;
+          if (attempt < 3) {
+            await new Promise((r) => setTimeout(r, 700 * Math.pow(2, attempt - 1) + Math.random() * 200));
+            continue;
+          }
+          break;
+        }
+
+        if (response.status === 404) {
+          lastTransientStatus = 404;
+          break;
+        }
+
+        // Non-transient client/auth errors (400, 401, 403, etc.) throw immediately without retrying
+        const clientErr = new Error(
+          safeMessage || `Gemini API error (HTTP ${response.status})`,
+        );
+        clientErr.status = response.status;
+        clientErr.safeMessage = safeMessage;
+        clientErr.isNonTransient = true;
+        throw clientErr;
+      } catch (err) {
+        if (err && err.isNonTransient) {
+          throw err;
+        }
+        lastFetchError = err;
+        if (err && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+          sawTimeout = true;
+        }
+        if (attempt < 3) {
+          await new Promise((r) => setTimeout(r, 700 * Math.pow(2, attempt - 1) + Math.random() * 200));
+          continue;
+        }
+        break;
+      }
+    }
+  }
+
+  if (telemetry && typeof telemetry === 'object') {
+    telemetry.attempts = totalAttempts;
+    telemetry.attemptedModels = attemptedModels;
+    telemetry.lastTransientStatus = lastTransientStatus;
+  }
+
+  if (lastFetchError && !lastTransientStatus) {
+    lastFetchError.timedOut = sawTimeout;
+    throw lastFetchError;
+  }
+
+  if (lastFetchError && lastTransientStatus === 503 && attemptedModels.length === models.length && sawTimeout) {
+    lastFetchError.timedOut = true;
+    throw lastFetchError;
+  }
+
+  const exhaustedErr = new Error(
+    'AI servers are temporarily busy right now. Please tap Extract again in a few seconds.',
+  );
+  exhaustedErr.status = 503;
+  exhaustedErr.code = 'MODELS_EXHAUSTED';
+  exhaustedErr.attemptedModels = attemptedModels;
+  exhaustedErr.attempts = totalAttempts;
+  throw exhaustedErr;
 }
 
 function logWorkerEvent(payload) {
@@ -1737,14 +1867,8 @@ export async function handleApiExtract(request, env) {
     ];
   }
 
-  const modelId = resolveGeminiModel(env);
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-  const generationConfig = {
-    responseMimeType: 'application/json',
-    responseSchema: buildExtractionSchema(),
-  };
-
-  const geminiRequestBody = JSON.stringify({
+  const modelCascade = resolveModelCascade(env);
+  const geminiPayload = {
     systemInstruction: {
       parts: [{ text: effectiveSystemInstruction }],
     },
@@ -1754,99 +1878,29 @@ export async function handleApiExtract(request, env) {
         parts: userParts,
       },
     ],
-    generationConfig,
-  });
+    generationConfig: {
+      responseMimeType: 'application/json',
+      responseSchema: buildExtractionSchema(),
+    },
+  };
 
-  let geminiResponse;
-  let lastFetchError = null;
-  let timedOut = false;
-  const maxAttempts = 2;
+  const resilienceMeta = {
+    model: modelCascade[0],
+    fallbackUsed: false,
+    attempts: 0,
+    attemptedModels: [],
+  };
 
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    try {
-      const fetchOptions = {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: geminiRequestBody,
-      };
-      if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-        fetchOptions.signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS);
-      }
-      geminiResponse = await fetch(endpoint, fetchOptions);
-
-      if (
-        (geminiResponse.status === 429 ||
-          geminiResponse.status === 500 ||
-          geminiResponse.status === 503) &&
-        attempt < maxAttempts - 1
-      ) {
-        await new Promise((resolve) => setTimeout(resolve, 600));
-        continue;
-      }
-      break;
-    } catch (err) {
-      lastFetchError = err;
-      if (err && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
-        timedOut = true;
-      }
-      if (attempt < maxAttempts - 1) {
-        await new Promise((resolve) => setTimeout(resolve, 600));
-        continue;
-      }
-    }
-  }
-
-  if (!geminiResponse) {
-    if (timedOut) {
-      logWorkerEvent({
-        requestId,
-        route: '/api/extract',
-        mode: resolvedMode,
-        status: 504,
-        durationMs: Date.now() - startedAt,
-        errorCode: 'UPSTREAM_TIMEOUT',
-      });
-      return jsonResponse(
-        {
-          error: 'UPSTREAM_TIMEOUT',
-          message: 'AI extraction timed out. Please try again with a shorter chat or clip.',
-        },
-        504,
-        request,
-        env,
-      );
-    }
-    const detail = sanitizeErrorText(
-      lastFetchError instanceof Error ? lastFetchError.message : String(lastFetchError || 'Unknown network failure'),
-    );
-    logWorkerEvent({
-      requestId,
-      route: '/api/extract',
-      mode: resolvedMode,
-      status: 502,
-      durationMs: Date.now() - startedAt,
-      errorCode: 'UPSTREAM_FETCH_ERROR',
-    });
-    return jsonResponse({ error: `Failed to connect to Gemini API: ${detail}` }, 502, request, env);
-  }
-
-  if (!geminiResponse.ok) {
-    const rawErrText = await geminiResponse.text().catch(() => '');
-    let apiErrMessage = '';
-    try {
-      const errJson = JSON.parse(rawErrText);
-      apiErrMessage = errJson?.error?.message || '';
-    } catch {
-      apiErrMessage = rawErrText.slice(0, 300);
-    }
-
-    const safeMessage = sanitizeErrorText(apiErrMessage).trim();
+  let geminiJson;
+  try {
+    geminiJson = await callGeminiWithResilience(apiKey, geminiPayload, modelCascade, resilienceMeta);
+  } catch (err) {
+    const errStatus = typeof err?.status === 'number' ? err.status : 0;
+    const safeMessage = sanitizeErrorText(err?.safeMessage || err?.message || '').trim();
 
     if (
-      geminiResponse.status === 401 ||
-      geminiResponse.status === 403 ||
+      errStatus === 401 ||
+      errStatus === 403 ||
       /API_KEY_INVALID|PERMISSION_DENIED/i.test(safeMessage)
     ) {
       logWorkerEvent({
@@ -1854,6 +1908,8 @@ export async function handleApiExtract(request, env) {
         route: '/api/extract',
         mode: resolvedMode,
         status: 502,
+        attempts: resilienceMeta.attempts || 1,
+        attemptedModels: resilienceMeta.attemptedModels,
         durationMs: Date.now() - startedAt,
         errorCode: 'GEMINI_AUTH_ERROR',
       });
@@ -1868,20 +1924,68 @@ export async function handleApiExtract(request, env) {
       );
     }
 
-    if (geminiResponse.status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(safeMessage)) {
+    if (err?.code === 'MODELS_EXHAUSTED') {
       logWorkerEvent({
         requestId,
         route: '/api/extract',
         mode: resolvedMode,
-        status: 429,
+        status: 503,
+        attempts: resilienceMeta.attempts,
+        attemptedModels: resilienceMeta.attemptedModels,
         durationMs: Date.now() - startedAt,
-        errorCode: 'GEMINI_QUOTA_EXCEEDED',
+        errorCode: 'MODELS_EXHAUSTED',
       });
       return jsonResponse(
         {
-          error: `Gemini API quota or rate limit exceeded (HTTP 429): ${safeMessage || 'Please wait a moment and try again.'}`,
+          error: 'AI servers are temporarily busy right now. Please tap Extract again in a few seconds.',
         },
-        429,
+        503,
+        request,
+        env,
+      );
+    }
+
+    if (err?.code === 'INVALID_GEMINI_JSON') {
+      return jsonResponse({ error: 'Gemini API returned invalid JSON payload.' }, 502, request, env);
+    }
+
+    if (err?.timedOut || (err && (err.name === 'TimeoutError' || err.name === 'AbortError'))) {
+      logWorkerEvent({
+        requestId,
+        route: '/api/extract',
+        mode: resolvedMode,
+        status: 504,
+        attempts: resilienceMeta.attempts,
+        attemptedModels: resilienceMeta.attemptedModels,
+        durationMs: Date.now() - startedAt,
+        errorCode: 'UPSTREAM_TIMEOUT',
+      });
+      return jsonResponse(
+        {
+          error: 'UPSTREAM_TIMEOUT',
+          message: 'AI extraction timed out. Please try again with a shorter chat or clip.',
+        },
+        504,
+        request,
+        env,
+      );
+    }
+
+    if (errStatus >= 400 && errStatus < 500) {
+      logWorkerEvent({
+        requestId,
+        route: '/api/extract',
+        mode: resolvedMode,
+        status: errStatus,
+        attempts: resilienceMeta.attempts || 1,
+        durationMs: Date.now() - startedAt,
+        errorCode: `GEMINI_HTTP_${errStatus}`,
+      });
+      return jsonResponse(
+        {
+          error: `Gemini API error (HTTP ${errStatus}): ${safeMessage || 'Invalid request payload.'}`,
+        },
+        errStatus,
         request,
         env,
       );
@@ -1891,26 +1995,23 @@ export async function handleApiExtract(request, env) {
       requestId,
       route: '/api/extract',
       mode: resolvedMode,
-      status: geminiResponse.status >= 400 ? geminiResponse.status : 502,
+      status: 502,
+      attempts: resilienceMeta.attempts,
+      attemptedModels: resilienceMeta.attemptedModels,
       durationMs: Date.now() - startedAt,
-      errorCode: `GEMINI_HTTP_${geminiResponse.status}`,
+      errorCode: 'UPSTREAM_FETCH_ERROR',
     });
     return jsonResponse(
-      {
-        error: `Gemini API error (HTTP ${geminiResponse.status}): ${safeMessage || 'Upstream model request failed.'}`,
-      },
-      geminiResponse.status >= 400 ? geminiResponse.status : 502,
+      { error: `Failed to connect to Gemini API: ${safeMessage || 'Unknown network failure'}` },
+      502,
       request,
       env,
     );
   }
 
-  let geminiJson;
-  try {
-    geminiJson = await geminiResponse.json();
-  } catch {
-    return jsonResponse({ error: 'Gemini API returned invalid JSON payload.' }, 502, request, env);
-  }
+  const usedModel = resilienceMeta.model;
+  const fallbackUsed = resilienceMeta.fallbackUsed;
+  const totalAttempts = resilienceMeta.attempts;
 
   const candidate = geminiJson?.candidates?.[0];
   const finishReason = candidate?.finishReason;
@@ -1966,6 +2067,9 @@ export async function handleApiExtract(request, env) {
     requestId,
     route: '/api/extract',
     mode: resolvedMode,
+    model: usedModel,
+    fallbackUsed,
+    attempts: totalAttempts,
     status: 200,
     durationMs: Date.now() - startedAt,
   });

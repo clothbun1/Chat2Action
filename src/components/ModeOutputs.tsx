@@ -54,16 +54,16 @@ function ReplyActionBar({
       <button
         type="button"
         onClick={handleCopy}
-        className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[8px] border border-[#E4E2DD] bg-white px-3.5 py-2 text-xs font-semibold text-[#18181B] whitespace-nowrap transition-colors hover:bg-[#F7F6F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
+        className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-[8px] border border-[#E4E2DD] bg-white px-4 py-2 text-sm font-semibold text-[#18181B] whitespace-nowrap transition-colors hover:bg-[#F7F6F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
       >
         {copied ? (
           <>
-            <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+            <Check className="h-4 w-4 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
             <span className="text-[#15803D] dark:text-[#22C55E]">Copied ✓</span>
           </>
         ) : (
           <>
-            <Copy className="h-3.5 w-3.5 text-[#57534E] dark:text-[#A8A29E]" aria-hidden="true" />
+            <Copy className="h-4 w-4 text-[#57534E] dark:text-[#A8A29E]" aria-hidden="true" />
             <span>Copy Text</span>
           </>
         )}
@@ -73,11 +73,11 @@ function ReplyActionBar({
         href={`https://wa.me/?text=${encodeURIComponent(text)}`}
         target="_blank"
         rel="noopener noreferrer"
-        className="inline-flex min-h-[38px] items-center gap-2 rounded-[8px] bg-[#15803D] px-4 py-2 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#166534] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
+        className="inline-flex min-h-[40px] items-center gap-2 rounded-[8px] bg-[#15803D] px-4 py-2 text-sm font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#166534] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
       >
-        <MessageCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>{whatsappLabel}</span>
-        <ExternalLink className="h-3 w-3 shrink-0 opacity-75" aria-hidden="true" />
+        <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-75" aria-hidden="true" />
       </a>
     </div>
   );
@@ -115,10 +115,10 @@ export function DukanOrderView({ data }: { data: DukanModeOutput }) {
             <Store className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
           <div>
-            <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
+            <h2 className="font-mono text-[13px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
               Vendor Order Sheet
             </h2>
-            <p className="mt-0.5 text-xs text-[#78716C] dark:text-[#A8A29E]">
+            <p className="mt-0.5 text-sm text-[#78716C] dark:text-[#A8A29E]">
               Delivery: {data.delivery_deadline}
             </p>
           </div>
@@ -126,10 +126,10 @@ export function DukanOrderView({ data }: { data: DukanModeOutput }) {
 
         {computedOrderSum > 0 && (
           <div className="text-right">
-            <span className="block text-[11px] font-medium text-[#57534E] dark:text-[#A8A29E]">
+            <span className="block text-[13px] font-medium text-[#57534E] dark:text-[#A8A29E]">
               Estimated Bill
             </span>
-            <span className="font-mono text-base font-bold text-[#15803D] tabular-nums dark:text-[#22C55E]">
+            <span className="font-mono text-base sm:text-lg font-bold text-[#15803D] tabular-nums dark:text-[#22C55E]">
               {formatInr(computedOrderSum)}
             </span>
           </div>
@@ -138,8 +138,8 @@ export function DukanOrderView({ data }: { data: DukanModeOutput }) {
 
       {/* Itemized Order Table */}
       <div className="overflow-x-auto rounded-lg border border-[#E4E2DD] dark:border-[#2E2C29]">
-        <table className="w-full min-w-[460px] text-left text-xs">
-          <thead className="border-b border-[#E4E2DD] bg-[#FAF9F6] text-[#57534E] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]">
+        <table className="w-full min-w-[460px] text-left text-[15px]">
+          <thead className="border-b border-[#E4E2DD] bg-[#FAF9F6] font-mono text-xs uppercase tracking-wider text-[#57534E] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]">
             <tr>
               <th className="px-3.5 py-2.5 font-semibold">Item</th>
               <th className="px-3.5 py-2.5 font-semibold">Quantity</th>
@@ -183,27 +183,27 @@ export function DukanOrderView({ data }: { data: DukanModeOutput }) {
       </div>
 
       {/* Payment Status Grid */}
-      <dl className="grid grid-cols-2 gap-3 rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] p-3.5 text-xs sm:grid-cols-4 dark:border-[#2E2C29] dark:bg-[#141413]">
+      <dl className="grid grid-cols-2 gap-3 rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] p-3.5 text-sm sm:grid-cols-4 dark:border-[#2E2C29] dark:bg-[#141413]">
         <div>
-          <dt className="text-[#57534E] dark:text-[#A8A29E]">Payment Mode</dt>
+          <dt className="text-[13px] text-[#57534E] dark:text-[#A8A29E]">Payment Mode</dt>
           <dd className="mt-0.5 font-semibold text-[#18181B] dark:text-[#F4F3EF]">
             {data.payment_terms.payment_method}
           </dd>
         </div>
         <div>
-          <dt className="text-[#57534E] dark:text-[#A8A29E]">Advance Paid</dt>
+          <dt className="text-[13px] text-[#57534E] dark:text-[#A8A29E]">Advance Paid</dt>
           <dd className="mt-0.5 font-mono font-semibold text-[#15803D] tabular-nums dark:text-[#22C55E]">
             {formatInr(data.payment_terms.advance_paid)}
           </dd>
         </div>
         <div>
-          <dt className="text-[#57534E] dark:text-[#A8A29E]">Balance Pending</dt>
+          <dt className="text-[13px] text-[#57534E] dark:text-[#A8A29E]">Balance Pending</dt>
           <dd className="mt-0.5 font-mono font-semibold text-amber-700 tabular-nums dark:text-amber-300">
             {formatInr(data.payment_terms.balance_pending)}
           </dd>
         </div>
         <div>
-          <dt className="text-[#57534E] dark:text-[#A8A29E]">Payment Due</dt>
+          <dt className="text-[13px] text-[#57534E] dark:text-[#A8A29E]">Payment Due</dt>
           <dd className="mt-0.5 font-medium text-[#18181B] dark:text-[#F4F3EF]">
             {data.payment_terms.payment_due_date}
           </dd>
@@ -214,7 +214,7 @@ export function DukanOrderView({ data }: { data: DukanModeOutput }) {
       <div className="no-print border-t border-[#ECEAE4] pt-4 dark:border-[#2E2C29]">
         <label
           htmlFor="dukan-invoice-draft"
-          className="mb-1.5 block font-mono text-[11px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]"
+          className="mb-1.5 block font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]"
         >
           Order Confirmation Receipt (WhatsApp Draft)
         </label>
@@ -223,7 +223,7 @@ export function DukanOrderView({ data }: { data: DukanModeOutput }) {
           rows={4}
           value={invoiceDraft}
           onChange={(e) => setInvoiceDraft(e.target.value)}
-          className="w-full resize-y rounded-[12px] rounded-tl-[2px] border border-[#D3E5D7] bg-[#F2F8F3] p-3.5 font-mono text-xs leading-relaxed text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#22C55E]/30 dark:bg-[#14532D]/25 dark:text-[#F4F3EF]"
+          className="w-full resize-y rounded-[12px] rounded-tl-[2px] border border-[#D3E5D7] bg-[#F2F8F3] p-3.5 font-mono text-[15px] leading-[1.6] text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#22C55E]/30 dark:bg-[#14532D]/25 dark:text-[#F4F3EF]"
         />
         <ReplyActionBar text={invoiceDraft} whatsappLabel="Open in WhatsApp" />
       </div>
@@ -280,10 +280,10 @@ export function SocietyTicketView({ data }: { data: SocietyModeOutput }) {
             <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
           <div>
-            <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
+            <h2 className="font-mono text-[13px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
               Society Service Ticket
             </h2>
-            <p className="mt-0.5 text-xs text-[#78716C] dark:text-[#A8A29E]">
+            <p className="mt-0.5 text-sm text-[#78716C] dark:text-[#A8A29E]">
               Assigned to:{' '}
               <span className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                 {data.action_owner}
@@ -294,14 +294,14 @@ export function SocietyTicketView({ data }: { data: SocietyModeOutput }) {
 
         {/* Ticket Badges: Flat/Unit, Category, Urgency */}
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center rounded-md border border-[#E4E2DD] bg-[#FAF9F6] px-2.5 py-1 font-mono text-xs font-bold text-[#18181B] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]">
+          <span className="inline-flex items-center rounded-md border border-[#E4E2DD] bg-[#FAF9F6] px-2.5 py-1 font-mono text-[13px] font-bold text-[#18181B] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]">
             Unit: {data.flat_or_unit_number}
           </span>
-          <span className="inline-flex items-center rounded-md border border-[#15803D]/25 bg-[#F0FDF4] px-2.5 py-1 text-xs font-semibold text-[#15803D] dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-[#22C55E]">
+          <span className="inline-flex items-center rounded-md border border-[#15803D]/25 bg-[#F0FDF4] px-2.5 py-1 text-[13px] font-semibold text-[#15803D] dark:border-emerald-900/60 dark:bg-emerald-950/50 dark:text-[#22C55E]">
             {data.ticket_category}
           </span>
           <span
-            className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-semibold ${urgencyMeta.classes}`}
+            className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-[13px] font-semibold ${urgencyMeta.classes}`}
           >
             <UrgencyIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{data.urgency_level}</span>
@@ -310,10 +310,10 @@ export function SocietyTicketView({ data }: { data: SocietyModeOutput }) {
       </div>
 
       <div className="rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] p-3.5 dark:border-[#2E2C29] dark:bg-[#141413]">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
+        <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
           Issue Summary
         </span>
-        <p className="mt-1 text-sm font-medium leading-relaxed text-[#18181B] dark:text-[#F4F3EF]">
+        <p className="mt-1 text-[15px] sm:text-base font-medium leading-[1.6] text-[#18181B] dark:text-[#F4F3EF]">
           {data.issue_summary}
         </p>
       </div>
@@ -321,7 +321,7 @@ export function SocietyTicketView({ data }: { data: SocietyModeOutput }) {
       <div className="no-print border-t border-[#ECEAE4] pt-4 dark:border-[#2E2C29]">
         <label
           htmlFor="society-ack-draft"
-          className="mb-1.5 block font-mono text-[11px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]"
+          className="mb-1.5 block font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]"
         >
           Resident / RWA Acknowledgment Draft
         </label>
@@ -330,7 +330,7 @@ export function SocietyTicketView({ data }: { data: SocietyModeOutput }) {
           rows={3}
           value={ackDraft}
           onChange={(e) => setAckDraft(e.target.value)}
-          className="w-full resize-y rounded-[12px] rounded-tl-[2px] border border-[#D3E5D7] bg-[#F2F8F3] p-3.5 text-sm leading-relaxed text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#22C55E]/30 dark:bg-[#14532D]/25 dark:text-[#F4F3EF]"
+          className="w-full resize-y rounded-[12px] rounded-tl-[2px] border border-[#D3E5D7] bg-[#F2F8F3] p-3.5 text-[16px] md:text-base leading-[1.6] text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#22C55E]/30 dark:bg-[#14532D]/25 dark:text-[#F4F3EF]"
         />
         <ReplyActionBar text={ackDraft} whatsappLabel="Open in WhatsApp" />
       </div>
@@ -361,7 +361,7 @@ export function OfficeCorporateExtras({ data }: { data: OfficeModeOutput }) {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {/* People to Loop */}
           <div className="rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] p-3.5 dark:border-[#2E2C29] dark:bg-[#141413]">
-            <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-[#18181B] dark:text-[#F4F3EF]">
+            <div className="mb-2 flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
               <Users className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
               <span>People to Loop / Consult</span>
             </div>
@@ -370,15 +370,15 @@ export function OfficeCorporateExtras({ data }: { data: OfficeModeOutput }) {
                 {data.people_to_loop.map((person, idx) => (
                   <span
                     key={`${person}-${idx}`}
-                    className="inline-flex items-center gap-1 rounded-md border border-[#E4E2DD] bg-white px-2.5 py-1 text-xs font-medium text-[#18181B] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[#E4E2DD] bg-white px-2.5 py-1 text-sm font-medium text-[#18181B] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
                   >
-                    <UserCheck className="h-3 w-3 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                    <UserCheck className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
                     <span>{person}</span>
                   </span>
                 ))}
               </div>
             ) : (
-              <p className="text-xs text-[#57534E] dark:text-[#A8A29E]">
+              <p className="text-sm text-[#57534E] dark:text-[#A8A29E]">
                 No additional colleagues mentioned to CC.
               </p>
             )}
@@ -386,7 +386,7 @@ export function OfficeCorporateExtras({ data }: { data: OfficeModeOutput }) {
 
           {/* Corporate Milestones */}
           <div className="rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] p-3.5 dark:border-[#2E2C29] dark:bg-[#141413]">
-            <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-[#18181B] dark:text-[#F4F3EF]">
+            <div className="mb-2 flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
               <Milestone className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
               <span>Corporate Milestones</span>
             </div>
@@ -395,17 +395,17 @@ export function OfficeCorporateExtras({ data }: { data: OfficeModeOutput }) {
                 {data.milestones.map((m, idx) => (
                   <li
                     key={`${m.title}-${idx}`}
-                    className="flex items-baseline justify-between gap-2 text-xs"
+                    className="flex items-baseline justify-between gap-2 text-[15px]"
                   >
                     <span className="font-medium text-[#18181B] dark:text-[#F4F3EF]">{m.title}</span>
-                    <span className="shrink-0 font-mono text-[11px] text-[#15803D] tabular-nums dark:text-[#22C55E]">
+                    <span className="shrink-0 font-mono text-[13px] text-[#15803D] tabular-nums dark:text-[#22C55E]">
                       {m.when}
                     </span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-xs text-[#57534E] dark:text-[#A8A29E]">
+              <p className="text-sm text-[#57534E] dark:text-[#A8A29E]">
                 No formal milestones specified.
               </p>
             )}
@@ -417,7 +417,7 @@ export function OfficeCorporateExtras({ data }: { data: OfficeModeOutput }) {
         <div className={`no-print ${hasLoop || hasMilestones ? 'border-t border-[#ECEAE4] pt-4 dark:border-[#2E2C29]' : ''}`}>
           <label
             htmlFor="office-corporate-draft"
-            className="mb-1.5 block font-mono text-[11px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]"
+            className="mb-1.5 block font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]"
           >
             Corporate Acknowledgment Draft
           </label>
@@ -426,7 +426,7 @@ export function OfficeCorporateExtras({ data }: { data: OfficeModeOutput }) {
             rows={3}
             value={corpDraft}
             onChange={(e) => setCorpDraft(e.target.value)}
-            className="w-full resize-y rounded-[12px] rounded-tl-[2px] border border-[#D3E5D7] bg-[#F2F8F3] p-3.5 text-sm leading-relaxed text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#22C55E]/30 dark:bg-[#14532D]/25 dark:text-[#F4F3EF]"
+            className="w-full resize-y rounded-[12px] rounded-tl-[2px] border border-[#D3E5D7] bg-[#F2F8F3] p-3.5 text-[16px] md:text-base leading-[1.6] text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#22C55E]/30 dark:bg-[#14532D]/25 dark:text-[#F4F3EF]"
           />
           <ReplyActionBar text={corpDraft} whatsappLabel="Open in WhatsApp" />
         </div>
@@ -493,10 +493,10 @@ export function StudentAssignmentView({ data }: { data: StudentModeOutput }) {
             <GraduationCap className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
           <div>
-            <span className="block font-mono text-[10px] font-semibold uppercase tracking-wider text-[#78716C] dark:text-[#A8A29E]">
+            <span className="block font-mono text-xs font-semibold uppercase tracking-wider text-[#78716C] dark:text-[#A8A29E]">
               Subject / Module
             </span>
-            <h2 className="text-sm font-bold text-[#18181B] dark:text-[#F4F3EF]">
+            <h2 className="text-base font-bold text-[#18181B] dark:text-[#F4F3EF]">
               {data.subject_or_module}
             </h2>
           </div>
@@ -505,11 +505,11 @@ export function StudentAssignmentView({ data }: { data: StudentModeOutput }) {
 
       {/* Deadline Countdown Timeline */}
       <div>
-        <h3 className="mb-2.5 text-xs font-semibold text-[#18181B] dark:text-[#F4F3EF]">
+        <h3 className="mb-2.5 font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
           Deadline Countdown Timeline
         </h3>
         {data.deadlines.length === 0 ? (
-          <p className="text-xs text-[#57534E] dark:text-[#A8A29E]">
+          <p className="text-sm text-[#57534E] dark:text-[#A8A29E]">
             No explicit submission deadlines found.
           </p>
         ) : (
@@ -524,21 +524,21 @@ export function StudentAssignmentView({ data }: { data: StudentModeOutput }) {
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3.5 py-2.5 dark:border-[#2E2C29] dark:bg-[#141413]">
                     <div>
-                      <p className="text-sm font-semibold text-[#18181B] dark:text-[#F4F3EF]">
+                      <p className="text-[15px] sm:text-base font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                         {dl.deliverable_name}
                       </p>
-                      <p className="mt-0.5 flex items-center gap-1.5 font-mono text-xs text-[#57534E] tabular-nums dark:text-[#A8A29E]">
+                      <p className="mt-0.5 flex items-center gap-1.5 font-mono text-[13px] text-[#57534E] tabular-nums dark:text-[#A8A29E]">
                         <CalendarClock className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
                         <span>{dl.submission_timestamp}</span>
                       </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-[#15803D] tabular-nums dark:text-[#22C55E]">
+                      <span className="font-mono text-[13px] font-semibold text-[#15803D] tabular-nums dark:text-[#22C55E]">
                         {countdown}
                       </span>
                       <span
-                        className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${getPlatformClasses(
+                        className={`inline-flex items-center rounded-md border px-2.5 py-0.5 text-[13px] font-medium ${getPlatformClasses(
                           dl.submission_platform,
                         )}`}
                       >
@@ -557,15 +557,15 @@ export function StudentAssignmentView({ data }: { data: StudentModeOutput }) {
       {data.viva_details.has_viva && (
         <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3.5 dark:border-amber-900/50 dark:bg-amber-950/20">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold text-amber-900 dark:text-amber-200">
+            <span className="text-sm font-bold text-amber-900 dark:text-amber-200">
               Viva Schedule
             </span>
-            <span className="font-mono text-xs font-semibold text-amber-800 tabular-nums dark:text-amber-300">
+            <span className="font-mono text-[13px] font-semibold text-amber-800 tabular-nums dark:text-amber-300">
               {data.viva_details.date_time}
             </span>
           </div>
           {data.viva_details.topics && (
-            <p className="mt-1 text-xs leading-relaxed text-amber-900/90 dark:text-amber-100/90">
+            <p className="mt-1 text-[15px] leading-[1.6] text-amber-900/90 dark:text-amber-100/90">
               Topics: {data.viva_details.topics}
             </p>
           )}
@@ -574,12 +574,12 @@ export function StudentAssignmentView({ data }: { data: StudentModeOutput }) {
 
       {/* Assignment Allocation Table */}
       <div>
-        <h3 className="mb-2 text-xs font-semibold text-[#18181B] dark:text-[#F4F3EF]">
+        <h3 className="mb-2 font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
           Group Member Responsibilities
         </h3>
         <div className="overflow-x-auto rounded-lg border border-[#E4E2DD] dark:border-[#2E2C29]">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#E4E2DD] bg-[#FAF9F6] text-[#57534E] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]">
+          <table className="w-full text-left text-[15px]">
+            <thead className="border-b border-[#E4E2DD] bg-[#FAF9F6] font-mono text-xs uppercase tracking-wider text-[#57534E] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]">
               <tr>
                 <th className="px-3.5 py-2.5 font-semibold">Member</th>
                 <th className="px-3.5 py-2.5 font-semibold">Assigned Part / Chapter</th>
@@ -613,7 +613,7 @@ export function StudentAssignmentView({ data }: { data: StudentModeOutput }) {
       <div className="no-print border-t border-[#ECEAE4] pt-4 dark:border-[#2E2C29]">
         <label
           htmlFor="student-group-draft"
-          className="mb-1.5 block font-mono text-[11px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]"
+          className="mb-1.5 block font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]"
         >
           Group Chat Reply Draft
         </label>
@@ -622,7 +622,7 @@ export function StudentAssignmentView({ data }: { data: StudentModeOutput }) {
           rows={3}
           value={groupDraft}
           onChange={(e) => setGroupDraft(e.target.value)}
-          className="w-full resize-y rounded-[12px] rounded-tl-[2px] border border-[#D3E5D7] bg-[#F2F8F3] p-3.5 text-sm leading-relaxed text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#22C55E]/30 dark:bg-[#14532D]/25 dark:text-[#F4F3EF]"
+          className="w-full resize-y rounded-[12px] rounded-tl-[2px] border border-[#D3E5D7] bg-[#F2F8F3] p-3.5 text-[16px] md:text-base leading-[1.6] text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#22C55E]/30 dark:bg-[#14532D]/25 dark:text-[#F4F3EF]"
         />
         <ReplyActionBar text={groupDraft} whatsappLabel="Open in WhatsApp" />
       </div>

@@ -513,18 +513,18 @@ export function OutputDashboard({
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#ECEAE4] pb-3.5 dark:border-[#2E2C29]">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
+                <h2 className="font-mono text-[13px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
                   Quick Summary
                 </h2>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-[5px] border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${categoryMeta.classes}`}
+                  className={`inline-flex items-center gap-1.5 rounded-[5px] border px-2.5 py-0.5 text-[13px] font-medium whitespace-nowrap ${categoryMeta.classes}`}
                 >
-                  <CategoryIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <CategoryIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{result.detected_category}</span>
                 </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-[#57534E] tabular-nums dark:text-[#A8A29E]">
+              <div className="flex flex-wrap items-center gap-2 font-mono text-[13px] text-[#57534E] tabular-nums dark:text-[#A8A29E]">
                 <span className="font-semibold text-[#15803D] dark:text-[#22C55E]">
                   {result.summary.detected_language || result.detected_language}
                 </span>
@@ -543,8 +543,8 @@ export function OutputDashboard({
 
             {onSwitchOutputLanguageAndReextract && (
               <div className="no-print mt-3.5 flex flex-wrap items-center justify-end gap-1.5">
-                <span className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[#57534E] dark:text-[#A8A29E]">
-                  <Languages className="h-3 w-3 text-[#57534E] dark:text-[#A8A29E]" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1 font-mono text-[13px] font-medium text-[#57534E] dark:text-[#A8A29E]">
+                  <Languages className="h-3.5 w-3.5 text-[#57534E] dark:text-[#A8A29E]" aria-hidden="true" />
                   <span>Output:</span>
                 </span>
                 {(
@@ -563,7 +563,7 @@ export function OutputDashboard({
                       disabled={isLoading || activeLang}
                       onClick={() => onSwitchOutputLanguageAndReextract(opt.value)}
                       title={`Re-extract actions & replies in ${opt.label}`}
-                      className={`inline-flex min-h-[26px] cursor-pointer items-center rounded-[5px] border px-2 py-0.5 text-[11px] leading-snug font-medium whitespace-nowrap transition-colors disabled:cursor-default ${
+                      className={`inline-flex min-h-[30px] cursor-pointer items-center rounded-[5px] border px-2.5 py-0.5 text-[13px] leading-snug font-medium whitespace-nowrap transition-colors disabled:cursor-default ${
                         activeLang
                           ? 'border-[#15803D]/35 bg-[#F2F8F3] font-semibold text-[#15803D] dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-[#22C55E]'
                           : 'border-[#E4E2DD] bg-[#FDFCFA] text-[#57534E] hover:border-[#D6D3CD] hover:text-[#18181B] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
@@ -576,7 +576,7 @@ export function OutputDashboard({
               </div>
             )}
 
-            <p className="mt-3 text-sm leading-relaxed text-[#18181B] dark:text-[#E4E4E7]">
+            <p className="mt-3 text-[15px] sm:text-base leading-[1.6] text-[#18181B] dark:text-[#E4E4E7]">
               {typeof result.summary === 'string' ? result.summary : result.summary.english}
             </p>
 
@@ -584,12 +584,12 @@ export function OutputDashboard({
               result.summary.original_language &&
               result.summary.original_language.trim() !== result.summary.english.trim() && (
                 <div className="mt-3.5 rounded-[8px] border border-[#E4E2DD] bg-[#FDFCFA] p-3.5 transition-colors duration-200 dark:border-[#2E2C29] dark:bg-[#141413]">
-                  <span className="block font-mono text-[11px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
+                  <span className="block font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
                     {result.summary.detected_language.toLowerCase() === 'english'
                       ? 'Key Takeaway'
                       : `In ${result.summary.detected_language || result.detected_language}`}
                   </span>
-                  <p className="mt-1 text-sm leading-relaxed text-[#18181B] dark:text-[#F4F3EF]">
+                  <p className="mt-1 text-[15px] sm:text-base leading-[1.6] text-[#18181B] dark:text-[#F4F3EF]">
                     {result.summary.original_language}
                   </p>
                 </div>
@@ -603,13 +603,13 @@ export function OutputDashboard({
                   result.document_highlights.bill_total_inr > 0)) && (
                 <div className="mt-3.5 space-y-2.5 rounded-[8px] border border-[#E4E2DD] bg-[#F7F6F2] p-3.5 dark:border-[#2E2C29] dark:bg-[#141413]">
                   <div className="flex items-center justify-between gap-2 border-b border-[#ECEAE4] pb-2 dark:border-[#2E2C29]">
-                    <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
+                    <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
                       {result.document_highlights.document_type || 'Extracted Document Highlights'}
                     </span>
                   </div>
 
                   {result.document_highlights.pnr_number || result.document_highlights.travel_summary ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                       <div className="flex min-w-0 items-start gap-2">
                         <Ticket
                           className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D] dark:text-[#22C55E]"
@@ -644,16 +644,16 @@ export function OutputDashboard({
                             'PNR details copied!',
                           )
                         }
-                        className="no-print inline-flex min-h-[30px] shrink-0 cursor-pointer items-center gap-1 rounded-md border border-[#E5E2DC] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#18181B] whitespace-nowrap hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
+                        className="no-print inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-[#E5E2DC] bg-white px-2.5 py-1 text-[13px] font-semibold text-[#18181B] whitespace-nowrap hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
                       >
                         {copiedHighlightKey === 'pnr' ? (
                           <>
-                            <Check className="h-3 w-3 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                            <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
                             <span>Copied</span>
                           </>
                         ) : (
                           <>
-                            <Copy className="h-3 w-3 text-[#A8A29E]" aria-hidden="true" />
+                            <Copy className="h-3.5 w-3.5 text-[#A8A29E]" aria-hidden="true" />
                             <span>Copy PNR</span>
                           </>
                         )}
@@ -662,7 +662,7 @@ export function OutputDashboard({
                   ) : null}
 
                   {result.document_highlights.event_venue ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                       <div className="flex min-w-0 items-start gap-2">
                         <MapPin
                           className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D] dark:text-[#22C55E]"
@@ -688,16 +688,16 @@ export function OutputDashboard({
                             'Venue copied!',
                           )
                         }
-                        className="no-print inline-flex min-h-[30px] shrink-0 cursor-pointer items-center gap-1 rounded-md border border-[#E5E2DC] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#18181B] whitespace-nowrap hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
+                        className="no-print inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-[#E5E2DC] bg-white px-2.5 py-1 text-[13px] font-semibold text-[#18181B] whitespace-nowrap hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
                       >
                         {copiedHighlightKey === 'venue' ? (
                           <>
-                            <Check className="h-3 w-3 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                            <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
                             <span>Copied</span>
                           </>
                         ) : (
                           <>
-                            <Copy className="h-3 w-3 text-[#A8A29E]" aria-hidden="true" />
+                            <Copy className="h-3.5 w-3.5 text-[#A8A29E]" aria-hidden="true" />
                             <span>Copy Venue</span>
                           </>
                         )}
@@ -707,7 +707,7 @@ export function OutputDashboard({
 
                   {typeof result.document_highlights.bill_total_inr === 'number' &&
                   result.document_highlights.bill_total_inr > 0 ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                       <div className="flex min-w-0 items-center gap-2">
                         <Receipt
                           className="h-4 w-4 shrink-0 text-[#15803D] dark:text-[#22C55E]"
@@ -736,16 +736,16 @@ export function OutputDashboard({
                             'Bill total copied!',
                           )
                         }
-                        className="no-print inline-flex min-h-[30px] shrink-0 cursor-pointer items-center gap-1 rounded-md border border-[#E5E2DC] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#18181B] whitespace-nowrap hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
+                        className="no-print inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-[#E5E2DC] bg-white px-2.5 py-1 text-[13px] font-semibold text-[#18181B] whitespace-nowrap hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
                       >
                         {copiedHighlightKey === 'bill-total' ? (
                           <>
-                            <Check className="h-3 w-3 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                            <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
                             <span>Copied</span>
                           </>
                         ) : (
                           <>
-                            <Copy className="h-3 w-3 text-[#A8A29E]" aria-hidden="true" />
+                            <Copy className="h-3.5 w-3.5 text-[#A8A29E]" aria-hidden="true" />
                             <span>Copy Total</span>
                           </>
                         )}
@@ -756,7 +756,7 @@ export function OutputDashboard({
               )}
 
             {result.language_confidence_signals.length > 0 && (
-              <p className="mt-2.5 text-xs text-[#57534E] dark:text-[#A8A29E]">
+              <p className="mt-2.5 text-[13px] text-[#57534E] dark:text-[#A8A29E]">
                 Context cues: {result.language_confidence_signals.join(', ')}
               </p>
             )}
@@ -766,7 +766,7 @@ export function OutputDashboard({
                 <button
                   type="button"
                   onClick={() => setShowTranscript((prev) => !prev)}
-                  className="no-print inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 text-xs font-semibold text-[#15803D] hover:underline dark:text-[#22C55E]"
+                  className="no-print inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 text-sm font-semibold text-[#15803D] hover:underline dark:text-[#22C55E]"
                 >
                   <span>{showTranscript ? 'Hide transcript / OCR text' : 'View transcript / OCR text'}</span>
                   {showTranscript ? (
@@ -776,7 +776,7 @@ export function OutputDashboard({
                   )}
                 </button>
                 {showTranscript && (
-                  <p className="mt-2 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3 text-xs leading-relaxed text-[#57534E] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]">
+                  <p className="mt-2 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3.5 text-[15px] leading-[1.6] text-[#57534E] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]">
                     {result.transcript}
                   </p>
                 )}
@@ -787,14 +787,14 @@ export function OutputDashboard({
           {/* Highlighted Key Dates & Events Badges */}
           <div className="mt-5 border-t border-[#ECEAE4] pt-4 dark:border-[#2E2C29]">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
+              <h3 className="font-mono text-[13px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
                 Key Dates &amp; Events
               </h3>
               <button
                 type="button"
                 disabled={totalTasks === 0 && result.key_dates_events.length === 0}
                 onClick={handleDownloadIcs}
-                className="no-print inline-flex min-h-[30px] cursor-pointer items-center gap-1.5 rounded-[6px] border border-[#E4E2DD] bg-[#FDFCFA] px-2.5 py-1 text-xs font-medium text-[#44403C] whitespace-nowrap transition-colors hover:border-[#D6D3CD] hover:bg-[#F4F3EF] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#E4E4E7]"
+                className="no-print inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-[6px] border border-[#E4E2DD] bg-[#FDFCFA] px-3 py-1 text-[13px] font-medium text-[#44403C] whitespace-nowrap transition-colors hover:border-[#D6D3CD] hover:bg-[#F4F3EF] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#E4E4E7]"
               >
                 <CalendarPlus className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
                 <span>Export .ics</span>
@@ -817,22 +817,22 @@ export function OutputDashboard({
                     <div
                       key={`${ev.event}-${index}`}
                       title={ev.deadline_raw ? `Said: "${ev.deadline_raw}"` : undefined}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#E4E2DD] bg-[#FDFCFA] px-3 py-2 text-xs dark:border-[#2E2C29] dark:bg-[#141413]"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#E4E2DD] bg-[#FDFCFA] px-3.5 py-2.5 text-[15px] dark:border-[#2E2C29] dark:bg-[#141413]"
                     >
                       <div className="flex min-w-0 flex-1 items-start gap-2">
-                        <Calendar className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#57534E] dark:text-[#A8A29E]" aria-hidden="true" />
-                        <div className="min-w-0 space-y-0.5">
+                        <Calendar className="mt-1 h-4 w-4 shrink-0 text-[#57534E] dark:text-[#A8A29E]" aria-hidden="true" />
+                        <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                               {ev.event}
                             </span>
-                            <span className="rounded-[5px] bg-[#F4F3EF] px-2 py-0.5 font-mono text-[11px] font-medium text-[#44403C] tabular-nums dark:bg-[#272522] dark:text-[#E4E4E7]">
+                            <span className="rounded-[5px] bg-[#F4F3EF] px-2 py-0.5 font-mono text-[13px] font-medium text-[#44403C] tabular-nums dark:bg-[#272522] dark:text-[#E4E4E7]">
                               {ev.deadline_standardized}
                             </span>
                           </div>
                           {evVenue && (
-                            <p className="flex items-center gap-1 text-[11px] text-[#57534E] dark:text-[#A8A29E]">
-                              <MapPin className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            <p className="flex items-center gap-1 text-[13px] text-[#57534E] dark:text-[#A8A29E]">
+                              <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                               <span className="truncate">{evVenue}</span>
                             </p>
                           )}
@@ -845,16 +845,16 @@ export function OutputDashboard({
                           onClick={() =>
                             void handleCopyHighlight(`ev-${index}`, evCopyText, 'Event details copied!')
                           }
-                          className="inline-flex min-h-[28px] cursor-pointer items-center gap-1 rounded-md border border-[#E5E2DC] bg-white px-2 py-1 text-[11px] font-medium text-[#18181B] whitespace-nowrap hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
+                          className="inline-flex min-h-[30px] cursor-pointer items-center gap-1 rounded-md border border-[#E5E2DC] bg-white px-2.5 py-1 text-[13px] font-medium text-[#18181B] whitespace-nowrap hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
                         >
                           {copiedHighlightKey === `ev-${index}` ? (
                             <>
-                              <Check className="h-3 w-3 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                              <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
                               <span>Copied</span>
                             </>
                           ) : (
                             <>
-                              <Copy className="h-3 w-3 text-[#A8A29E]" aria-hidden="true" />
+                              <Copy className="h-3.5 w-3.5 text-[#A8A29E]" aria-hidden="true" />
                               <span>Copy</span>
                             </>
                           )}
@@ -863,9 +863,9 @@ export function OutputDashboard({
                           href={buildEventGoogleCalendarUrl(ev, result)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex min-h-[28px] items-center gap-1 rounded-md border border-[#15803D]/30 bg-white px-2 py-1 text-[11px] font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7]/50 dark:border-emerald-800 dark:bg-[#1E1D1B] dark:text-[#22C55E]"
+                          className="inline-flex min-h-[30px] items-center gap-1 rounded-md border border-[#15803D]/30 bg-white px-2.5 py-1 text-[13px] font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7]/50 dark:border-emerald-800 dark:bg-[#1E1D1B] dark:text-[#22C55E]"
                         >
-                          <CalendarPlus className="h-3 w-3 shrink-0" aria-hidden="true" />
+                          <CalendarPlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                           <span>+ Calendar</span>
                         </a>
                       </div>
@@ -874,13 +874,13 @@ export function OutputDashboard({
                 })}
               </div>
             ) : (
-              <p className="mt-2 text-xs text-[#57534E] dark:text-[#A8A29E]">
+              <p className="mt-2 text-sm leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
                 No standalone calendar events detected — task deadlines are listed in Action Items &amp; Deadlines below.
               </p>
             )}
 
             {calendarNotice && (
-              <p role="status" className="mt-2 text-xs font-medium text-[#15803D] dark:text-[#22C55E]">
+              <p role="status" className="mt-2 text-sm font-medium text-[#15803D] dark:text-[#22C55E]">
                 {calendarNotice}
               </p>
             )}
@@ -943,11 +943,11 @@ export function OutputDashboard({
         {/* Top Header + Integrated Export Toolbar */}
         <div className="flex flex-col gap-3 border-b border-[#ECEAE4] px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-[#2E2C29]">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
+            <h2 className="font-mono text-[13px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
               Action Items &amp; Deadlines
             </h2>
             {totalTasks > 0 && (
-              <span className="rounded-[5px] bg-[#F4F3EF] px-2 py-0.5 font-mono text-[11px] font-medium text-[#44403C] tabular-nums dark:bg-[#272522] dark:text-[#D4D4D8]">
+              <span className="rounded-[5px] bg-[#F4F3EF] px-2 py-0.5 font-mono text-[13px] font-medium text-[#44403C] tabular-nums dark:bg-[#272522] dark:text-[#D4D4D8]">
                 {completedCount}/{totalTasks} done
               </span>
             )}
@@ -955,9 +955,9 @@ export function OutputDashboard({
               type="button"
               onClick={() => setIsAddOpen((prev) => !prev)}
               aria-expanded={isAddOpen}
-              className="no-print inline-flex min-h-[28px] cursor-pointer items-center gap-1 rounded-[5px] border border-[#E4E2DD] bg-[#FDFCFA] px-2 py-0.5 text-xs font-medium text-[#44403C] whitespace-nowrap transition-colors hover:border-[#15803D]/40 hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#E4E4E7] dark:hover:text-[#22C55E]"
+              className="no-print inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-[5px] border border-[#E4E2DD] bg-[#FDFCFA] px-2.5 py-0.5 text-[13px] font-medium text-[#44403C] whitespace-nowrap transition-colors hover:border-[#15803D]/40 hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#E4E4E7] dark:hover:text-[#22C55E]"
             >
-              <Plus className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Add Task</span>
             </button>
           </div>
@@ -968,7 +968,7 @@ export function OutputDashboard({
               <button
                 type="button"
                 onClick={handleCopyTaskList}
-                className="inline-flex min-h-[32px] cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-[#E4E2DD] bg-[#FDFCFA] px-2.5 py-1 text-xs font-semibold text-[#18181B] whitespace-nowrap transition-colors hover:border-[#D6D3CD] hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
+                className="inline-flex min-h-[34px] cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-[#E4E2DD] bg-[#FDFCFA] px-3 py-1 text-[13px] font-semibold text-[#18181B] whitespace-nowrap transition-colors hover:border-[#D6D3CD] hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
               >
                 {copiedFormattedText ? (
                   <>
@@ -987,7 +987,7 @@ export function OutputDashboard({
                 href={whatsappChecklistUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[32px] items-center justify-center gap-1.5 rounded-[7px] bg-[#15803D] px-3 py-1 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#166534] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
+                className="inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-[7px] bg-[#15803D] px-3.5 py-1 text-[13px] font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#166534] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -1004,7 +1004,7 @@ export function OutputDashboard({
                 type="button"
                 onClick={handleCopyTableTsv}
                 title="Copy table for Excel or Google Sheets"
-                className="inline-flex min-h-[32px] cursor-pointer items-center justify-center gap-1 rounded-[7px] border border-[#E4E2DD] bg-white px-2.5 py-1 text-xs font-medium text-[#57534E] whitespace-nowrap transition-colors hover:bg-[#F4F3EF] hover:text-[#18181B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E] dark:hover:bg-[#272522]"
+                className="inline-flex min-h-[34px] cursor-pointer items-center justify-center gap-1 rounded-[7px] border border-[#E4E2DD] bg-white px-2.5 py-1 text-[13px] font-medium text-[#57534E] whitespace-nowrap transition-colors hover:bg-[#F4F3EF] hover:text-[#18181B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E] dark:hover:bg-[#272522]"
               >
                 {copiedTsv ? (
                   <>
@@ -1023,7 +1023,7 @@ export function OutputDashboard({
                 type="button"
                 onClick={handleDownloadCsv}
                 title="Download CSV"
-                className="inline-flex min-h-[32px] cursor-pointer items-center justify-center gap-1 rounded-[7px] border border-[#E4E2DD] bg-white px-2.5 py-1 text-xs font-medium text-[#57534E] whitespace-nowrap transition-colors hover:bg-[#F4F3EF] hover:text-[#18181B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E] dark:hover:bg-[#272522]"
+                className="inline-flex min-h-[34px] cursor-pointer items-center justify-center gap-1 rounded-[7px] border border-[#E4E2DD] bg-white px-2.5 py-1 text-[13px] font-medium text-[#57534E] whitespace-nowrap transition-colors hover:bg-[#F4F3EF] hover:text-[#18181B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E] dark:hover:bg-[#272522]"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>CSV</span>
@@ -1033,7 +1033,7 @@ export function OutputDashboard({
                 type="button"
                 onClick={handleDownloadIcs}
                 title="Download Calendar (.ics)"
-                className="inline-flex min-h-[32px] cursor-pointer items-center justify-center gap-1 rounded-[7px] border border-[#E4E2DD] bg-white px-2.5 py-1 text-xs font-medium text-[#57534E] whitespace-nowrap transition-colors hover:bg-[#F4F3EF] hover:text-[#18181B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E] dark:hover:bg-[#272522]"
+                className="inline-flex min-h-[34px] cursor-pointer items-center justify-center gap-1 rounded-[7px] border border-[#E4E2DD] bg-white px-2.5 py-1 text-[13px] font-medium text-[#57534E] whitespace-nowrap transition-colors hover:bg-[#F4F3EF] hover:text-[#18181B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E] dark:hover:bg-[#272522]"
               >
                 <CalendarPlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>.ics</span>
@@ -1044,7 +1044,7 @@ export function OutputDashboard({
 
         {/* Sub-Toolbar: Priority Filters + Sort Toggle */}
         {totalTasks > 0 && (
-          <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-[#ECEAE4] bg-[#FDFCFA] px-5 py-2 dark:border-[#2E2C29] dark:bg-[#141413]">
+          <div className="no-print flex flex-wrap items-center justify-between gap-2 border-b border-[#ECEAE4] bg-[#FDFCFA] px-5 py-2.5 dark:border-[#2E2C29] dark:bg-[#141413]">
             <div
               role="group"
               aria-label="Filter tasks by priority"
@@ -1055,7 +1055,7 @@ export function OutputDashboard({
                   key={level}
                   type="button"
                   onClick={() => setPriorityFilter(level)}
-                  className={`min-h-[26px] cursor-pointer rounded-[4px] px-2.5 py-0.5 text-xs font-medium whitespace-nowrap transition-colors ${
+                  className={`min-h-[30px] cursor-pointer rounded-[4px] px-3 py-0.5 text-sm font-medium whitespace-nowrap transition-colors ${
                     priorityFilter === level
                       ? 'bg-[#F4F3EF] font-semibold text-[#18181B] dark:bg-[#272522] dark:text-[#F4F3EF]'
                       : 'text-[#78716C] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
@@ -1070,7 +1070,7 @@ export function OutputDashboard({
               type="button"
               onClick={() => setSortByDate((prev) => !prev)}
               aria-pressed={sortByDate}
-              className={`min-h-[28px] cursor-pointer rounded-[6px] border px-2.5 py-0.5 font-mono text-[11px] font-medium whitespace-nowrap transition-colors ${
+              className={`min-h-[30px] cursor-pointer rounded-[6px] border px-3 py-0.5 font-mono text-[13px] font-medium whitespace-nowrap transition-colors ${
                 sortByDate
                   ? 'border-[#D6D3CD] bg-[#F4F3EF] text-[#18181B] dark:border-[#3F3F46] dark:bg-[#272522] dark:text-[#F4F3EF]'
                   : 'border-[#E4E2DD] bg-white text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E]'
@@ -1105,7 +1105,7 @@ export function OutputDashboard({
                     }
                   }}
                   placeholder="Task description (required)..."
-                  className="min-h-[38px] w-full rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none focus:ring-2 focus:ring-[#15803D]/15 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:placeholder:text-[#71717A]"
+                  className="min-h-[40px] w-full rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-[15px] text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none focus:ring-2 focus:ring-[#15803D]/15 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:placeholder:text-[#71717A]"
                 />
               </div>
 
@@ -1128,7 +1128,7 @@ export function OutputDashboard({
                     }
                   }}
                   placeholder="Assignee (Self)"
-                  className="min-h-[38px] w-full rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-xs text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                  className="min-h-[40px] w-full rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-[15px] text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                 />
               </div>
 
@@ -1156,7 +1156,7 @@ export function OutputDashboard({
                       }
                     }}
                     placeholder="₹ Amount"
-                    className="min-h-[38px] w-full rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 font-mono text-xs text-[#18181B] placeholder:font-sans placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                    className="min-h-[40px] w-full rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 font-mono text-[15px] text-[#18181B] placeholder:font-sans placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                   />
                 </div>
 
@@ -1179,7 +1179,7 @@ export function OutputDashboard({
                       }
                     }}
                     placeholder="Deadline"
-                    className="min-h-[38px] w-full rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 text-xs text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                    className="min-h-[40px] w-full rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 text-[15px] text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                   />
                 </div>
 
@@ -1191,7 +1191,7 @@ export function OutputDashboard({
                     id="add-task-priority"
                     value={addPriority}
                     onChange={(e) => setAddPriority(e.target.value as TaskPriority)}
-                    className="min-h-[38px] w-full cursor-pointer rounded-lg border border-[#E5E2DC] bg-white px-2 py-1.5 text-xs font-medium text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                    className="min-h-[40px] w-full cursor-pointer rounded-lg border border-[#E5E2DC] bg-white px-2 py-1.5 text-sm font-medium text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                   >
                     <option value="High">High</option>
                     <option value="Medium">Medium</option>
@@ -1202,7 +1202,7 @@ export function OutputDashboard({
             </div>
 
             {addAmountError && (
-              <p role="alert" className="mt-2 text-xs font-medium text-red-700 dark:text-red-300">
+              <p role="alert" className="mt-2 text-sm font-medium text-red-700 dark:text-red-300">
                 {addAmountError}
               </p>
             )}
@@ -1214,7 +1214,7 @@ export function OutputDashboard({
                   setAddAmountError(null);
                   setIsAddOpen(false);
                 }}
-                className="min-h-[34px] cursor-pointer rounded-lg border border-[#E5E2DC] bg-white px-3 py-1 text-xs font-medium text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]"
+                className="min-h-[36px] cursor-pointer rounded-lg border border-[#E5E2DC] bg-white px-3.5 py-1 text-sm font-medium text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]"
               >
                 Cancel
               </button>
@@ -1222,7 +1222,7 @@ export function OutputDashboard({
                 type="button"
                 disabled={!addDesc.trim()}
                 onClick={handleAddQuickTask}
-                className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-lg bg-[#15803D] px-3.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-lg bg-[#15803D] px-4 py-1 text-sm font-semibold text-white transition-colors hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Add</span>
@@ -1233,7 +1233,7 @@ export function OutputDashboard({
 
         {/* Interactive Checklist Rows */}
         {displayedTasks.length === 0 ? (
-          <div className="px-5 py-8 text-center text-sm text-[#57534E] dark:text-[#A8A29E]">
+          <div className="px-5 py-8 text-center text-[15px] leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
             {totalTasks === 0
               ? 'No concrete action items were detected — click "+ Add Task" above to add one.'
               : `No ${priorityFilter} priority tasks in this extraction.`}
@@ -1302,7 +1302,7 @@ export function OutputDashboard({
                               }
                             }}
                             placeholder="Task description"
-                            className="min-h-[36px] w-full rounded-lg border border-[#15803D]/60 bg-white px-3 py-1.5 text-sm font-medium text-[#18181B] focus:border-[#15803D] focus:outline-none focus:ring-2 focus:ring-[#15803D]/15 dark:border-[#22C55E]/50 dark:bg-[#141413] dark:text-[#F4F3EF]"
+                            className="min-h-[40px] w-full rounded-lg border border-[#15803D]/60 bg-white px-3 py-1.5 text-[15px] font-medium text-[#18181B] focus:border-[#15803D] focus:outline-none focus:ring-2 focus:ring-[#15803D]/15 dark:border-[#22C55E]/50 dark:bg-[#141413] dark:text-[#F4F3EF]"
                           />
                         </div>
 
@@ -1325,7 +1325,7 @@ export function OutputDashboard({
                               }
                             }}
                             placeholder="Assignee (e.g. Amit)"
-                            className="min-h-[36px] w-full rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-3 py-1.5 text-xs text-[#18181B] focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                            className="min-h-[40px] w-full rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-3 py-1.5 text-[15px] text-[#18181B] focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                           />
                         </div>
 
@@ -1352,7 +1352,7 @@ export function OutputDashboard({
                               }
                             }}
                             placeholder="₹ Amount (optional)"
-                            className="min-h-[36px] w-full rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-3 py-1.5 font-mono text-xs text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                            className="min-h-[40px] w-full rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-3 py-1.5 font-mono text-[15px] text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                           />
                         </div>
                       </div>
@@ -1377,7 +1377,7 @@ export function OutputDashboard({
                               }
                             }}
                             placeholder="Deadline (e.g. 12/12/2026)"
-                            className="min-h-[34px] w-44 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-2.5 py-1 font-mono text-xs text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                            className="min-h-[38px] w-48 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-2.5 py-1 font-mono text-[15px] text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                           />
 
                           <label htmlFor={`edit-priority-${task.id}`} className="sr-only">
@@ -1387,7 +1387,7 @@ export function OutputDashboard({
                             id={`edit-priority-${task.id}`}
                             value={editPriority}
                             onChange={(e) => setEditPriority(e.target.value as TaskPriority)}
-                            className="min-h-[34px] cursor-pointer rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-2.5 py-1 text-xs font-medium text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                            className="min-h-[38px] cursor-pointer rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-2.5 py-1 text-sm font-medium text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                           >
                             <option value="High">High</option>
                             <option value="Medium">Medium</option>
@@ -1401,7 +1401,7 @@ export function OutputDashboard({
                             onClick={() => saveEditingTask(task)}
                             disabled={!editDesc.trim()}
                             aria-label="Save task changes"
-                            className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-lg bg-[#15803D] px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-50"
+                            className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-lg bg-[#15803D] px-3.5 py-1 text-sm font-semibold text-white transition-colors hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             <Check className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Save</span>
@@ -1410,7 +1410,7 @@ export function OutputDashboard({
                             type="button"
                             onClick={cancelEditingTask}
                             aria-label="Cancel editing task"
-                            className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1 text-xs font-medium text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]"
+                            className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-lg border border-[#E5E2DC] bg-white px-3 py-1 text-sm font-medium text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]"
                           >
                             <X className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Cancel</span>
@@ -1418,7 +1418,7 @@ export function OutputDashboard({
                         </div>
                       </div>
                       {editAmountError && (
-                        <p role="alert" className="text-xs font-medium text-red-700 dark:text-red-300">
+                        <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-300">
                           {editAmountError}
                         </p>
                       )}
@@ -1427,7 +1427,7 @@ export function OutputDashboard({
                     <>
                       <div className="min-w-0 flex-1 pt-2">
                         <p
-                          className={`text-sm font-medium leading-relaxed transition-colors duration-150 ${
+                          className={`text-[15px] sm:text-base font-medium leading-[1.55] transition-colors duration-150 ${
                             isChecked
                               ? 'text-[#78716C] line-through dark:text-[#71717A]'
                               : 'text-[#18181B] dark:text-[#F4F3EF]'
@@ -1438,7 +1438,7 @@ export function OutputDashboard({
 
                         <div className="mt-2 flex flex-wrap items-center gap-1.5">
                           {/* Assignee Quiet Pill */}
-                          <span className="inline-flex items-center gap-1 rounded-[5px] bg-[#F4F3EF] px-2 py-0.5 font-mono text-xs text-[#44403C] whitespace-nowrap dark:bg-[#272522] dark:text-[#E4E4E7]">
+                          <span className="inline-flex items-center gap-1 rounded-[5px] bg-[#F4F3EF] px-2 py-0.5 font-mono text-[13px] text-[#44403C] whitespace-nowrap dark:bg-[#272522] dark:text-[#E4E4E7]">
                             <span className="text-[#78716C] dark:text-[#A8A29E]">@</span>
                             <span>{task.assignee}</span>
                           </span>
@@ -1446,36 +1446,36 @@ export function OutputDashboard({
                           {/* Standardized Deadline Quiet Pill */}
                           <span
                             title={task.deadline_relative_label || undefined}
-                            className="inline-flex items-center gap-1 rounded-[5px] bg-[#F4F3EF] px-2 py-0.5 font-mono text-xs text-[#44403C] whitespace-nowrap tabular-nums dark:bg-[#272522] dark:text-[#E4E4E7]"
+                            className="inline-flex items-center gap-1 rounded-[5px] bg-[#F4F3EF] px-2 py-0.5 font-mono text-[13px] text-[#44403C] whitespace-nowrap tabular-nums dark:bg-[#272522] dark:text-[#E4E4E7]"
                           >
-                            <CalendarClock className="h-3 w-3 shrink-0 text-[#78716C] dark:text-[#A8A29E]" aria-hidden="true" />
+                            <CalendarClock className="h-3.5 w-3.5 shrink-0 text-[#78716C] dark:text-[#A8A29E]" aria-hidden="true" />
                             <span>{task.deadline_standardized}</span>
                           </span>
 
                           {/* ₹ Amount Quiet Stationery Pill */}
                           {typeof task.amount_inr === 'number' && task.amount_inr > 0 && (
-                            <span className="inline-flex items-center rounded-[5px] bg-[#F2F8F3] px-2 py-0.5 font-mono text-xs font-semibold text-[#15803D] whitespace-nowrap tabular-nums dark:bg-[#14532D]/40 dark:text-[#22C55E]">
+                            <span className="inline-flex items-center rounded-[5px] bg-[#F2F8F3] px-2 py-0.5 font-mono text-[13px] font-semibold text-[#15803D] whitespace-nowrap tabular-nums dark:bg-[#14532D]/40 dark:text-[#22C55E]">
                               ₹{task.amount_inr.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
                             </span>
                           )}
 
                           {/* Priority Quiet Tag */}
                           <span
-                            className={`inline-flex items-center gap-1 rounded-[5px] px-2 py-0.5 font-mono text-[11px] font-medium whitespace-nowrap ${priorityMeta.classes}`}
+                            className={`inline-flex items-center gap-1 rounded-[5px] px-2 py-0.5 font-mono text-[13px] font-medium whitespace-nowrap ${priorityMeta.classes}`}
                           >
-                            <PriorityIcon className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                            <PriorityIcon className="h-3 w-3 shrink-0" aria-hidden="true" />
                             <span>{task.priority}</span>
                           </span>
 
                           {/* Original Colloquial Phrase */}
                           {task.deadline_raw && (
-                            <span className="text-[11px] text-[#78716C] whitespace-nowrap dark:text-[#A8A29E]">
+                            <span className="text-[13px] text-[#78716C] whitespace-nowrap dark:text-[#A8A29E]">
                               · Said: &ldquo;{task.deadline_raw}&rdquo;
                             </span>
                           )}
 
                           {task.dependencies && task.dependencies.toLowerCase() !== 'none' && (
-                            <span className="text-[11px] text-[#78716C] dark:text-[#A8A29E]">
+                            <span className="text-[13px] text-[#78716C] dark:text-[#A8A29E]">
                               · Depends on: {task.dependencies}
                             </span>
                           )}
@@ -1527,7 +1527,7 @@ export function OutputDashboard({
             <button
               type="button"
               onClick={() => setIsAddOpen(true)}
-              className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-[6px] px-2 py-1 text-xs font-medium text-[#57534E] transition-colors hover:bg-[#F4F3EF] hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#A8A29E] dark:hover:bg-[#1E1D1B] dark:hover:text-[#22C55E]"
+              className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[6px] px-2.5 py-1 text-sm font-medium text-[#57534E] transition-colors hover:bg-[#F4F3EF] hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#A8A29E] dark:hover:bg-[#1E1D1B] dark:hover:text-[#22C55E]"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Add missed task...</span>
@@ -1551,15 +1551,15 @@ export function OutputDashboard({
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECEAE4] pb-3.5 dark:border-[#2E2C29]">
           <div>
-            <h2 className="font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
+            <h2 className="font-mono text-[13px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
               Ready-to-Send Replies
             </h2>
-            <p className="mt-1 text-xs text-[#78716C] dark:text-[#A8A29E]">
+            <p className="mt-1 text-sm leading-relaxed text-[#78716C] dark:text-[#A8A29E]">
               {activeReplyMeta.hint}
             </p>
           </div>
 
-          <span className="inline-flex items-center self-start rounded-[5px] border border-[#E4E2DD] bg-[#F4F3EF] px-2 py-0.5 font-mono text-[11px] font-medium text-[#57534E] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]">
+          <span className="inline-flex items-center self-start rounded-[5px] border border-[#E4E2DD] bg-[#F4F3EF] px-2.5 py-0.5 font-mono text-[13px] font-medium text-[#57534E] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]">
             {result.detected_category} · {result.detected_language}
           </span>
         </div>
@@ -1582,7 +1582,7 @@ export function OutputDashboard({
                   setActiveReplyTab(tab.key);
                   setCopiedReply(false);
                 }}
-                className={`min-h-[34px] flex-1 cursor-pointer rounded-[6px] px-3 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+                className={`min-h-[38px] flex-1 cursor-pointer rounded-[6px] px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors ${
                   active
                     ? 'bg-white font-semibold text-[#15803D] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#1E1D1B] dark:text-[#22C55E]'
                     : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
@@ -1612,16 +1612,12 @@ export function OutputDashboard({
                 [targetKey]: val,
               }));
             }}
-            className={`w-full resize-y border-0 bg-transparent text-[#18181B] placeholder:text-[#A8A29E] focus:outline-none dark:text-[#F4F3EF] ${
-              activeReplyMeta.key === 'native_script'
-                ? 'text-[15.5px] leading-relaxed'
-                : 'text-sm leading-relaxed'
-            }`}
+            className="w-full resize-y border-0 bg-transparent text-[16px] md:text-base leading-[1.6] text-[#18181B] placeholder:text-[#A8A29E] focus:outline-none dark:text-[#F4F3EF]"
           />
 
-          <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#D3E5D7] pt-2 text-[11px] text-[#57534E] dark:border-[#22C55E]/20 dark:text-[#A8A29E]">
+          <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#D3E5D7] pt-2 text-[13px] text-[#57534E] dark:border-[#22C55E]/20 dark:text-[#A8A29E]">
             <span>Edit any line directly inside the bubble</span>
-            <span className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-[#57534E] dark:text-[#A8A29E]">
+            <span className="inline-flex items-center gap-1 font-mono text-[13px] font-medium text-[#57534E] dark:text-[#A8A29E]">
               <span>Ready</span>
               <CheckCheck className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
             </span>
@@ -1633,7 +1629,7 @@ export function OutputDashboard({
           <button
             type="button"
             onClick={handleCopyActiveReply}
-            className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[8px] border border-[#E4E2DD] bg-white px-4 py-2 text-xs font-semibold text-[#18181B] whitespace-nowrap shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors hover:bg-[#F7F6F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
+            className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[8px] border border-[#E4E2DD] bg-white px-4 py-2 text-sm font-semibold text-[#18181B] whitespace-nowrap shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors hover:bg-[#F7F6F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
           >
             {copiedReply ? (
               <>
@@ -1652,7 +1648,7 @@ export function OutputDashboard({
             href={whatsappReplyUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-[8px] bg-[#15803D] px-4 py-2 text-xs font-semibold text-white whitespace-nowrap shadow-[0_1px_2px_rgba(24,24,27,0.06)] transition-colors hover:bg-[#166534] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-[8px] bg-[#15803D] px-4 py-2 text-sm font-semibold text-white whitespace-nowrap shadow-[0_1px_2px_rgba(24,24,27,0.06)] transition-colors hover:bg-[#166534] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
           >
             <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>Open in WhatsApp</span>

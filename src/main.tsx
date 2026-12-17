@@ -5,7 +5,28 @@ import {ErrorBoundary} from './components/ErrorBoundary.tsx';
 import './index.css';
 
 if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-  registerSW({immediate: true});
+  if (import.meta.env.PROD) {
+    registerSW({immediate: true});
+  } else {
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((registrations) =>
+        Promise.all(registrations.map((registration) => registration.unregister())),
+      )
+      .catch(() => undefined);
+    if (typeof caches !== 'undefined') {
+      caches
+        .keys()
+        .then((keys) =>
+          Promise.all(
+            keys
+              .filter((k) => k.startsWith('chat2action-shell-') || k.startsWith('workbox-'))
+              .map((k) => caches.delete(k)),
+          ),
+        )
+        .catch(() => undefined);
+    }
+  }
 }
 
 createRoot(document.getElementById('root')!).render(

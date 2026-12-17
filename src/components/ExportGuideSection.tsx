@@ -41,11 +41,11 @@ export function ExportGuideSection({ onGoToUpload }: ExportGuideSectionProps) {
           <div>
             <h2
               id="export-guide-heading"
-              className="text-base font-bold tracking-tight text-[#18181B] dark:text-[#F4F3EF]"
+              className="text-lg font-bold tracking-tight text-[#18181B] dark:text-[#F4F3EF]"
             >
               How to export a WhatsApp group chat
             </h2>
-            <p className="mt-0.5 text-xs text-[#57534E] dark:text-[#A8A29E]">
+            <p className="mt-1 text-[15px] leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
               Download the lightweight .txt file in 3 taps and drop it into the box above.
             </p>
           </div>
@@ -56,7 +56,7 @@ export function ExportGuideSection({ onGoToUpload }: ExportGuideSectionProps) {
               e.preventDefault();
               onGoToUpload();
             }}
-            className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-[#15803D] px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#166534] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
+            className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-[#15803D] px-3.5 py-2 text-sm font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#166534] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
           >
             <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Go to Upload Box</span>
@@ -67,17 +67,17 @@ export function ExportGuideSection({ onGoToUpload }: ExportGuideSectionProps) {
           {EXPORT_STEPS.map((step) => (
             <li
               key={step.number}
-              className="flex flex-col gap-3 py-3.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex items-start gap-3">
-                <span className="inline-flex h-6 min-w-[1.75rem] shrink-0 items-center justify-center rounded-md border border-[#E4E2DD] bg-[#FAF9F6] font-mono text-[11px] font-bold text-[#15803D] tabular-nums dark:border-[#2E2C29] dark:bg-[#272522] dark:text-[#22C55E]">
+                <span className="mt-0.5 inline-flex h-7 min-w-[2rem] shrink-0 items-center justify-center rounded-md border border-[#E4E2DD] bg-[#FAF9F6] font-mono text-[13px] font-bold text-[#15803D] tabular-nums dark:border-[#2E2C29] dark:bg-[#272522] dark:text-[#22C55E]">
                   {step.number}
                 </span>
                 <div>
-                  <h3 className="text-sm font-semibold text-[#18181B] dark:text-[#F4F3EF]">
+                  <h3 className="text-base font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                     {step.title}
                   </h3>
-                  <p className="mt-0.5 text-xs leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
+                  <p className="mt-1 text-[15px] leading-[1.6] text-[#57534E] dark:text-[#A8A29E]">
                     {step.description}
                   </p>
                 </div>
