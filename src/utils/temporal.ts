@@ -1,3 +1,5 @@
+import type { KeyDateEvent, OfficeMilestone } from '../types';
+
 export function formatIstReferenceTimestamp(date: Date = new Date()): string {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Kolkata',
@@ -152,3 +154,85 @@ export function compareIndianDates(a?: string, b?: string): number {
   if (!parsedA && parsedB) return 1;
   return 0;
 }
+
+const MERGE_STOP_WORDS = new Set([
+  'the',
+  'a',
+  'an',
+  'for',
+  'to',
+  'on',
+  'by',
+  'at',
+  'of',
+  'in',
+  'with',
+  'and',
+  'or',
+]);
+
+function normalizeEventTitle(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function tokenizeEventTitle(text: string): string[] {
+  return normalizeEventTitle(text)
+    .split(' ')
+    .filter((token) => token.length > 1 && !MERGE_STOP_WORDS.has(token));
+}
+
+function areSimilarEvents(aTitle: string, bTitle: string): boolean {
+  const normA = normalizeEventTitle(aTitle);
+  const normB = normalizeEventTitle(bTitle);
+  if (!normA || !normB) return false;
+  if (normA === normB) return true;
+  if (normA.length >= 4 && normB.includes(normA)) return true;
+  if (normB.length >= 4 && normA.includes(normB)) return true;
+
+  const tokensA = tokenizeEventTitle(aTitle);
+  const tokensB = tokenizeEventTitle(bTitle);
+  if (tokensA.length === 0 || tokensB.length === 0) return false;
+
+  const setB = new Set(tokensB);
+  const sharedCount = tokensA.filter((token) => setB.has(token)).length;
+  const overlapRatio = sharedCount / Math.min(tokensA.length, tokensB.length);
+  return overlapRatio >= 0.75;
+}
+
+export function mergeDatesAndMilestones(
+  events: KeyDateEvent[] = [],
+  milestones: OfficeMilestone[] = [],
+): KeyDateEvent[] {
+  const merged: KeyDateEvent[] = events.map((ev) => ({ ...ev }));
+
+  for (const milestone of milestones) {
+    const title = milestone.title?.trim();
+    if (!title) continue;
+    const when = milestone.when?.trim() || 'Not specified';
+
+    const existing = merged.find((ev) => areSimilarEvents(ev.event, title));
+    if (existing) {
+      if (
+        (!existing.deadline_standardized ||
+          existing.deadline_standardized.toLowerCase() === 'not specified') &&
+        when.toLowerCase() !== 'not specified'
+      ) {
+        existing.deadline_standardized = when;
+        existing.deadline_relative_label = when;
+      }
+      continue;
+    }
+
+    merged.push({
+      event: title,
+      deadline_raw: '',
+      deadline_standardized: when,
+      deadline_relative_label: when,
+    });
+  }
+
+  return merged.sort((a, b) =>
+    compareIndianDates(a.deadline_standardized, b.deadline_standardized),
+  );
+}
+

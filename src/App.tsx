@@ -49,6 +49,7 @@ import {
 } from './utils/historyStorage';
 import {
   collectVerifiedUpiIdsFromText,
+  computeKhataSplitLedger,
   extractUpiHandlesFromText,
   SAMPLE_KHATA_EXTRACTION_RESULT,
   SAMPLE_SPLIT_CHAT_TEXT,
@@ -244,6 +245,9 @@ export default function App() {
   const [activeOutputTab, setActiveOutputTab] = useState<OutputTabId>(() =>
     initialResolution.route.path === '/whatsapp-khata-split' ? 'khata' : 'actions',
   );
+  const [lastResultHasMedia, setLastResultHasMedia] = useState<boolean>(false);
+  const [showGuideOnResults, setShowGuideOnResults] = useState<boolean>(false);
+  const [openAddExpenseTrigger, setOpenAddExpenseTrigger] = useState<number>(0);
   const [activeSection, setActiveSection] = useState<NavSectionId>('voice-note');
   const [highlightedSection, setHighlightedSection] = useState<NavSectionId | null>(null);
   const [navToast, setNavToast] = useState<{
@@ -514,6 +518,8 @@ export default function App() {
     }
     setIsResetConfirmOpen(false);
     setResult(null);
+    setLastResultHasMedia(false);
+    setShowGuideOnResults(false);
     setActiveHistoryId(null);
     setLastExtractionInput(null);
     setResultRevision((prev) => prev + 1);
@@ -568,6 +574,8 @@ export default function App() {
       setLastExtractionInput(null);
     }
 
+    setLastResultHasMedia(entry.sourceType === 'voice' || entry.sourceType === 'image');
+    setShowGuideOnResults(false);
     setResult({ ...entry.extractedData });
     setActiveHistoryId(entry.id);
     setResultRevision((prev) => prev + 1);
@@ -623,6 +631,8 @@ export default function App() {
     const clonedSample = JSON.parse(
       JSON.stringify(SAMPLE_KHATA_EXTRACTION_RESULT),
     ) as ExtractionResult;
+    setLastResultHasMedia(false);
+    setShowGuideOnResults(false);
     setResult(clonedSample);
     setResultRevision((prev) => prev + 1);
     setActiveOutputTab('khata');
@@ -717,6 +727,25 @@ export default function App() {
       handleJumpToSection('voice-note');
       triggerSectionHighlight('voice-note');
       return;
+    }
+
+    if (sectionId === 'khata-upi') {
+      const khataLedger = computeKhataSplitLedger(result.payments_and_khata);
+      const hasExpenses =
+        khataLedger.totalGroupSpendInr > 0 ||
+        khataLedger.hasExpenses ||
+        khataLedger.hasSettlements;
+      if (!hasExpenses) {
+        setActiveOutputTab('actions');
+        setActiveSection('action-board');
+        setOpenAddExpenseTrigger((prev) => prev + 1);
+        showNavToast('No expenses detected — add one with + Add Expense');
+        window.requestAnimationFrame(() => {
+          const targetEl = document.getElementById('results-bento');
+          targetEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+        return;
+      }
     }
 
     const tabBySection: Record<Exclude<NavSectionId, 'voice-note'>, OutputTabId> = {
@@ -1212,10 +1241,14 @@ export default function App() {
         audio: effectiveAudio,
         images: effectiveImages,
       });
+      setLastResultHasMedia(effectiveMode === 'audio' || effectiveMode === 'image');
+      setShowGuideOnResults(false);
       setResult(extractedPayload);
       setResultRevision((prev) => prev + 1);
       setActiveOutputTab(
-        contextHint === 'khata' && extractedPayload.payments_and_khata?.has_payment_info
+        contextHint === 'khata' &&
+          extractedPayload.payments_and_khata?.has_payment_info &&
+          extractedPayload.tasks.length === 0
           ? 'khata'
           : 'actions',
       );
@@ -1731,6 +1764,8 @@ export default function App() {
                   highlightedSection={highlightedSection}
                   activeTab={activeOutputTab}
                   onTabChange={setActiveOutputTab}
+                  hasUploadedMedia={lastResultHasMedia}
+                  openAddExpenseTrigger={openAddExpenseTrigger}
                 />
               </Suspense>
             </ErrorBoundary>
@@ -1745,11 +1780,33 @@ export default function App() {
           onLoadKhataSample={handleLoadSampleSplit}
         />
 
-        {/* Compact Before -> After Real Example Showcase */}
-        <BeforeAfterShowcase onLoadExample={handleLoadBeforeAfterExample} />
+        {/* Marketing Showcase & Export Guide — tucked behind a collapsed toggle when results are active */}
+        {result ? (
+          <div className="no-print mx-auto mt-8 max-w-[780px]">
+            <button
+              type="button"
+              onClick={() => setShowGuideOnResults((prev) => !prev)}
+              aria-expanded={showGuideOnResults}
+              className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-[#57534E] underline decoration-[#D6D3CD] underline-offset-4 transition-colors hover:text-[#15803D] hover:decoration-[#15803D] dark:text-[#A8A29E] dark:decoration-[#3F3F46] dark:hover:text-[#22C55E]"
+            >
+              <span>{showGuideOnResults ? 'Hide guide' : 'Show guide'}</span>
+            </button>
+            {showGuideOnResults && (
+              <div className="animate-panel-enter">
+                <BeforeAfterShowcase onLoadExample={handleLoadBeforeAfterExample} />
+                <ExportGuideSection onGoToUpload={handleTryFeature} />
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
+            {/* Compact Before -> After Real Example Showcase */}
+            <BeforeAfterShowcase onLoadExample={handleLoadBeforeAfterExample} />
 
-        {/* WhatsApp Group Chat Export Guide */}
-        <ExportGuideSection onGoToUpload={handleTryFeature} />
+            {/* WhatsApp Group Chat Export Guide */}
+            <ExportGuideSection onGoToUpload={handleTryFeature} />
+          </>
+        )}
 
         {/* Frequently Asked Questions */}
         <FaqSection />

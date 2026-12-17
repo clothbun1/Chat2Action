@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { compareIndianDates, parseIndianDateString } from '../src/utils/temporal';
+import {
+  compareIndianDates,
+  mergeDatesAndMilestones,
+  parseIndianDateString,
+} from '../src/utils/temporal';
 
 describe('temporal Indian DD/MM/YYYY parser', () => {
   it('parses DD/MM/YYYY strictly without US MM/DD confusion', () => {
@@ -24,4 +28,26 @@ describe('temporal Indian DD/MM/YYYY parser', () => {
       'Not specified',
     ]);
   });
+
+  it('merges and deduplicates overlapping key dates and corporate milestones', () => {
+    const merged = mergeDatesAndMilestones(
+      [
+        {
+          event: 'Client Demo',
+          deadline_raw: 'kal subah 10:30 AM',
+          deadline_standardized: '18/12/2026, 10:30 AM',
+          deadline_relative_label: 'Tomorrow 10:30 AM',
+        },
+      ],
+      [
+        { title: 'Client demo (pre-poned)', when: '18/12/2026, 10:30 AM' },
+        { title: 'Checkout Fix EOD', when: '17/12/2026, 07:00 PM' },
+      ],
+    );
+
+    expect(merged).toHaveLength(2);
+    expect(merged[0].event).toBe('Checkout Fix EOD');
+    expect(merged[1].event).toBe('Client Demo');
+  });
 });
+

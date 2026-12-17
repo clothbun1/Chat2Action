@@ -28,6 +28,8 @@ import {
   Table2,
   Ticket,
   Trash2,
+  UserCheck,
+  Users,
   X,
 } from 'lucide-react';
 import type {
@@ -35,6 +37,7 @@ import type {
   DetectedCategory,
   ExtractedTask,
   ExtractionResult,
+  KhataExpenseItem,
   OutputLanguage,
   PaymentsAndKhata,
   ReplyTone,
@@ -53,14 +56,13 @@ import {
   generateIcsCalendar,
 } from '../utils/exportTools';
 import { computeKhataSplitLedger, formatInrAmount } from '../utils/khataSplit';
-import { compareIndianDates } from '../utils/temporal';
+import { compareIndianDates, mergeDatesAndMilestones } from '../utils/temporal';
 import type { NavSectionId } from './BottomNav';
 import { DecisionsPollsCard } from './DecisionsPollsCard';
 import { GroupVibeCard } from './GroupVibeCard';
 import { KhataCard } from './KhataCard';
 import {
   DukanOrderView,
-  OfficeCorporateExtras,
   SocietyTicketView,
   StudentAssignmentView,
 } from './ModeOutputs';
@@ -94,6 +96,8 @@ interface OutputDashboardProps {
   highlightedSection?: NavSectionId | null;
   activeTab?: OutputTabId;
   onTabChange?: (tab: OutputTabId) => void;
+  hasUploadedMedia?: boolean;
+  openAddExpenseTrigger?: number;
 }
 
 type PriorityFilter = 'All' | TaskPriority;
@@ -201,6 +205,8 @@ export function OutputDashboard({
   highlightedSection = null,
   activeTab,
   onTabChange,
+  hasUploadedMedia = false,
+  openAddExpenseTrigger = 0,
 }: OutputDashboardProps) {
   const [internalTab, setInternalTab] = useState<OutputTabId>('actions');
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>('All');
@@ -240,14 +246,38 @@ export function OutputDashboard({
   const [addPriority, setAddPriority] = useState<TaskPriority>('Medium');
   const [addAmountError, setAddAmountError] = useState<string | null>(null);
 
+  // Inline "+ Add Expense" bar when no Khata expenses exist
+  const [isQuickExpenseOpen, setIsQuickExpenseOpen] = useState(false);
+  const [quickExpDesc, setQuickExpDesc] = useState('');
+  const [quickExpAmount, setQuickExpAmount] = useState('');
+  const [quickExpPaidBy, setQuickExpPaidBy] = useState('');
+  const [quickExpError, setQuickExpError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (openAddExpenseTrigger > 0) {
+      setIsQuickExpenseOpen(true);
+      setQuickExpError(null);
+    }
+  }, [openAddExpenseTrigger]);
+
   useEffect(() => {
     if (result) {
+      const isOffice = result.detected_category === 'Office / Corporate';
+      const corpDraft = result.office_data?.corporate_reply_draft?.trim() || '';
+      const vendorDraft = result.dukan_data?.vendor_reply_draft?.trim() || '';
+      const societyDraft = result.society_data?.acknowledgment_reply?.trim() || '';
+      const studentDraft = result.student_data?.group_reply_draft?.trim() || '';
+
       setEditedReplies({
-        professional_english: result.draft_replies.professional_english || '',
-        selected_dialect_romanized: result.draft_replies.selected_dialect_romanized || '',
+        professional_english: result.draft_replies.professional_english || corpDraft || '',
+        selected_dialect_romanized:
+          result.draft_replies.selected_dialect_romanized || studentDraft || '',
         native_script: result.draft_replies.native_script || '',
-        respectful_boss: result.draft_replies.respectful_boss || '',
-        vendor_client: result.draft_replies.vendor_client || '',
+        respectful_boss:
+          isOffice && corpDraft
+            ? corpDraft
+            : result.draft_replies.respectful_boss || societyDraft || '',
+        vendor_client: result.draft_replies.vendor_client || vendorDraft || '',
         casual_bro: result.draft_replies.casual_bro || '',
         polite_rejection: result.draft_replies.polite_rejection || '',
         whatsapp_bullet_summary: result.draft_replies.whatsapp_bullet_summary || '',
@@ -269,6 +299,11 @@ export function OutputDashboard({
       setAddDeadline('');
       setAddPriority('Medium');
       setAddAmountError(null);
+      setIsQuickExpenseOpen(false);
+      setQuickExpDesc('');
+      setQuickExpAmount('');
+      setQuickExpPaidBy('');
+      setQuickExpError(null);
 
       if (result.detected_category === 'Vendor / Dukan Order') {
         setActiveReplyTab('vendor_client');
@@ -308,9 +343,11 @@ export function OutputDashboard({
       )
     : priorityFilteredTasks;
 
-  const sortedEvents = [...result.key_dates_events].sort((a, b) =>
-    compareIndianDates(a.deadline_standardized, b.deadline_standardized),
+  const sortedEvents = mergeDatesAndMilestones(
+    result.key_dates_events,
+    result.office_data?.milestones,
   );
+  const peopleToLoop = result.office_data?.people_to_loop ?? [];
 
   const hasNativeScript = editedReplies.native_script.trim().length > 0;
   const romanizedLabel =
@@ -375,7 +412,16 @@ export function OutputDashboard({
     upi_contacts: [],
   };
   const khataOverview = computeKhataSplitLedger(khataData);
-  const datesPollCount = sortedEvents.length + (result.unresolved_decisions?.length ?? 0);
+  const hasKhataExpenses =
+    khataOverview.totalGroupSpendInr > 0 ||
+    khataOverview.hasExpenses ||
+    khataOverview.hasSettlements;
+  const resolvedTab: OutputTabId =
+    currentTab === 'khata' && !hasKhataExpenses ? 'actions' : currentTab;
+  const datesPeopleCount =
+    sortedEvents.length +
+    peopleToLoop.length +
+    (result.unresolved_decisions?.length ?? 0);
 
   const handleCopyFullSummary = async () => {
     const ok = await copyToClipboard(formatTasksAsPlainText(result));
@@ -565,7 +611,6 @@ export function OutputDashboard({
                   { value: 'english', label: 'English' },
                   { value: 'hinglish', label: 'Hinglish' },
                   { value: 'hindi_devanagari', label: 'हिंदी' },
-                  { value: 'same_as_input', label: 'Same as Input' },
                 ] as const
               ).map((opt) => {
                 const activeLang = (result.output_language ?? outputLanguage) === opt.value;
@@ -767,17 +812,12 @@ export function OutputDashboard({
             </div>
           )}
 
-        {result.language_confidence_signals.length > 0 && (
-          <p className="mt-2.5 text-[13px] text-[#57534E] dark:text-[#A8A29E]">
-            Context cues: {result.language_confidence_signals.join(', ')}
-          </p>
-        )}
-
-        {result.transcript && (
+        {result.transcript && hasUploadedMedia && (
           <div className="mt-3.5 border-t border-[#ECEAE4] pt-3 dark:border-[#2E2C29]">
             <button
               type="button"
               onClick={() => setShowTranscript((prev) => !prev)}
+              aria-expanded={showTranscript}
               className="no-print inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 text-sm font-semibold text-[#15803D] hover:underline dark:text-[#22C55E]"
             >
               <span>{showTranscript ? 'Hide transcript / OCR text' : 'View transcript / OCR text'}</span>
@@ -847,56 +887,189 @@ export function OutputDashboard({
       </section>
 
       {/* SEGMENTED OUTPUT NAVIGATION TABS */}
-      <nav aria-label="Extracted output sections" className="no-print">
-        <div
-          role="tablist"
-          aria-label="Output workspace tabs"
-          className="flex w-full flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar rounded-[10px] border border-[#E8E5DF] bg-[#FFFFFF] p-1 shadow-[0_1px_3px_rgba(0,0,0,0.03)] dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
-        >
-          {(
-            [
-              {
-                id: 'actions' as const,
-                label: `Action Items (${totalTasks})`,
-              },
-              {
-                id: 'khata' as const,
-                label: `Khata & Splits (${formatInrAmount(khataOverview.totalGroupSpendInr)})`,
-              },
-              {
-                id: 'replies' as const,
-                label: 'Draft Replies',
-              },
-              {
-                id: 'dates_poll' as const,
-                label: datesPollCount > 0 ? `Dates & Poll (${datesPollCount})` : 'Dates & Poll',
-              },
-            ] as const
-          ).map((tab) => {
-            const isActive = currentTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => selectTab(tab.id)}
-                className={`min-h-[40px] flex-1 shrink-0 cursor-pointer rounded-[8px] border px-3.5 py-2 text-sm whitespace-nowrap tabular-nums transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] ${
-                  isActive
-                    ? 'border-[#15803D]/25 bg-[#ECFDF3] font-semibold text-[#15803D] dark:border-[#22C55E]/30 dark:bg-[#14532D]/40 dark:text-[#22C55E]'
-                    : 'border-transparent text-[#57534E] font-medium hover:bg-[#FAF9F6] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:bg-[#141413] dark:hover:text-[#F4F3EF]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+      <nav aria-label="Extracted output sections" className="no-print space-y-2.5">
+        <div className="flex w-full flex-wrap items-center justify-between gap-1.5 rounded-[10px] border border-[#E8E5DF] bg-[#FFFFFF] p-1 shadow-[0_1px_3px_rgba(0,0,0,0.03)] dark:border-[#2E2C29] dark:bg-[#1E1D1B]">
+          <div
+            role="tablist"
+            aria-label="Output workspace tabs"
+            className="flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar"
+          >
+            {(
+              [
+                {
+                  id: 'actions' as const,
+                  label: `Tasks (${totalTasks})`,
+                },
+                {
+                  id: 'replies' as const,
+                  label: 'Replies',
+                },
+                ...(hasKhataExpenses
+                  ? [
+                      {
+                        id: 'khata' as const,
+                        label: `Khata (${formatInrAmount(khataOverview.totalGroupSpendInr)})`,
+                      },
+                    ]
+                  : []),
+                {
+                  id: 'dates_poll' as const,
+                  label:
+                    datesPeopleCount > 0
+                      ? `Dates & People (${datesPeopleCount})`
+                      : 'Dates & People',
+                },
+              ] as const
+            ).map((tab) => {
+              const isActive = resolvedTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => selectTab(tab.id)}
+                  className={`min-h-[40px] flex-1 shrink-0 cursor-pointer rounded-[8px] border px-3.5 py-2 text-sm whitespace-nowrap tabular-nums transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] ${
+                    isActive
+                      ? 'border-[#15803D]/25 bg-[#ECFDF3] font-semibold text-[#15803D] dark:border-[#22C55E]/30 dark:bg-[#14532D]/40 dark:text-[#22C55E]'
+                      : 'border-transparent text-[#57534E] font-medium hover:bg-[#FAF9F6] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:bg-[#141413] dark:hover:text-[#F4F3EF]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {!hasKhataExpenses && (
+            <button
+              type="button"
+              onClick={() => {
+                setQuickExpError(null);
+                setIsQuickExpenseOpen((prev) => !prev);
+              }}
+              aria-expanded={isQuickExpenseOpen}
+              className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1 rounded-[7px] px-3 py-1.5 text-[13px] font-medium text-[#57534E] whitespace-nowrap transition-colors duration-150 hover:bg-[#FAF9F6] hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#A8A29E] dark:hover:bg-[#141413] dark:hover:text-[#22C55E]"
+            >
+              <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Add Expense</span>
+            </button>
+          )}
         </div>
+
+        {/* Compact Inline Add Expense Bar (when no expenses were detected) */}
+        {!hasKhataExpenses && isQuickExpenseOpen && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const cleanDesc = quickExpDesc.trim();
+              const parsedAmt = parseAmountInput(quickExpAmount);
+              const cleanPayer = quickExpPaidBy.trim() || 'You';
+              if (!cleanDesc) {
+                setQuickExpError('Enter an expense item (e.g. Cab or Dinner).');
+                return;
+              }
+              if (parsedAmt === null || parsedAmt > 10_000_000) {
+                setQuickExpError('Enter a valid amount in ₹.');
+                return;
+              }
+              const newItem: KhataExpenseItem = {
+                id: `exp-manual-${Date.now().toString(36)}`,
+                description: cleanDesc,
+                paid_by: cleanPayer,
+                amount: parsedAmt,
+                split_type: 'equal',
+                included_participants: [cleanPayer],
+                excluded_reason: null,
+                custom_shares: null,
+              };
+              const nextParticipants = Array.from(
+                new Set([...(khataData.participants_all ?? []), cleanPayer]),
+              );
+              onUpdateKhata?.({
+                ...khataData,
+                has_payment_info: true,
+                participants_all: nextParticipants,
+                expenses: [...(khataData.expenses ?? []), newItem],
+              });
+              setQuickExpDesc('');
+              setQuickExpAmount('');
+              setQuickExpPaidBy('');
+              setQuickExpError(null);
+              setIsQuickExpenseOpen(false);
+              selectTab('khata');
+              onShowToast?.(`Added "${cleanDesc}" (${formatInrAmount(parsedAmt)}) to Khata`);
+            }}
+            className="animate-panel-enter space-y-2 rounded-[10px] border border-[#E8E5DF] bg-[#FFFFFF] p-3.5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
+          >
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+              <input
+                type="text"
+                autoFocus
+                maxLength={120}
+                value={quickExpDesc}
+                onChange={(e) => {
+                  setQuickExpDesc(e.target.value);
+                  if (quickExpError) setQuickExpError(null);
+                }}
+                placeholder="Item (e.g. Team Lunch)"
+                aria-label="Expense description"
+                className="min-h-[38px] rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1.5 text-sm text-[#18181B] focus:border-[#15803D] focus:bg-white focus:outline-none sm:col-span-5 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+              />
+              <input
+                type="text"
+                inputMode="decimal"
+                maxLength={16}
+                value={quickExpAmount}
+                onChange={(e) => {
+                  setQuickExpAmount(e.target.value);
+                  if (quickExpError) setQuickExpError(null);
+                }}
+                placeholder="₹ Amount"
+                aria-label="Expense amount in INR"
+                className="min-h-[38px] rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1.5 font-mono text-sm text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:bg-white focus:outline-none sm:col-span-3 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+              />
+              <input
+                type="text"
+                maxLength={60}
+                value={quickExpPaidBy}
+                onChange={(e) => setQuickExpPaidBy(e.target.value)}
+                placeholder="Paid by (You)"
+                aria-label="Who paid this expense"
+                className="min-h-[38px] rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1.5 text-sm text-[#18181B] focus:border-[#15803D] focus:bg-white focus:outline-none sm:col-span-2 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+              />
+              <div className="flex items-center gap-1.5 sm:col-span-2 sm:justify-end">
+                <button
+                  type="submit"
+                  className="min-h-[38px] flex-1 cursor-pointer rounded-lg bg-[#15803D] px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-[#166534] sm:flex-initial"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickExpError(null);
+                    setIsQuickExpenseOpen(false);
+                  }}
+                  aria-label="Cancel adding expense"
+                  className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-lg border border-[#E4E2DD] bg-white px-2.5 py-1.5 text-sm text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+            {quickExpError && (
+              <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-300">
+                {quickExpError}
+              </p>
+            )}
+          </form>
+        )}
       </nav>
 
       {/* ACTIVE TAB CONTENT */}
-      <div key={currentTab} className="animate-panel-enter">
-        {currentTab === 'actions' && (
+      <div key={resolvedTab} className="animate-panel-enter">
+        {resolvedTab === 'actions' && (
           <div className="space-y-5">
           {/* AUTO-DETECTED CATEGORY DETAILS (WHEN PRESENT) */}
           {result.detected_category === 'Vendor / Dukan Order' && result.dukan_data && (
@@ -904,9 +1077,6 @@ export function OutputDashboard({
           )}
           {result.detected_category === 'Society / RWA / Tenant' && result.society_data && (
             <SocietyTicketView data={result.society_data} />
-          )}
-          {result.detected_category === 'Office / Corporate' && result.office_data && (
-            <OfficeCorporateExtras data={result.office_data} />
           )}
           {result.detected_category === 'Student / Assignment' && result.student_data && (
             <StudentAssignmentView data={result.student_data} />
@@ -1520,7 +1690,7 @@ export function OutputDashboard({
         </div>
       )}
 
-      {currentTab === 'khata' && (
+      {resolvedTab === 'khata' && hasKhataExpenses && (
         <KhataCard
           khata={khataData}
           onToggleSettled={onToggleTransactionSettled}
@@ -1531,7 +1701,7 @@ export function OutputDashboard({
         />
       )}
 
-      {currentTab === 'replies' && (
+      {resolvedTab === 'replies' && (
         <section
           id="reply-drafts"
           aria-label="Ready-to-Send Replies"
@@ -1653,9 +1823,9 @@ export function OutputDashboard({
         </section>
       )}
 
-      {currentTab === 'dates_poll' && (
+      {resolvedTab === 'dates_poll' && (
         <div className="space-y-5">
-          {/* Key Dates & Events Card */}
+          {/* Key Dates & Events (Deduplicated with Corporate Milestones) */}
           <section
             aria-label="Key Dates and Events"
             className="rounded-[12px] border border-[#E8E5DF] bg-[#FFFFFF] p-5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-colors duration-200 sm:p-6 dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
@@ -1666,7 +1836,7 @@ export function OutputDashboard({
               </h2>
               <button
                 type="button"
-                disabled={totalTasks === 0 && result.key_dates_events.length === 0}
+                disabled={totalTasks === 0 && sortedEvents.length === 0}
                 onClick={handleDownloadIcs}
                 className="no-print inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#E8E5DF] bg-[#FAF9F6] px-3 py-1 text-[13px] font-medium text-[#44403C] whitespace-nowrap transition-colors hover:border-[#D6D3CD] hover:bg-[#F4F3EF] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#E4E4E7]"
               >
@@ -1759,6 +1929,32 @@ export function OutputDashboard({
               </p>
             )}
           </section>
+
+          {/* People to Loop (Merged from Office / Corporate mode) */}
+          {peopleToLoop.length > 0 && (
+            <section
+              aria-label="People to Loop"
+              className="rounded-[12px] border border-[#E8E5DF] bg-[#FFFFFF] p-5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-colors duration-200 sm:p-6 dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
+            >
+              <div className="flex items-center gap-2 border-b border-[#ECEAE4] pb-3.5 dark:border-[#2E2C29]">
+                <Users className="h-4 w-4 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                <h2 className="font-mono text-[13px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
+                  People to Loop ({peopleToLoop.length})
+                </h2>
+              </div>
+              <div className="mt-3.5 flex flex-wrap gap-2">
+                {peopleToLoop.map((person, idx) => (
+                  <span
+                    key={`${person}-${idx}`}
+                    className="inline-flex items-center gap-1.5 rounded-[7px] border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1.5 text-sm font-medium text-[#18181B] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                  >
+                    <UserCheck className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                    <span>{person}</span>
+                  </span>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Group Catch-Up & Unresolved Decisions Poll Builder */}
           <DecisionsPollsCard
