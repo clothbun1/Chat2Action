@@ -14,7 +14,7 @@ html.light {
   --c2a-bg: #FAF9F6;
   --c2a-card: #FFFFFF;
   --c2a-secondary: #F4F3EF;
-  --c2a-border: #E4E2DD;
+  --c2a-border: #E8E5DF;
   --c2a-ink: #18181B;
   --c2a-muted: #57534E;
   --c2a-accent: #15803D;
@@ -97,6 +97,29 @@ html.dark {
   animation: shimmer-sweep 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
 
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-panel-enter {
+  animation: fadeSlideUp 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -106,7 +129,8 @@ html.dark {
   .animate-eq-3,
   .animate-eq-4,
   .animate-eq-5,
-  .animate-shimmer {
+  .animate-shimmer,
+  .animate-panel-enter {
     animation: none;
   }
 }

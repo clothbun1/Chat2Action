@@ -39,24 +39,24 @@ export function BeforeAfterShowcase({ onLoadExample }: BeforeAfterShowcaseProps)
         </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {/* Left Side: Messy WhatsApp Input */}
-        <article className="flex flex-col justify-between rounded-[10px] border border-[#E4E2DD] bg-white p-4 shadow-[0_1px_2px_rgba(24,24,27,0.04)] dark:border-[#2E2C29] dark:bg-[#1E1D1B]">
+        <article className="flex flex-col justify-between rounded-[12px] border border-[#E8E5DF] bg-[#FFFFFF] p-5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:border-[#2E2C29] dark:bg-[#1E1D1B]">
           <div>
-            <div className="mb-3 flex items-center justify-between border-b border-[#E4E2DD] pb-2 dark:border-[#2E2C29]">
-              <span className="font-mono text-xs font-semibold tracking-wider text-[#57534E] uppercase dark:text-[#A8A29E]">
+            <div className="mb-3.5 flex items-center justify-between gap-2 border-b border-[#ECEAE4] pb-2.5 dark:border-[#2E2C29]">
+              <span className="font-mono text-xs font-semibold tracking-wider text-[#57534E] uppercase truncate dark:text-[#A8A29E]">
                 Before · Messy WhatsApp Chat
               </span>
-              <span className="font-mono text-[13px] text-[#57534E] tabular-nums dark:text-[#A8A29E]">
+              <span className="shrink-0 font-mono text-[13px] font-medium text-[#57534E] tabular-nums whitespace-nowrap dark:text-[#A8A29E]">
                 4 msgs
               </span>
             </div>
 
             <div className="space-y-2.5">
-              <div className="rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-2.5 dark:border-[#2E2C29] dark:bg-[#141413]">
-                <div className="mb-1 flex items-center justify-between text-[13px]">
+              <div className="rounded-[12px] rounded-tl-[2px] border border-[#D3E5D7] bg-[#ECFDF3]/70 px-3.5 py-2.5 dark:border-[#22C55E]/25 dark:bg-[#14532D]/20">
+                <div className="mb-1 flex items-center justify-between gap-2 text-[13px]">
                   <span className="font-semibold text-[#15803D] dark:text-[#22C55E]">Rohan</span>
-                  <span className="font-mono text-[#57534E] tabular-nums dark:text-[#A8A29E]">
+                  <span className="shrink-0 font-mono text-[#57534E] tabular-nums dark:text-[#A8A29E]">
                     10:42 PM
                   </span>
                 </div>
@@ -65,10 +65,10 @@ export function BeforeAfterShowcase({ onLoadExample }: BeforeAfterShowcaseProps)
                 </p>
               </div>
 
-              <div className="rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-2.5 dark:border-[#2E2C29] dark:bg-[#141413]">
-                <div className="mb-0.5 flex items-center justify-between text-[13px]">
+              <div className="rounded-[12px] rounded-tl-[2px] border border-[#E8E5DF] bg-[#FAF9F6] px-3.5 py-2.5 dark:border-[#2E2C29] dark:bg-[#141413]">
+                <div className="mb-0.5 flex items-center justify-between gap-2 text-[13px]">
                   <span className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">Ananya</span>
-                  <span className="font-mono text-[#57534E] tabular-nums dark:text-[#A8A29E]">
+                  <span className="shrink-0 font-mono text-[#57534E] tabular-nums dark:text-[#A8A29E]">
                     10:44 PM
                   </span>
                 </div>
@@ -79,28 +79,28 @@ export function BeforeAfterShowcase({ onLoadExample }: BeforeAfterShowcaseProps)
             </div>
           </div>
 
-          <p className="mt-3 border-t border-[#E4E2DD] pt-2.5 text-sm leading-relaxed text-[#57534E] dark:border-[#2E2C29] dark:text-[#A8A29E]">
+          <p className="mt-3.5 border-t border-[#ECEAE4] pt-2.5 text-sm leading-relaxed text-[#57534E] dark:border-[#2E2C29] dark:text-[#A8A29E]">
             Mixed Hinglish dates, embedded ₹ expenses, and half-decided return plans.
           </p>
         </article>
 
         {/* Right Side: Clean Structured Output */}
-        <article className="flex flex-col justify-between rounded-[10px] border border-[#E4E2DD] bg-white p-4 shadow-[0_1px_2px_rgba(24,24,27,0.04)] dark:border-[#2E2C29] dark:bg-[#1E1D1B]">
+        <article className="flex flex-col justify-between rounded-[12px] border border-[#E8E5DF] bg-[#FFFFFF] p-5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:border-[#2E2C29] dark:bg-[#1E1D1B]">
           <div>
-            <div className="mb-3 flex items-center justify-between border-b border-[#E4E2DD] pb-2 dark:border-[#2E2C29]">
-              <span className="font-mono text-xs font-semibold tracking-wider text-[#15803D] uppercase dark:text-[#22C55E]">
+            <div className="mb-3.5 flex items-center justify-between gap-2 border-b border-[#ECEAE4] pb-2.5 dark:border-[#2E2C29]">
+              <span className="font-mono text-xs font-semibold tracking-wider text-[#15803D] uppercase truncate dark:text-[#22C55E]">
                 After · Action Items &amp; Deadlines
               </span>
-              <span className="font-mono text-[13px] text-[#57534E] tabular-nums dark:text-[#A8A29E]">
+              <span className="shrink-0 font-mono text-[13px] font-medium text-[#57534E] tabular-nums whitespace-nowrap dark:text-[#A8A29E]">
                 2 tasks · 1 split
               </span>
             </div>
 
-            <div className="space-y-2">
-              <div className="flex items-start gap-2.5 rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-2.5 dark:border-[#2E2C29] dark:bg-[#141413]">
+            <div className="divide-y divide-[#F0EEE9] dark:divide-[#2E2C29]">
+              <div className="flex items-start gap-2.5 py-2.5 first:pt-0">
                 <span
                   aria-hidden="true"
-                  className="mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded border border-[#15803D] bg-[#15803D] text-white"
+                  className="mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] bg-[#15803D] text-white"
                 >
                   <Check className="h-2.5 w-2.5 stroke-[3]" />
                 </span>
@@ -114,11 +114,13 @@ export function BeforeAfterShowcase({ onLoadExample }: BeforeAfterShowcaseProps)
                 </div>
               </div>
 
-              <div className="flex items-start gap-2.5 rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-2.5 dark:border-[#2E2C29] dark:bg-[#141413]">
+              <div className="flex items-start gap-2.5 py-2.5">
                 <span
                   aria-hidden="true"
-                  className="mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded border border-[#E4E2DD] bg-white dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
-                />
+                  className="mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border border-[#15803D]/40 bg-[#ECFDF3] text-[#15803D] dark:border-[#22C55E]/40 dark:bg-[#14532D]/40 dark:text-[#22C55E]"
+                >
+                  <Check className="h-2.5 w-2.5 stroke-[3]" />
+                </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[15px] font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                     Pack JBL speaker &amp; powerbank
@@ -129,21 +131,23 @@ export function BeforeAfterShowcase({ onLoadExample }: BeforeAfterShowcaseProps)
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-[#E4E2DD] bg-white px-3 py-2.5 dark:border-[#2E2C29] dark:bg-[#272522]">
+              <div className="flex items-center justify-between gap-2 pt-3">
                 <div className="flex items-center gap-2">
-                  <IndianRupee className="h-4 w-4 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] bg-[#ECFDF3] text-[#15803D] dark:bg-[#14532D]/40 dark:text-[#22C55E]">
+                    <IndianRupee className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
                   <span className="text-[15px] font-medium text-[#18181B] dark:text-[#F4F3EF]">
                     Cab split · Paid by Rohan
                   </span>
                 </div>
-                <span className="font-mono text-[13px] font-bold text-[#15803D] tabular-nums dark:text-[#22C55E]">
+                <span className="shrink-0 font-mono text-[13px] font-bold text-[#15803D] tabular-nums whitespace-nowrap dark:text-[#22C55E]">
                   ₹2,400 (₹800/head)
                 </span>
               </div>
             </div>
           </div>
 
-          <p className="mt-3 border-t border-[#E4E2DD] pt-2.5 text-sm leading-relaxed text-[#57534E] dark:border-[#2E2C29] dark:text-[#A8A29E]">
+          <p className="mt-3.5 border-t border-[#ECEAE4] pt-2.5 text-sm leading-relaxed text-[#57534E] dark:border-[#2E2C29] dark:text-[#A8A29E]">
             Plus ready-to-copy WhatsApp poll for Sunday return &amp; 1-tap UPI settle links.
           </p>
         </article>

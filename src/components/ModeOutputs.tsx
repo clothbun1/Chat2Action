@@ -107,7 +107,7 @@ export function DukanOrderView({ data }: { data: DukanModeOutput }) {
     <section
       id="mode-workspace-card"
       aria-label="Dukan order details"
-      className="space-y-4 rounded-[12px] border border-[#E4E2DD] bg-[#FFFFFF] p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors duration-150 sm:p-6 dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
+      className="space-y-4 rounded-[12px] border border-[#E8E5DF] bg-[#FFFFFF] p-5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-colors duration-150 sm:p-6 dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECEAE4] pb-3.5 dark:border-[#2E2C29]">
         <div className="flex items-center gap-2.5">
@@ -223,7 +223,7 @@ export function DukanOrderView({ data }: { data: DukanModeOutput }) {
           rows={4}
           value={invoiceDraft}
           onChange={(e) => setInvoiceDraft(e.target.value)}
-          className="w-full resize-y rounded-[12px] rounded-tl-[2px] border border-[#D3E5D7] bg-[#F2F8F3] p-3.5 font-mono text-[15px] leading-[1.6] text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#22C55E]/30 dark:bg-[#14532D]/25 dark:text-[#F4F3EF]"
+          className="w-full resize-y rounded-[12px] rounded-tl-[2px] border border-[#D3E5D7] bg-[#ECFDF3]/60 p-3.5 font-mono text-[15px] leading-[1.6] text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#22C55E]/30 dark:bg-[#14532D]/25 dark:text-[#F4F3EF]"
         />
         <ReplyActionBar text={invoiceDraft} whatsappLabel="Open in WhatsApp" />
       </div>
@@ -272,7 +272,7 @@ export function SocietyTicketView({ data }: { data: SocietyModeOutput }) {
     <section
       id="mode-workspace-card"
       aria-label="Society service ticket"
-      className="space-y-4 rounded-[12px] border border-[#E4E2DD] bg-[#FFFFFF] p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors duration-150 sm:p-6 dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
+      className="space-y-4 rounded-[12px] border border-[#E8E5DF] bg-[#FFFFFF] p-5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-colors duration-150 sm:p-6 dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
     >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#ECEAE4] pb-3.5 dark:border-[#2E2C29]">
         <div className="flex items-center gap-2.5">
@@ -330,7 +330,7 @@ export function SocietyTicketView({ data }: { data: SocietyModeOutput }) {
           rows={3}
           value={ackDraft}
           onChange={(e) => setAckDraft(e.target.value)}
-          className="w-full resize-y rounded-[12px] rounded-tl-[2px] border border-[#D3E5D7] bg-[#F2F8F3] p-3.5 text-[16px] md:text-base leading-[1.6] text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#22C55E]/30 dark:bg-[#14532D]/25 dark:text-[#F4F3EF]"
+          className="w-full resize-y rounded-[12px] rounded-tl-[2px] border border-[#D3E5D7] bg-[#ECFDF3]/60 p-3.5 text-[16px] md:text-base leading-[1.6] text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#22C55E]/30 dark:bg-[#14532D]/25 dark:text-[#F4F3EF]"
         />
         <ReplyActionBar text={ackDraft} whatsappLabel="Open in WhatsApp" />
       </div>
@@ -355,7 +355,7 @@ export function OfficeCorporateExtras({ data }: { data: OfficeModeOutput }) {
     <section
       id="mode-workspace-card"
       aria-label="Corporate loop-ins and milestones"
-      className="space-y-4 rounded-[12px] border border-[#E4E2DD] bg-[#FFFFFF] p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors duration-150 sm:p-6 dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
+      className="space-y-4 rounded-[12px] border border-[#E8E5DF] bg-[#FFFFFF] p-5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-colors duration-150 sm:p-6 dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
     >
       {(hasLoop || hasMilestones) && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -426,7 +426,7 @@ export function OfficeCorporateExtras({ data }: { data: OfficeModeOutput }) {
             rows={3}
             value={corpDraft}
             onChange={(e) => setCorpDraft(e.target.value)}
-            className="w-full resize-y rounded-[12px] rounded-tl-[2px] border border-[#D3E5D7] bg-[#F2F8F3] p-3.5 text-[16px] md:text-base leading-[1.6] text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#22C55E]/30 dark:bg-[#14532D]/25 dark:text-[#F4F3EF]"
+            className="w-full resize-y rounded-[12px] rounded-tl-[2px] border border-[#D3E5D7] bg-[#ECFDF3]/60 p-3.5 text-[16px] md:text-base leading-[1.6] text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#22C55E]/30 dark:bg-[#14532D]/25 dark:text-[#F4F3EF]"
           />
           <ReplyActionBar text={corpDraft} whatsappLabel="Open in WhatsApp" />
         </div>
@@ -485,7 +485,7 @@ export function StudentAssignmentView({ data }: { data: StudentModeOutput }) {
     <section
       id="mode-workspace-card"
       aria-label="Student assignment breakdown"
-      className="space-y-4 rounded-[12px] border border-[#E4E2DD] bg-[#FFFFFF] p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors duration-150 sm:p-6 dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
+      className="space-y-4 rounded-[12px] border border-[#E8E5DF] bg-[#FFFFFF] p-5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-colors duration-150 sm:p-6 dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECEAE4] pb-3.5 dark:border-[#2E2C29]">
         <div className="flex items-center gap-2.5">
@@ -622,7 +622,7 @@ export function StudentAssignmentView({ data }: { data: StudentModeOutput }) {
           rows={3}
           value={groupDraft}
           onChange={(e) => setGroupDraft(e.target.value)}
-          className="w-full resize-y rounded-[12px] rounded-tl-[2px] border border-[#D3E5D7] bg-[#F2F8F3] p-3.5 text-[16px] md:text-base leading-[1.6] text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#22C55E]/30 dark:bg-[#14532D]/25 dark:text-[#F4F3EF]"
+          className="w-full resize-y rounded-[12px] rounded-tl-[2px] border border-[#D3E5D7] bg-[#ECFDF3]/60 p-3.5 text-[16px] md:text-base leading-[1.6] text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#22C55E]/30 dark:bg-[#14532D]/25 dark:text-[#F4F3EF]"
         />
         <ReplyActionBar text={groupDraft} whatsappLabel="Open in WhatsApp" />
       </div>

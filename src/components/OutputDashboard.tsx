@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
 import {
   AlertTriangle,
   Briefcase,
@@ -49,9 +48,11 @@ import {
   downloadTextFile,
   formatChecklistForWhatsApp,
   formatTasksAsCsv,
+  formatTasksAsPlainText,
   formatTasksAsTsv,
   generateIcsCalendar,
 } from '../utils/exportTools';
+import { computeKhataSplitLedger, formatInrAmount } from '../utils/khataSplit';
 import { compareIndianDates } from '../utils/temporal';
 import type { NavSectionId } from './BottomNav';
 import { DecisionsPollsCard } from './DecisionsPollsCard';
@@ -64,6 +65,8 @@ import {
   StudentAssignmentView,
 } from './ModeOutputs';
 import { SkeletonDashboard } from './SkeletonDashboard';
+
+export type OutputTabId = 'actions' | 'khata' | 'replies' | 'dates_poll';
 
 export interface NewTaskDraft {
   task_description: string;
@@ -89,6 +92,8 @@ interface OutputDashboardProps {
   outputLanguage?: OutputLanguage;
   onSwitchOutputLanguageAndReextract?: (lang: OutputLanguage) => void;
   highlightedSection?: NavSectionId | null;
+  activeTab?: OutputTabId;
+  onTabChange?: (tab: OutputTabId) => void;
 }
 
 type PriorityFilter = 'All' | TaskPriority;
@@ -194,20 +199,28 @@ export function OutputDashboard({
   outputLanguage = 'english',
   onSwitchOutputLanguageAndReextract,
   highlightedSection = null,
+  activeTab,
+  onTabChange,
 }: OutputDashboardProps) {
-  const prefersReducedMotion = useReducedMotion();
-
+  const [internalTab, setInternalTab] = useState<OutputTabId>('actions');
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>('All');
   const [sortByDate, setSortByDate] = useState<boolean>(true);
   const [activeReplyTab, setActiveReplyTab] = useState<ReplyTone>('respectful_boss');
   const [editedReplies, setEditedReplies] = useState<Record<ReplyTone, string>>(EMPTY_REPLIES);
   const [showTranscript, setShowTranscript] = useState(false);
 
+  const [copiedFullSummary, setCopiedFullSummary] = useState(false);
   const [copiedTsv, setCopiedTsv] = useState(false);
   const [copiedFormattedText, setCopiedFormattedText] = useState(false);
   const [copiedReply, setCopiedReply] = useState(false);
   const [copiedHighlightKey, setCopiedHighlightKey] = useState<string | null>(null);
   const [calendarNotice, setCalendarNotice] = useState<string | null>(null);
+
+  const currentTab = activeTab ?? internalTab;
+  const selectTab = (tab: OutputTabId) => {
+    setInternalTab(tab);
+    onTabChange?.(tab);
+  };
 
   // Inline task editing state
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
@@ -243,6 +256,7 @@ export function OutputDashboard({
       setSortByDate(true);
       setShowTranscript(false);
       setCalendarNotice(null);
+      setCopiedFullSummary(false);
       setCopiedReply(false);
       setCopiedTsv(false);
       setCopiedFormattedText(false);
@@ -301,8 +315,8 @@ export function OutputDashboard({
   const hasNativeScript = editedReplies.native_script.trim().length > 0;
   const romanizedLabel =
     result.detected_language === 'Hinglish' || result.detected_language === 'English'
-      ? 'Natural Hinglish'
-      : `Natural ${result.detected_language}`;
+      ? 'Hinglish'
+      : result.detected_language;
 
   const replyTabs: Array<{
     key: ReplyTone;
@@ -311,7 +325,7 @@ export function OutputDashboard({
   }> = [
     {
       key: 'respectful_boss',
-      label: 'Formal / Sir Mode',
+      label: 'Formal',
       hint: 'Courteous Indian corporate response with clear timelines.',
     },
     {
@@ -321,17 +335,17 @@ export function OutputDashboard({
     },
     {
       key: 'vendor_client',
-      label: 'Vendor Confirmation',
+      label: 'Vendor',
       hint: 'Crisp confirmation covering items, ₹ amounts, and delivery deadlines.',
     },
     {
       key: 'polite_rejection',
-      label: 'Polite Decline',
+      label: 'Decline',
       hint: 'Culturally soft pushback without sounding blunt.',
     },
     {
       key: 'whatsapp_bullet_summary',
-      label: 'WhatsApp Summary',
+      label: 'Summary',
       hint: 'Ready-to-paste *bold* recap bullets for groups.',
     },
     ...(hasNativeScript
@@ -351,6 +365,26 @@ export function OutputDashboard({
   const whatsappChecklistUrl = `https://wa.me/?text=${encodeURIComponent(
     formatChecklistForWhatsApp(result),
   )}`;
+
+  const khataData = result.payments_and_khata ?? {
+    has_payment_info: false,
+    settlement_summary: '',
+    participants_all: [],
+    transactions: [],
+    expenses: [],
+    upi_contacts: [],
+  };
+  const khataOverview = computeKhataSplitLedger(khataData);
+  const datesPollCount = sortedEvents.length + (result.unresolved_decisions?.length ?? 0);
+
+  const handleCopyFullSummary = async () => {
+    const ok = await copyToClipboard(formatTasksAsPlainText(result));
+    if (ok) {
+      setCopiedFullSummary(true);
+      onShowToast?.('Full summary copied!');
+      setTimeout(() => setCopiedFullSummary(false), 2200);
+    }
+  };
 
   const handleCopyTableTsv = async () => {
     if (totalTasks === 0) return;
@@ -497,449 +531,397 @@ export function OutputDashboard({
   const CategoryIcon = categoryMeta.Icon;
 
   return (
-    <motion.div
+    <div
+      key={resultKey}
       id="results-bento"
-      initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-      className="scroll-mt-20 space-y-5"
+      className="animate-panel-enter scroll-mt-20 space-y-5"
     >
-      {/* TOP ROW BENTO: Quick Summary & Key Dates */}
-      <div className="space-y-5">
-        <section
-          aria-label="Quick summary and key dates"
-          className="flex flex-col justify-between rounded-[12px] border border-[#E4E2DD] bg-[#FFFFFF] p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors duration-200 sm:p-6 dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
-        >
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#ECEAE4] pb-3.5 dark:border-[#2E2C29]">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="font-mono text-[13px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
-                  Quick Summary
-                </h2>
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-[5px] border px-2.5 py-0.5 text-[13px] font-medium whitespace-nowrap ${categoryMeta.classes}`}
-                >
-                  <CategoryIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>{result.detected_category}</span>
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 font-mono text-[13px] text-[#57534E] tabular-nums dark:text-[#A8A29E]">
-                <span className="font-semibold text-[#15803D] dark:text-[#22C55E]">
-                  {result.summary.detected_language || result.detected_language}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>{totalTasks} {totalTasks === 1 ? 'task' : 'tasks'}</span>
-                {highPriorityCount > 0 && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span className="font-semibold text-[#991B1B] dark:text-red-400">
-                      {highPriorityCount} urgent
-                    </span>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {onSwitchOutputLanguageAndReextract && (
-              <div className="no-print mt-3.5 flex flex-wrap items-center justify-end gap-1.5">
-                <span className="inline-flex items-center gap-1 font-mono text-[13px] font-medium text-[#57534E] dark:text-[#A8A29E]">
-                  <Languages className="h-3.5 w-3.5 text-[#57534E] dark:text-[#A8A29E]" aria-hidden="true" />
-                  <span>Output:</span>
-                </span>
-                {(
-                  [
-                    { value: 'english', label: 'English' },
-                    { value: 'hinglish', label: 'Hinglish' },
-                    { value: 'hindi_devanagari', label: 'हिंदी' },
-                    { value: 'same_as_input', label: 'Same as Input' },
-                  ] as const
-                ).map((opt) => {
-                  const activeLang = (result.output_language ?? outputLanguage) === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      disabled={isLoading || activeLang}
-                      onClick={() => onSwitchOutputLanguageAndReextract(opt.value)}
-                      title={`Re-extract actions & replies in ${opt.label}`}
-                      className={`inline-flex min-h-[30px] cursor-pointer items-center rounded-[5px] border px-2.5 py-0.5 text-[13px] leading-snug font-medium whitespace-nowrap transition-colors disabled:cursor-default ${
-                        activeLang
-                          ? 'border-[#15803D]/35 bg-[#F2F8F3] font-semibold text-[#15803D] dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-[#22C55E]'
-                          : 'border-[#E4E2DD] bg-[#FDFCFA] text-[#57534E] hover:border-[#D6D3CD] hover:text-[#18181B] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            <p className="mt-3 text-[15px] sm:text-base leading-[1.6] text-[#18181B] dark:text-[#E4E4E7]">
-              {typeof result.summary === 'string' ? result.summary : result.summary.english}
-            </p>
-
-            {typeof result.summary !== 'string' &&
-              result.summary.original_language &&
-              result.summary.original_language.trim() !== result.summary.english.trim() && (
-                <div className="mt-3.5 rounded-[8px] border border-[#E4E2DD] bg-[#FDFCFA] p-3.5 transition-colors duration-200 dark:border-[#2E2C29] dark:bg-[#141413]">
-                  <span className="block font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
-                    {result.summary.detected_language.toLowerCase() === 'english'
-                      ? 'Key Takeaway'
-                      : `In ${result.summary.detected_language || result.detected_language}`}
-                  </span>
-                  <p className="mt-1 text-[15px] sm:text-base leading-[1.6] text-[#18181B] dark:text-[#F4F3EF]">
-                    {result.summary.original_language}
-                  </p>
-                </div>
-              )}
-
-            {result.document_highlights &&
-              (result.document_highlights.event_venue ||
-                result.document_highlights.pnr_number ||
-                result.document_highlights.travel_summary ||
-                (typeof result.document_highlights.bill_total_inr === 'number' &&
-                  result.document_highlights.bill_total_inr > 0)) && (
-                <div className="mt-3.5 space-y-2.5 rounded-[8px] border border-[#E4E2DD] bg-[#F7F6F2] p-3.5 dark:border-[#2E2C29] dark:bg-[#141413]">
-                  <div className="flex items-center justify-between gap-2 border-b border-[#ECEAE4] pb-2 dark:border-[#2E2C29]">
-                    <span className="font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
-                      {result.document_highlights.document_type || 'Extracted Document Highlights'}
-                    </span>
-                  </div>
-
-                  {result.document_highlights.pnr_number || result.document_highlights.travel_summary ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                      <div className="flex min-w-0 items-start gap-2">
-                        <Ticket
-                          className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D] dark:text-[#22C55E]"
-                          aria-hidden="true"
-                        />
-                        <div className="min-w-0">
-                          {result.document_highlights.pnr_number && (
-                            <p className="font-mono font-bold text-[#18181B] tabular-nums dark:text-[#F4F3EF]">
-                              PNR: {result.document_highlights.pnr_number}
-                            </p>
-                          )}
-                          {result.document_highlights.travel_summary && (
-                            <p className="text-[#57534E] dark:text-[#A8A29E]">
-                              {result.document_highlights.travel_summary}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleCopyHighlight(
-                            'pnr',
-                            [
-                              result.document_highlights?.pnr_number
-                                ? `PNR: ${result.document_highlights.pnr_number}`
-                                : '',
-                              result.document_highlights?.travel_summary || '',
-                            ]
-                              .filter(Boolean)
-                              .join(' · '),
-                            'PNR details copied!',
-                          )
-                        }
-                        className="no-print inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-[#E5E2DC] bg-white px-2.5 py-1 text-[13px] font-semibold text-[#18181B] whitespace-nowrap hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
-                      >
-                        {copiedHighlightKey === 'pnr' ? (
-                          <>
-                            <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
-                            <span>Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3.5 w-3.5 text-[#A8A29E]" aria-hidden="true" />
-                            <span>Copy PNR</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  ) : null}
-
-                  {result.document_highlights.event_venue ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                      <div className="flex min-w-0 items-start gap-2">
-                        <MapPin
-                          className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D] dark:text-[#22C55E]"
-                          aria-hidden="true"
-                        />
-                        <div className="min-w-0">
-                          <p className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">
-                            Venue: {result.document_highlights.event_venue}
-                          </p>
-                          {result.document_highlights.dress_code_or_notes && (
-                            <p className="text-[#57534E] dark:text-[#A8A29E]">
-                              {result.document_highlights.dress_code_or_notes}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleCopyHighlight(
-                            'venue',
-                            result.document_highlights?.event_venue || '',
-                            'Venue copied!',
-                          )
-                        }
-                        className="no-print inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-[#E5E2DC] bg-white px-2.5 py-1 text-[13px] font-semibold text-[#18181B] whitespace-nowrap hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
-                      >
-                        {copiedHighlightKey === 'venue' ? (
-                          <>
-                            <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
-                            <span>Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3.5 w-3.5 text-[#A8A29E]" aria-hidden="true" />
-                            <span>Copy Venue</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  ) : null}
-
-                  {typeof result.document_highlights.bill_total_inr === 'number' &&
-                  result.document_highlights.bill_total_inr > 0 ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <Receipt
-                          className="h-4 w-4 shrink-0 text-[#15803D] dark:text-[#22C55E]"
-                          aria-hidden="true"
-                        />
-                        <div className="min-w-0">
-                          <span className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">
-                            {result.document_highlights.bill_vendor
-                              ? `${result.document_highlights.bill_vendor} Total: `
-                              : 'Bill Total: '}
-                          </span>
-                          <span className="font-mono font-bold text-[#15803D] tabular-nums dark:text-[#22C55E]">
-                            ₹
-                            {result.document_highlights.bill_total_inr.toLocaleString('en-IN', {
-                              maximumFractionDigits: 2,
-                            })}
-                          </span>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void handleCopyHighlight(
-                            'bill-total',
-                            String(result.document_highlights?.bill_total_inr ?? ''),
-                            'Bill total copied!',
-                          )
-                        }
-                        className="no-print inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-[#E5E2DC] bg-white px-2.5 py-1 text-[13px] font-semibold text-[#18181B] whitespace-nowrap hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
-                      >
-                        {copiedHighlightKey === 'bill-total' ? (
-                          <>
-                            <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
-                            <span>Copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3.5 w-3.5 text-[#A8A29E]" aria-hidden="true" />
-                            <span>Copy Total</span>
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-              )}
-
-            {result.language_confidence_signals.length > 0 && (
-              <p className="mt-2.5 text-[13px] text-[#57534E] dark:text-[#A8A29E]">
-                Context cues: {result.language_confidence_signals.join(', ')}
-              </p>
-            )}
-
-            {result.transcript && (
-              <div className="mt-3.5 border-t border-[#E5E2DC]/70 pt-3 dark:border-[#2E2C29]">
-                <button
-                  type="button"
-                  onClick={() => setShowTranscript((prev) => !prev)}
-                  className="no-print inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 text-sm font-semibold text-[#15803D] hover:underline dark:text-[#22C55E]"
-                >
-                  <span>{showTranscript ? 'Hide transcript / OCR text' : 'View transcript / OCR text'}</span>
-                  {showTranscript ? (
-                    <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                  ) : (
-                    <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                  )}
-                </button>
-                {showTranscript && (
-                  <p className="mt-2 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3.5 text-[15px] leading-[1.6] text-[#57534E] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]">
-                    {result.transcript}
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Highlighted Key Dates & Events Badges */}
-          <div className="mt-5 border-t border-[#ECEAE4] pt-4 dark:border-[#2E2C29]">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-mono text-[13px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
-                Key Dates &amp; Events
-              </h3>
-              <button
-                type="button"
-                disabled={totalTasks === 0 && result.key_dates_events.length === 0}
-                onClick={handleDownloadIcs}
-                className="no-print inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-[6px] border border-[#E4E2DD] bg-[#FDFCFA] px-3 py-1 text-[13px] font-medium text-[#44403C] whitespace-nowrap transition-colors hover:border-[#D6D3CD] hover:bg-[#F4F3EF] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#E4E4E7]"
-              >
-                <CalendarPlus className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
-                <span>Export .ics</span>
-              </button>
-            </div>
-
-            {sortedEvents.length > 0 ? (
-              <div className="mt-2.5 space-y-2">
-                {sortedEvents.map((ev, index) => {
-                  const evVenue = ev.venue || result.document_highlights?.event_venue || '';
-                  const evCopyText = [
-                    ev.event,
-                    ev.deadline_standardized !== 'Not specified' ? ev.deadline_standardized : '',
-                    evVenue ? `Venue: ${evVenue}` : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' · ');
-
-                  return (
-                    <div
-                      key={`${ev.event}-${index}`}
-                      title={ev.deadline_raw ? `Said: "${ev.deadline_raw}"` : undefined}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[#E4E2DD] bg-[#FDFCFA] px-3.5 py-2.5 text-[15px] dark:border-[#2E2C29] dark:bg-[#141413]"
-                    >
-                      <div className="flex min-w-0 flex-1 items-start gap-2">
-                        <Calendar className="mt-1 h-4 w-4 shrink-0 text-[#57534E] dark:text-[#A8A29E]" aria-hidden="true" />
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">
-                              {ev.event}
-                            </span>
-                            <span className="rounded-[5px] bg-[#F4F3EF] px-2 py-0.5 font-mono text-[13px] font-medium text-[#44403C] tabular-nums dark:bg-[#272522] dark:text-[#E4E4E7]">
-                              {ev.deadline_standardized}
-                            </span>
-                          </div>
-                          {evVenue && (
-                            <p className="flex items-center gap-1 text-[13px] text-[#57534E] dark:text-[#A8A29E]">
-                              <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                              <span className="truncate">{evVenue}</span>
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="no-print flex shrink-0 items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void handleCopyHighlight(`ev-${index}`, evCopyText, 'Event details copied!')
-                          }
-                          className="inline-flex min-h-[30px] cursor-pointer items-center gap-1 rounded-md border border-[#E5E2DC] bg-white px-2.5 py-1 text-[13px] font-medium text-[#18181B] whitespace-nowrap hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
-                        >
-                          {copiedHighlightKey === `ev-${index}` ? (
-                            <>
-                              <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
-                              <span>Copied</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3.5 w-3.5 text-[#A8A29E]" aria-hidden="true" />
-                              <span>Copy</span>
-                            </>
-                          )}
-                        </button>
-                        <a
-                          href={buildEventGoogleCalendarUrl(ev, result)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex min-h-[30px] items-center gap-1 rounded-md border border-[#15803D]/30 bg-white px-2.5 py-1 text-[13px] font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7]/50 dark:border-emerald-800 dark:bg-[#1E1D1B] dark:text-[#22C55E]"
-                        >
-                          <CalendarPlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                          <span>+ Calendar</span>
-                        </a>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="mt-2 text-sm leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
-                No standalone calendar events detected — task deadlines are listed in Action Items &amp; Deadlines below.
-              </p>
-            )}
-
-            {calendarNotice && (
-              <p role="status" className="mt-2 text-sm font-medium text-[#15803D] dark:text-[#22C55E]">
-                {calendarNotice}
-              </p>
-            )}
-          </div>
-        </section>
-
-        {/* Group Catch-Up & Unresolved Decisions Poll Builder */}
-        <DecisionsPollsCard
-          decisions={result.unresolved_decisions ?? []}
-          isGroupModeHighlighted={
-            contextHint === 'trip' || contextHint === 'gossip' || contextHint === 'family'
-          }
-          onShowToast={onShowToast}
-        />
-
-        {/* Dedicated Khata & ₹ Splits Card */}
-        <KhataCard
-          khata={
-            result.payments_and_khata ?? {
-              has_payment_info: false,
-              settlement_summary: '',
-              participants_all: [],
-              transactions: [],
-              expenses: [],
-              upi_contacts: [],
-            }
-          }
-          onToggleSettled={onToggleTransactionSettled}
-          onUpdateKhata={onUpdateKhata}
-          onLoadSampleSplit={onLoadSampleSplit}
-          onShowToast={onShowToast}
-          isHighlighted={highlightedSection === 'khata-upi'}
-        />
-      </div>
-
-      {/* AUTO-DETECTED CATEGORY DETAILS (WHEN PRESENT) */}
-      {result.detected_category === 'Vendor / Dukan Order' && result.dukan_data && (
-        <DukanOrderView data={result.dukan_data} />
-      )}
-      {result.detected_category === 'Society / RWA / Tenant' && result.society_data && (
-        <SocietyTicketView data={result.society_data} />
-      )}
-      {result.detected_category === 'Office / Corporate' && result.office_data && (
-        <OfficeCorporateExtras data={result.office_data} />
-      )}
-      {result.detected_category === 'Student / Assignment' && result.student_data && (
-        <StudentAssignmentView data={result.student_data} />
-      )}
-
-      {/* MIDDLE ROW BENTO: Action Items & Deadlines + Top-Right Export Toolbar */}
+      {/* SUMMARY HERO CARD */}
       <section
-        id="action-board"
-        aria-label="Action Items and Deadlines"
-        className={`scroll-mt-20 scroll-mb-28 overflow-hidden rounded-[12px] border bg-[#FFFFFF] shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors duration-200 dark:bg-[#1E1D1B] ${
-          highlightedSection === 'action-board'
-            ? 'border-[#15803D] ring-2 ring-[#15803D]/25 dark:border-[#22C55E] dark:ring-[#22C55E]/25'
-            : 'border-[#E4E2DD] dark:border-[#2E2C29]'
-        }`}
+        aria-label="Quick summary and actions"
+        className="rounded-[12px] border border-[#E8E5DF] bg-[#FFFFFF] p-5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-colors duration-200 sm:p-6 dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
       >
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ECEAE4] pb-3.5 dark:border-[#2E2C29]">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="font-mono text-[13px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
+              Quick Summary
+            </h2>
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-[6px] border px-2.5 py-0.5 text-[13px] font-medium whitespace-nowrap ${categoryMeta.classes}`}
+            >
+              <CategoryIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>{result.detected_category}</span>
+            </span>
+          </div>
+
+          {onSwitchOutputLanguageAndReextract && (
+            <div className="no-print flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 font-mono text-[12px] font-medium text-[#57534E] dark:text-[#A8A29E]">
+                <Languages className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Output Language:</span>
+              </span>
+              {(
+                [
+                  { value: 'english', label: 'English' },
+                  { value: 'hinglish', label: 'Hinglish' },
+                  { value: 'hindi_devanagari', label: 'हिंदी' },
+                  { value: 'same_as_input', label: 'Same as Input' },
+                ] as const
+              ).map((opt) => {
+                const activeLang = (result.output_language ?? outputLanguage) === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    disabled={isLoading || activeLang}
+                    onClick={() => onSwitchOutputLanguageAndReextract(opt.value)}
+                    title={`Re-extract actions & replies in ${opt.label}`}
+                    className={`inline-flex min-h-[28px] cursor-pointer items-center rounded-[6px] border px-2.5 py-0.5 text-[13px] leading-snug font-medium whitespace-nowrap transition-colors disabled:cursor-default ${
+                      activeLang
+                        ? 'border-[#15803D]/30 bg-[#ECFDF3] font-semibold text-[#15803D] dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-[#22C55E]'
+                        : 'border-[#E8E5DF] bg-[#FAF9F6] text-[#57534E] hover:border-[#D6D3CD] hover:text-[#18181B] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <p className="mt-4 text-[15px] leading-[1.6] text-[#18181B] sm:text-base dark:text-[#E4E4E7]">
+          {typeof result.summary === 'string' ? result.summary : result.summary.english}
+        </p>
+
+        {typeof result.summary !== 'string' &&
+          result.summary.original_language &&
+          result.summary.original_language.trim() !== result.summary.english.trim() && (
+            <div className="mt-3.5 border-t border-[#ECEAE4] pt-3.5 dark:border-[#2E2C29]">
+              <span className="block font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
+                {result.summary.detected_language.toLowerCase() === 'english'
+                  ? 'Key Takeaway'
+                  : `In ${result.summary.detected_language || result.detected_language}`}
+              </span>
+              <p className="mt-1 text-[15px] leading-[1.6] text-[#44403C] sm:text-base dark:text-[#F4F3EF]">
+                {result.summary.original_language}
+              </p>
+            </div>
+          )}
+
+        {result.document_highlights &&
+          (result.document_highlights.event_venue ||
+            result.document_highlights.pnr_number ||
+            result.document_highlights.travel_summary ||
+            (typeof result.document_highlights.bill_total_inr === 'number' &&
+              result.document_highlights.bill_total_inr > 0)) && (
+            <div className="mt-3.5 space-y-2.5 border-t border-[#ECEAE4] pt-3.5 dark:border-[#2E2C29]">
+              <span className="block font-mono text-xs font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
+                {result.document_highlights.document_type || 'Extracted Document Highlights'}
+              </span>
+
+              {result.document_highlights.pnr_number || result.document_highlights.travel_summary ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <div className="flex min-w-0 items-start gap-2">
+                    <Ticket
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D] dark:text-[#22C55E]"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0">
+                      {result.document_highlights.pnr_number && (
+                        <p className="font-mono font-bold text-[#18181B] tabular-nums dark:text-[#F4F3EF]">
+                          PNR: {result.document_highlights.pnr_number}
+                        </p>
+                      )}
+                      {result.document_highlights.travel_summary && (
+                        <p className="text-[#57534E] dark:text-[#A8A29E]">
+                          {result.document_highlights.travel_summary}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleCopyHighlight(
+                        'pnr',
+                        [
+                          result.document_highlights?.pnr_number
+                            ? `PNR: ${result.document_highlights.pnr_number}`
+                            : '',
+                          result.document_highlights?.travel_summary || '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · '),
+                        'PNR details copied!',
+                      )
+                    }
+                    className="no-print inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-[#E8E5DF] bg-[#FAF9F6] px-2.5 py-1 text-[13px] font-semibold text-[#18181B] whitespace-nowrap hover:bg-[#F4F3EF] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                  >
+                    {copiedHighlightKey === 'pnr' ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5 text-[#A8A29E]" aria-hidden="true" />
+                        <span>Copy PNR</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              ) : null}
+
+              {result.document_highlights.event_venue ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <div className="flex min-w-0 items-start gap-2">
+                    <MapPin
+                      className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D] dark:text-[#22C55E]"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0">
+                      <p className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">
+                        Venue: {result.document_highlights.event_venue}
+                      </p>
+                      {result.document_highlights.dress_code_or_notes && (
+                        <p className="text-[#57534E] dark:text-[#A8A29E]">
+                          {result.document_highlights.dress_code_or_notes}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleCopyHighlight(
+                        'venue',
+                        result.document_highlights?.event_venue || '',
+                        'Venue copied!',
+                      )
+                    }
+                    className="no-print inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-[#E8E5DF] bg-[#FAF9F6] px-2.5 py-1 text-[13px] font-semibold text-[#18181B] whitespace-nowrap hover:bg-[#F4F3EF] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                  >
+                    {copiedHighlightKey === 'venue' ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5 text-[#A8A29E]" aria-hidden="true" />
+                        <span>Copy Venue</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              ) : null}
+
+              {typeof result.document_highlights.bill_total_inr === 'number' &&
+              result.document_highlights.bill_total_inr > 0 ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Receipt
+                      className="h-4 w-4 shrink-0 text-[#15803D] dark:text-[#22C55E]"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0">
+                      <span className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">
+                        {result.document_highlights.bill_vendor
+                          ? `${result.document_highlights.bill_vendor} Total: `
+                          : 'Bill Total: '}
+                      </span>
+                      <span className="font-mono font-bold text-[#15803D] tabular-nums dark:text-[#22C55E]">
+                        ₹
+                        {result.document_highlights.bill_total_inr.toLocaleString('en-IN', {
+                          maximumFractionDigits: 2,
+                        })}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleCopyHighlight(
+                        'bill-total',
+                        String(result.document_highlights?.bill_total_inr ?? ''),
+                        'Bill total copied!',
+                      )
+                    }
+                    className="no-print inline-flex min-h-[32px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-[#E8E5DF] bg-[#FAF9F6] px-2.5 py-1 text-[13px] font-semibold text-[#18181B] whitespace-nowrap hover:bg-[#F4F3EF] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                  >
+                    {copiedHighlightKey === 'bill-total' ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5 text-[#A8A29E]" aria-hidden="true" />
+                        <span>Copy Total</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          )}
+
+        {result.language_confidence_signals.length > 0 && (
+          <p className="mt-2.5 text-[13px] text-[#57534E] dark:text-[#A8A29E]">
+            Context cues: {result.language_confidence_signals.join(', ')}
+          </p>
+        )}
+
+        {result.transcript && (
+          <div className="mt-3.5 border-t border-[#ECEAE4] pt-3 dark:border-[#2E2C29]">
+            <button
+              type="button"
+              onClick={() => setShowTranscript((prev) => !prev)}
+              className="no-print inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 text-sm font-semibold text-[#15803D] hover:underline dark:text-[#22C55E]"
+            >
+              <span>{showTranscript ? 'Hide transcript / OCR text' : 'View transcript / OCR text'}</span>
+              {showTranscript ? (
+                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </button>
+            {showTranscript && (
+              <p className="mt-2 border-t border-[#ECEAE4] pt-2.5 text-[15px] leading-[1.6] text-[#57534E] dark:border-[#2E2C29] dark:text-[#A8A29E]">
+                {result.transcript}
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Bold 1-Tap Summary Action Row */}
+        <div className="no-print mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#ECEAE4] pt-4 dark:border-[#2E2C29]">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => void handleCopyFullSummary()}
+              className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#E8E5DF] bg-[#FFFFFF] px-4 py-2 text-sm font-semibold text-[#18181B] whitespace-nowrap shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors hover:bg-[#FAF9F6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
+            >
+              {copiedFullSummary ? (
+                <>
+                  <Check className="h-4 w-4 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                  <span className="text-[#15803D] dark:text-[#22C55E]">Copied ✓</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4 shrink-0 text-[#57534E] dark:text-[#A8A29E]" aria-hidden="true" />
+                  <span>Copy Full Summary</span>
+                </>
+              )}
+            </button>
+
+            <a
+              href={whatsappChecklistUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[8px] bg-[#15803D] px-4 py-2 text-sm font-semibold text-white whitespace-nowrap shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-colors hover:bg-[#166534] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
+            >
+              <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Share to WhatsApp</span>
+              <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-75" aria-hidden="true" />
+            </a>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[13px] text-[#57534E] tabular-nums dark:text-[#A8A29E]">
+            <span className="font-semibold text-[#15803D] dark:text-[#22C55E]">
+              {result.summary.detected_language || result.detected_language}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>{totalTasks} {totalTasks === 1 ? 'task' : 'tasks'}</span>
+            {highPriorityCount > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-semibold text-[#991B1B] dark:text-red-400">
+                  {highPriorityCount} urgent
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* SEGMENTED OUTPUT NAVIGATION TABS */}
+      <nav aria-label="Extracted output sections" className="no-print">
+        <div
+          role="tablist"
+          aria-label="Output workspace tabs"
+          className="flex w-full flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar rounded-[10px] border border-[#E8E5DF] bg-[#FFFFFF] p-1 shadow-[0_1px_3px_rgba(0,0,0,0.03)] dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
+        >
+          {(
+            [
+              {
+                id: 'actions' as const,
+                label: `Action Items (${totalTasks})`,
+              },
+              {
+                id: 'khata' as const,
+                label: `Khata & Splits (${formatInrAmount(khataOverview.totalGroupSpendInr)})`,
+              },
+              {
+                id: 'replies' as const,
+                label: 'Draft Replies',
+              },
+              {
+                id: 'dates_poll' as const,
+                label: datesPollCount > 0 ? `Dates & Poll (${datesPollCount})` : 'Dates & Poll',
+              },
+            ] as const
+          ).map((tab) => {
+            const isActive = currentTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => selectTab(tab.id)}
+                className={`min-h-[40px] flex-1 shrink-0 cursor-pointer rounded-[8px] border px-3.5 py-2 text-sm whitespace-nowrap tabular-nums transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] ${
+                  isActive
+                    ? 'border-[#15803D]/25 bg-[#ECFDF3] font-semibold text-[#15803D] dark:border-[#22C55E]/30 dark:bg-[#14532D]/40 dark:text-[#22C55E]'
+                    : 'border-transparent text-[#57534E] font-medium hover:bg-[#FAF9F6] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:bg-[#141413] dark:hover:text-[#F4F3EF]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* ACTIVE TAB CONTENT */}
+      <div key={currentTab} className="animate-panel-enter">
+        {currentTab === 'actions' && (
+          <div className="space-y-5">
+          {/* AUTO-DETECTED CATEGORY DETAILS (WHEN PRESENT) */}
+          {result.detected_category === 'Vendor / Dukan Order' && result.dukan_data && (
+            <DukanOrderView data={result.dukan_data} />
+          )}
+          {result.detected_category === 'Society / RWA / Tenant' && result.society_data && (
+            <SocietyTicketView data={result.society_data} />
+          )}
+          {result.detected_category === 'Office / Corporate' && result.office_data && (
+            <OfficeCorporateExtras data={result.office_data} />
+          )}
+          {result.detected_category === 'Student / Assignment' && result.student_data && (
+            <StudentAssignmentView data={result.student_data} />
+          )}
+
+          {/* Action Items & Deadlines */}
+          <section
+            id="action-board"
+            aria-label="Action Items and Deadlines"
+            className={`scroll-mt-20 scroll-mb-28 overflow-hidden rounded-[12px] border bg-[#FFFFFF] shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-colors duration-200 dark:bg-[#1E1D1B] ${
+              highlightedSection === 'action-board'
+                ? 'border-[#15803D] ring-2 ring-[#15803D]/25 dark:border-[#22C55E] dark:ring-[#22C55E]/25'
+                : 'border-[#E8E5DF] dark:border-[#2E2C29]'
+            }`}
+          >
         {/* Top Header + Integrated Export Toolbar */}
         <div className="flex flex-col gap-3 border-b border-[#ECEAE4] px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-[#2E2C29]">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -1534,128 +1516,264 @@ export function OutputDashboard({
             </button>
           </div>
         )}
-      </section>
-
-      {/* VIRAL GROUP VIBE & MVP STATS MINI-CARD (Friends Gossip Mode) */}
-      <GroupVibeCard stats={result.group_vibe_stats} onShowToast={onShowToast} />
-
-      {/* BOTTOM ROW BENTO: Ready-to-Send Replies with Editable WhatsApp Speech Bubble */}
-      <section
-        id="reply-drafts"
-        aria-label="Ready-to-Send Replies"
-        className={`no-print scroll-mt-20 scroll-mb-28 rounded-[12px] border bg-[#FFFFFF] p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors duration-200 sm:p-6 dark:bg-[#1E1D1B] ${
-          highlightedSection === 'reply-drafts'
-            ? 'border-[#15803D] ring-2 ring-[#15803D]/25 dark:border-[#22C55E] dark:ring-[#22C55E]/25'
-            : 'border-[#E4E2DD] dark:border-[#2E2C29]'
-        }`}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECEAE4] pb-3.5 dark:border-[#2E2C29]">
-          <div>
-            <h2 className="font-mono text-[13px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
-              Ready-to-Send Replies
-            </h2>
-            <p className="mt-1 text-sm leading-relaxed text-[#78716C] dark:text-[#A8A29E]">
-              {activeReplyMeta.hint}
-            </p>
-          </div>
-
-          <span className="inline-flex items-center self-start rounded-[5px] border border-[#E4E2DD] bg-[#F4F3EF] px-2.5 py-0.5 font-mono text-[13px] font-medium text-[#57534E] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]">
-            {result.detected_category} · {result.detected_language}
-          </span>
+          </section>
         </div>
+      )}
 
-        {/* Segmented Tone Tabs */}
-        <div
-          role="tablist"
-          aria-label="Reply tone style"
-          className="mt-4 inline-flex w-full flex-wrap items-center gap-1 rounded-[8px] border border-[#E4E2DD] bg-[#F4F3EF] p-1 dark:border-[#2E2C29] dark:bg-[#141413]"
+      {currentTab === 'khata' && (
+        <KhataCard
+          khata={khataData}
+          onToggleSettled={onToggleTransactionSettled}
+          onUpdateKhata={onUpdateKhata}
+          onLoadSampleSplit={onLoadSampleSplit}
+          onShowToast={onShowToast}
+          isHighlighted={highlightedSection === 'khata-upi'}
+        />
+      )}
+
+      {currentTab === 'replies' && (
+        <section
+          id="reply-drafts"
+          aria-label="Ready-to-Send Replies"
+          className={`no-print scroll-mt-20 scroll-mb-28 rounded-[12px] border bg-[#FFFFFF] p-5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-colors duration-200 sm:p-6 dark:bg-[#1E1D1B] ${
+            highlightedSection === 'reply-drafts'
+              ? 'border-[#15803D] ring-2 ring-[#15803D]/25 dark:border-[#22C55E] dark:ring-[#22C55E]/25'
+              : 'border-[#E8E5DF] dark:border-[#2E2C29]'
+          }`}
         >
-          {replyTabs.map((tab) => {
-            const active = activeReplyMeta.key === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => {
-                  setActiveReplyTab(tab.key);
-                  setCopiedReply(false);
-                }}
-                className={`min-h-[38px] flex-1 cursor-pointer rounded-[6px] px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors ${
-                  active
-                    ? 'bg-white font-semibold text-[#15803D] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#1E1D1B] dark:text-[#22C55E]'
-                    : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECEAE4] pb-3.5 dark:border-[#2E2C29]">
+            <div>
+              <h2 className="font-mono text-[13px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
+                Ready-to-Send Replies
+              </h2>
+              <p className="mt-1 text-sm leading-relaxed text-[#78716C] dark:text-[#A8A29E]">
+                {activeReplyMeta.hint}
+              </p>
+            </div>
 
-        {/* Editable WhatsApp Speech Bubble */}
-        <div className="mt-4 rounded-[12px] rounded-tl-[2px] border border-[#D3E5D7] bg-[#F2F8F3] p-4 text-[#18181B] transition-colors duration-200 dark:border-[#22C55E]/30 dark:bg-[#14532D]/25 dark:text-[#F4F3EF]">
-          <label htmlFor="reply-studio-editor" className="sr-only">
-            Editable WhatsApp reply draft
-          </label>
-          <textarea
-            id="reply-studio-editor"
-            rows={4}
-            maxLength={4000}
-            value={activeReplyText}
-            onChange={(e) => {
-              const val = e.target.value;
-              const targetKey = activeReplyMeta.key;
-              setEditedReplies((prev) => ({
-                ...prev,
-                [targetKey]: val,
-              }));
-            }}
-            className="w-full resize-y border-0 bg-transparent text-[16px] md:text-base leading-[1.6] text-[#18181B] placeholder:text-[#A8A29E] focus:outline-none dark:text-[#F4F3EF]"
-          />
-
-          <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#D3E5D7] pt-2 text-[13px] text-[#57534E] dark:border-[#22C55E]/20 dark:text-[#A8A29E]">
-            <span>Edit any line directly inside the bubble</span>
-            <span className="inline-flex items-center gap-1 font-mono text-[13px] font-medium text-[#57534E] dark:text-[#A8A29E]">
-              <span>Ready</span>
-              <CheckCheck className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+            <span className="inline-flex items-center self-start rounded-[6px] border border-[#E8E5DF] bg-[#FAF9F6] px-2.5 py-0.5 font-mono text-[13px] font-medium text-[#57534E] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]">
+              {result.detected_category} · {result.detected_language}
             </span>
           </div>
-        </div>
 
-        {/* Secondary Copy Text + Primary Open in WhatsApp Actions */}
-        <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={handleCopyActiveReply}
-            className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[8px] border border-[#E4E2DD] bg-white px-4 py-2 text-sm font-semibold text-[#18181B] whitespace-nowrap shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors hover:bg-[#F7F6F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
+          {/* Single-Line Horizontally Scrollable Tone Tabs */}
+          <div
+            role="tablist"
+            aria-label="Reply tone style"
+            className="mt-4 flex w-full flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar rounded-[8px] border border-[#E8E5DF] bg-[#FAF9F6] p-1 dark:border-[#2E2C29] dark:bg-[#141413]"
           >
-            {copiedReply ? (
-              <>
-                <Check className="h-4 w-4 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
-                <span className="text-[#15803D] dark:text-[#22C55E]">Copied ✓</span>
-              </>
+            {replyTabs.map((tab) => {
+              const active = activeReplyMeta.key === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setActiveReplyTab(tab.key);
+                    setCopiedReply(false);
+                  }}
+                  className={`min-h-[36px] shrink-0 cursor-pointer rounded-[6px] px-3.5 py-1.5 text-sm whitespace-nowrap transition-colors duration-150 ${
+                    active
+                      ? 'bg-[#ECFDF3] font-semibold text-[#15803D] shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:bg-[#1E1D1B] dark:text-[#22C55E]'
+                      : 'font-medium text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Editable WhatsApp Speech Bubble */}
+          <div
+            key={activeReplyMeta.key}
+            className="animate-panel-enter mt-4 rounded-[12px] rounded-tl-[2px] border border-[#D3E5D7] bg-[#ECFDF3]/60 p-4 text-[#18181B] transition-colors duration-150 dark:border-[#22C55E]/30 dark:bg-[#14532D]/25 dark:text-[#F4F3EF]"
+          >
+            <label htmlFor="reply-studio-editor" className="sr-only">
+              Editable WhatsApp reply draft
+            </label>
+            <textarea
+              id="reply-studio-editor"
+              rows={4}
+              maxLength={4000}
+              value={activeReplyText}
+              onChange={(e) => {
+                const val = e.target.value;
+                const targetKey = activeReplyMeta.key;
+                setEditedReplies((prev) => ({
+                  ...prev,
+                  [targetKey]: val,
+                }));
+              }}
+              className="w-full resize-y border-0 bg-transparent text-[16px] leading-[1.6] text-[#18181B] placeholder:text-[#A8A29E] focus:outline-none md:text-base dark:text-[#F4F3EF]"
+            />
+
+            <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#D3E5D7] pt-2 text-[13px] text-[#57534E] dark:border-[#22C55E]/20 dark:text-[#A8A29E]">
+              <span>Edit any line directly inside the bubble</span>
+              <span className="inline-flex items-center gap-1 font-mono text-[13px] font-medium text-[#57534E] dark:text-[#A8A29E]">
+                <span>Ready</span>
+                <CheckCheck className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+              </span>
+            </div>
+          </div>
+
+          {/* Secondary Copy Text + Primary Open in WhatsApp Actions */}
+          <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleCopyActiveReply}
+              className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-[8px] border border-[#E8E5DF] bg-white px-4 py-2 text-sm font-semibold text-[#18181B] whitespace-nowrap shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors hover:bg-[#FAF9F6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
+            >
+              {copiedReply ? (
+                <>
+                  <Check className="h-4 w-4 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                  <span className="text-[#15803D] dark:text-[#22C55E]">Copied ✓</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4 text-[#57534E] dark:text-[#A8A29E]" aria-hidden="true" />
+                  <span>Copy Text</span>
+                </>
+              )}
+            </button>
+
+            <a
+              href={whatsappReplyUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-[8px] bg-[#15803D] px-4 py-2 text-sm font-semibold text-white whitespace-nowrap shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-colors hover:bg-[#166534] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
+            >
+              <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Open in WhatsApp</span>
+              <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-75" aria-hidden="true" />
+            </a>
+          </div>
+        </section>
+      )}
+
+      {currentTab === 'dates_poll' && (
+        <div className="space-y-5">
+          {/* Key Dates & Events Card */}
+          <section
+            aria-label="Key Dates and Events"
+            className="rounded-[12px] border border-[#E8E5DF] bg-[#FFFFFF] p-5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-colors duration-200 sm:p-6 dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ECEAE4] pb-3.5 dark:border-[#2E2C29]">
+              <h2 className="font-mono text-[13px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
+                Key Dates &amp; Events
+              </h2>
+              <button
+                type="button"
+                disabled={totalTasks === 0 && result.key_dates_events.length === 0}
+                onClick={handleDownloadIcs}
+                className="no-print inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#E8E5DF] bg-[#FAF9F6] px-3 py-1 text-[13px] font-medium text-[#44403C] whitespace-nowrap transition-colors hover:border-[#D6D3CD] hover:bg-[#F4F3EF] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#E4E4E7]"
+              >
+                <CalendarPlus className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                <span>Export .ics</span>
+              </button>
+            </div>
+
+            {sortedEvents.length > 0 ? (
+              <div className="mt-3 divide-y divide-[#F0EEE9] dark:divide-[#2E2C29]">
+                {sortedEvents.map((ev, index) => {
+                  const evVenue = ev.venue || result.document_highlights?.event_venue || '';
+                  const evCopyText = [
+                    ev.event,
+                    ev.deadline_standardized !== 'Not specified' ? ev.deadline_standardized : '',
+                    evVenue ? `Venue: ${evVenue}` : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ');
+
+                  return (
+                    <div
+                      key={`${ev.event}-${index}`}
+                      title={ev.deadline_raw ? `Said: "${ev.deadline_raw}"` : undefined}
+                      className="flex flex-wrap items-center justify-between gap-2 py-3 text-[15px] first:pt-1 last:pb-1"
+                    >
+                      <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                        <Calendar className="mt-1 h-4 w-4 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-[#18181B] dark:text-[#F4F3EF]">
+                              {ev.event}
+                            </span>
+                            <span className="rounded-[5px] bg-[#FAF9F6] px-2 py-0.5 font-mono text-[13px] font-medium text-[#44403C] tabular-nums dark:bg-[#272522] dark:text-[#E4E4E7]">
+                              {ev.deadline_standardized}
+                            </span>
+                          </div>
+                          {evVenue && (
+                            <p className="flex items-center gap-1 text-[13px] text-[#57534E] dark:text-[#A8A29E]">
+                              <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <span className="truncate">{evVenue}</span>
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="no-print flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleCopyHighlight(`ev-${index}`, evCopyText, 'Event details copied!')
+                          }
+                          className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-md border border-[#E8E5DF] bg-white px-2.5 py-1 text-[13px] font-medium text-[#18181B] whitespace-nowrap hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                        >
+                          {copiedHighlightKey === `ev-${index}` ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                              <span>Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5 text-[#A8A29E]" aria-hidden="true" />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
+                        <a
+                          href={buildEventGoogleCalendarUrl(ev, result)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-[32px] items-center gap-1 rounded-md border border-[#15803D]/30 bg-[#ECFDF3] px-2.5 py-1 text-[13px] font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7] dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-[#22C55E]"
+                        >
+                          <CalendarPlus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span>+ Calendar</span>
+                        </a>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             ) : (
-              <>
-                <Copy className="h-4 w-4 text-[#57534E] dark:text-[#A8A29E]" aria-hidden="true" />
-                <span>Copy Text</span>
-              </>
+              <p className="mt-3 text-[15px] leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
+                No standalone calendar dates were detected in this message.
+              </p>
             )}
-          </button>
 
-          <a
-            href={whatsappReplyUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-[8px] bg-[#15803D] px-4 py-2 text-sm font-semibold text-white whitespace-nowrap shadow-[0_1px_2px_rgba(24,24,27,0.06)] transition-colors hover:bg-[#166534] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
-          >
-            <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Open in WhatsApp</span>
-            <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-75" aria-hidden="true" />
-          </a>
+            {calendarNotice && (
+              <p role="status" className="mt-2.5 text-sm font-medium text-[#15803D] dark:text-[#22C55E]">
+                {calendarNotice}
+              </p>
+            )}
+          </section>
+
+          {/* Group Catch-Up & Unresolved Decisions Poll Builder */}
+          <DecisionsPollsCard
+            decisions={result.unresolved_decisions ?? []}
+            isGroupModeHighlighted={
+              contextHint === 'trip' || contextHint === 'gossip' || contextHint === 'family'
+            }
+            onShowToast={onShowToast}
+          />
+
+          {/* Viral Group Vibe & MVP Stats Mini-Card (Friends Gossip Mode) */}
+          <GroupVibeCard stats={result.group_vibe_stats} onShowToast={onShowToast} />
         </div>
-      </section>
-    </motion.div>
+      )}
+      </div>
+    </div>
   );
 }

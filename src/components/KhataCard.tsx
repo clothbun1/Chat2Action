@@ -6,7 +6,6 @@ import {
   Check,
   CheckCircle2,
   Copy,
-  FlaskConical,
   IndianRupee,
   Plus,
   QrCode,
@@ -116,7 +115,6 @@ export function KhataCard({
   khata,
   onToggleSettled,
   onUpdateKhata,
-  onLoadSampleSplit,
   onShowToast,
   isHighlighted = false,
 }: KhataCardProps) {
@@ -552,17 +550,17 @@ export function KhataCard({
       <section
         id="khata-upi"
         aria-label="Khata and ₹ Splits"
-        className={`scroll-mt-20 scroll-mb-28 flex h-full flex-col overflow-hidden rounded-[12px] border bg-[#FFFFFF] shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors duration-200 dark:bg-[#1E1D1B] ${
+        className={`scroll-mt-20 scroll-mb-28 flex h-full flex-col overflow-hidden rounded-[12px] border bg-[#FFFFFF] shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-colors duration-200 dark:bg-[#1E1D1B] ${
           isHighlighted
             ? 'border-[#15803D] ring-2 ring-[#15803D]/25 dark:border-[#22C55E] dark:ring-[#22C55E]/25'
-            : 'border-[#E4E2DD] dark:border-[#2E2C29]'
+            : 'border-[#E8E5DF] dark:border-[#2E2C29]'
         }`}
       >
         {/* Stationery Ledger Header */}
-        <div className="border-b border-[#ECEAE4] bg-[#FDFCFA] px-5 py-4 transition-colors duration-200 dark:border-[#2E2C29] dark:bg-[#141413]">
+        <div className="border-b border-[#ECEAE4] bg-[#FAF9F6] px-5 py-4 transition-colors duration-200 dark:border-[#2E2C29] dark:bg-[#141413]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-[#E4E2DD] bg-white text-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#22C55E]">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-[#E8E5DF] bg-white text-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#22C55E]">
                 <IndianRupee className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               <div>
@@ -576,17 +574,6 @@ export function KhataCard({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {onLoadSampleSplit && (
-                <button
-                  type="button"
-                  onClick={onLoadSampleSplit}
-                  className="no-print inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#E4E2DD] bg-white px-3 py-1 text-[13px] font-medium text-[#44403C] whitespace-nowrap transition-colors hover:border-[#D6D3CD] hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#E4E4E7]"
-                >
-                  <FlaskConical className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
-                  <span>Sample Split</span>
-                </button>
-              )}
-
               {hasAnyKhataData ? (
                 <div className="flex items-center gap-3 rounded-[7px] border border-[#E4E2DD] bg-white px-3 py-1.5 dark:border-[#2E2C29] dark:bg-[#1E1D1B]">
                   <div>
@@ -624,10 +611,6 @@ export function KhataCard({
             <p className="mt-2.5 text-[15px] leading-[1.6] text-[#57534E] dark:text-[#A8A29E]">
               {effectiveKhata.settlement_summary}
             </p>
-          ) : !hasAnyKhataData ? (
-            <p className="mt-2.5 text-[15px] leading-[1.6] text-[#57534E] dark:text-[#A8A29E]">
-              No expenses, splits, vendor advances, or UPI requests were detected in this chat.
-            </p>
           ) : null}
         </div>
 
@@ -658,20 +641,20 @@ export function KhataCard({
                     type="button"
                     onClick={() => setIsAddPersonOpen((prev) => !prev)}
                     aria-expanded={isAddPersonOpen}
-                    className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-[6px] border border-[#E4E2DD] bg-[#FDFCFA] px-3 py-1 text-[13px] font-medium text-[#44403C] whitespace-nowrap transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#E4E4E7] dark:hover:bg-[#272522]"
+                    className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-[6px] border border-[#E8E5DF] bg-[#FAF9F6] px-3 py-1 text-[13px] font-medium text-[#44403C] whitespace-nowrap transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#E4E4E7] dark:hover:bg-[#272522]"
                   >
                     <UserPlus className="h-3.5 w-3.5 shrink-0 text-[#57534E]" aria-hidden="true" />
-                    <span>+ Add Person</span>
+                    <span>Add Person</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={handleOpenAddExpense}
                     aria-expanded={isAddExpenseOpen}
-                    className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-[6px] border border-[#E4E2DD] bg-[#F2F8F3] px-3 py-1 text-[13px] font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:border-[#15803D]/35 hover:bg-[#DCFCE7]/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-[#22C55E]"
+                    className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-[6px] border border-[#15803D]/25 bg-[#ECFDF3] px-3 py-1 text-[13px] font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:border-[#15803D]/40 hover:bg-[#DCFCE7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-[#22C55E]"
                   >
                     <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>+ Add Expense</span>
+                    <span>Add Expense</span>
                   </button>
                 </div>
               </div>
@@ -963,7 +946,7 @@ export function KhataCard({
                                   aria-pressed={isIncluded}
                                   className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] ${
                                     isIncluded
-                                      ? 'border-[#15803D]/35 bg-[#DCFCE7]/50 text-[#15803D] hover:bg-[#DCFCE7] dark:border-emerald-800 dark:bg-emerald-950/55 dark:text-[#22C55E]'
+                                      ? 'border-[#15803D]/30 bg-[#ECFDF3] text-[#15803D] hover:bg-[#DCFCE7] dark:border-emerald-800 dark:bg-emerald-950/55 dark:text-[#22C55E]'
                                       : 'border-dashed border-[#D6D3CD] bg-[#FAF9F6] text-[#57534E] opacity-75 hover:opacity-100 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]'
                                   }`}
                                 >
@@ -1141,8 +1124,8 @@ export function KhataCard({
                   })}
                 </div>
               ) : (
-                <p className="rounded-lg border border-dashed border-[#E5E2DC] bg-[#FAF9F6] px-4 py-3 text-[15px] leading-relaxed text-[#57534E] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]">
-                  No itemized bills yet — click <strong>+ Add Manual Expense</strong> above to start splitting.
+                <p className="border-t border-[#ECEAE4] py-3 text-[15px] leading-relaxed text-[#57534E] dark:border-[#2E2C29] dark:text-[#A8A29E]">
+                  No itemized bills yet — click <strong>Add Expense</strong> above to start splitting.
                 </p>
               )}
 
@@ -1459,30 +1442,18 @@ export function KhataCard({
             </div>
           </div>
         ) : (
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 px-5 py-7 text-center">
-            <p className="max-w-md text-[15px] leading-[1.6] text-[#57534E] dark:text-[#A8A29E]">
-              Any ₹ expenses, group splits, exclusions, or UPI IDs detected in your chat will appear here with automatic fair-share math and 1-tap UPI QR links.
-            </p>
-            <div className="no-print flex flex-wrap items-center justify-center gap-2">
+          <div className="flex flex-1 flex-col items-start justify-center gap-3 px-5 py-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+              <p className="text-[15px] text-[#57534E] dark:text-[#A8A29E]">
+                No split bills or UPI requests found in this chat.
+              </p>
               <button
                 type="button"
                 onClick={handleOpenAddExpense}
-                className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-white px-4 py-2 text-sm font-semibold text-[#18181B] transition-colors hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                className="no-print cursor-pointer text-sm font-semibold text-[#15803D] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#22C55E]"
               >
-                <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>+ Add Manual Expense</span>
+                + Add manual expense
               </button>
-
-              {onLoadSampleSplit && (
-                <button
-                  type="button"
-                  onClick={onLoadSampleSplit}
-                  className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#15803D]/30 bg-[#DCFCE7]/60 px-4 py-2 text-sm font-semibold text-[#15803D] transition-colors hover:bg-[#DCFCE7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#22C55E]/35 dark:bg-[#14532D]/40 dark:text-[#22C55E]"
-                >
-                  <FlaskConical className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Test with Sample Split</span>
-                </button>
-              )}
             </div>
 
             {isAddExpenseOpen && (

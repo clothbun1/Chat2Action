@@ -53,10 +53,10 @@ export function DecisionsPollsCard({
     <section
       id="decisions-polls"
       aria-label="Decisions and Unresolved Questions"
-      className={`no-print rounded-[12px] border bg-[#FFFFFF] p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors duration-150 sm:p-6 dark:bg-[#1E1D1B] ${
+      className={`no-print rounded-[12px] border bg-[#FFFFFF] p-5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-colors duration-150 sm:p-6 dark:bg-[#1E1D1B] ${
         isGroupModeHighlighted
           ? 'border-[#D97706] ring-1 ring-[#D97706]/30 dark:border-amber-600/70'
-          : 'border-[#E4E2DD] dark:border-[#2E2C29]'
+          : 'border-[#E8E5DF] dark:border-[#2E2C29]'
       }`}
     >
       {/* Card Header */}
@@ -165,8 +165,8 @@ export function DecisionsPollsCard({
                           }
                           className={`flex min-h-[38px] w-full cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-[15px] transition-colors ${
                             isSelected
-                              ? 'border-[#15803D] bg-[#F0FDF4] font-semibold text-[#15803D] dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-[#22C55E]'
-                              : 'border-[#E4E2DD] bg-[#FAF9F6] text-[#18181B] hover:border-[#D6D3CD] hover:bg-white dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#E4E4E7] dark:hover:bg-[#1E1D1B]'
+                              ? 'border-[#15803D] bg-[#ECFDF3] font-semibold text-[#15803D] dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-[#22C55E]'
+                              : 'border-[#E8E5DF] bg-[#FAF9F6] text-[#18181B] hover:border-[#D6D3CD] hover:bg-white dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#E4E4E7] dark:hover:bg-[#1E1D1B]'
                           }`}
                         >
                           <span

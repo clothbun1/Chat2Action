@@ -37,7 +37,7 @@ export function SkeletonDashboard() {
       </div>
 
       {/* Top Summary Skeleton */}
-      <div className="rounded-[12px] border border-[#E4E2DD] bg-white p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] dark:border-[#2E2C29] dark:bg-[#1E1D1B]">
+      <div className="rounded-[12px] border border-[#E8E5DF] bg-white p-5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:border-[#2E2C29] dark:bg-[#1E1D1B]">
         <div className="flex items-center justify-between gap-2">
           <div className="h-5 w-40 animate-pulse rounded-lg bg-[#E4E2DD]/70 dark:bg-[#272522]" />
           <div className="h-4 w-24 animate-pulse rounded-lg bg-[#E4E2DD]/70 dark:bg-[#272522]" />
@@ -50,7 +50,7 @@ export function SkeletonDashboard() {
       </div>
 
       {/* Action Items & Deadlines Skeleton */}
-      <div className="rounded-[12px] border border-[#E4E2DD] bg-white p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] dark:border-[#2E2C29] dark:bg-[#1E1D1B]">
+      <div className="rounded-[12px] border border-[#E8E5DF] bg-white p-5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] dark:border-[#2E2C29] dark:bg-[#1E1D1B]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ECEAE4] pb-4 dark:border-[#2E2C29]">
           <div className="h-5 w-36 animate-pulse rounded-lg bg-[#E4E2DD]/70 dark:bg-[#272522]" />
           <div className="flex flex-wrap gap-2">

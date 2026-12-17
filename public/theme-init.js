@@ -3,13 +3,7 @@
     var t =
       localStorage.getItem('chat2action_theme') ||
       localStorage.getItem('chat2action-theme');
-    var resolved =
-      t === 'light' || t === 'dark'
-        ? t
-        : window.matchMedia &&
-            window.matchMedia('(prefers-color-scheme: dark)').matches
-          ? 'dark'
-          : 'light';
+    var resolved = t === 'dark' ? 'dark' : 'light';
     var root = document.documentElement;
     root.classList.remove('light', 'dark', 'rose');
     root.classList.add(resolved);

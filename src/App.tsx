@@ -12,7 +12,7 @@ import { InputPanel } from './components/InputPanel';
 import type { SelectedAudio, SelectedImage } from './components/InputPanel';
 import type { LegalDocumentKind } from './components/LegalModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import type { NewTaskDraft } from './components/OutputDashboard';
+import type { NewTaskDraft, OutputTabId } from './components/OutputDashboard';
 import { PrivacyShieldBadge } from './components/PrivacyShieldBadge';
 import { ProgrammaticSeoSection } from './components/ProgrammaticSeoSection';
 import { SkeletonDashboard } from './components/SkeletonDashboard';
@@ -193,12 +193,6 @@ export default function App() {
     } catch {
       // Ignore storage access errors
     }
-    if (
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-color-scheme: dark)').matches
-    ) {
-      return 'dark';
-    }
     return 'light';
   });
 
@@ -247,6 +241,9 @@ export default function App() {
     return null;
   });
   const [showBackToTop, setShowBackToTop] = useState<boolean>(false);
+  const [activeOutputTab, setActiveOutputTab] = useState<OutputTabId>(() =>
+    initialResolution.route.path === '/whatsapp-khata-split' ? 'khata' : 'actions',
+  );
   const [activeSection, setActiveSection] = useState<NavSectionId>('voice-note');
   const [highlightedSection, setHighlightedSection] = useState<NavSectionId | null>(null);
   const [navToast, setNavToast] = useState<{
@@ -439,6 +436,7 @@ export default function App() {
       setActiveHistoryId(null);
       setResult(JSON.parse(JSON.stringify(SAMPLE_KHATA_EXTRACTION_RESULT)) as ExtractionResult);
       setResultRevision((prev) => prev + 1);
+      setActiveOutputTab('khata');
     }
 
     setActiveSection('voice-note');
@@ -487,6 +485,7 @@ export default function App() {
         setChatText(SAMPLE_SPLIT_CHAT_TEXT);
         setResult(JSON.parse(JSON.stringify(SAMPLE_KHATA_EXTRACTION_RESULT)) as ExtractionResult);
         setResultRevision((prev) => prev + 1);
+        setActiveOutputTab('khata');
       }
     };
     window.addEventListener('popstate', onPopState);
@@ -572,6 +571,7 @@ export default function App() {
     setResult({ ...entry.extractedData });
     setActiveHistoryId(entry.id);
     setResultRevision((prev) => prev + 1);
+    setActiveOutputTab('actions');
     setIsHistoryOpen(false);
     setActiveSection('action-board');
     showNavToast('Loaded from local history');
@@ -625,13 +625,16 @@ export default function App() {
     ) as ExtractionResult;
     setResult(clonedSample);
     setResultRevision((prev) => prev + 1);
+    setActiveOutputTab('khata');
     setActiveSection('khata-upi');
     showNavToast('Sample split loaded — tap Pay via UPI App or Show QR to test!');
 
     window.requestAnimationFrame(() => {
-      const khataEl = document.getElementById('khata-upi');
-      khataEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      triggerSectionHighlight('khata-upi');
+      window.requestAnimationFrame(() => {
+        const khataEl = document.getElementById('khata-upi') || document.getElementById('results-bento');
+        khataEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        triggerSectionHighlight('khata-upi');
+      });
     });
   };
 
@@ -716,13 +719,22 @@ export default function App() {
       return;
     }
 
-    const targetEl = document.getElementById(sectionId);
-    if (targetEl) {
-      setActiveSection(sectionId);
-      window.history.replaceState(null, '', `#${sectionId}`);
-      targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      triggerSectionHighlight(sectionId);
-    }
+    const tabBySection: Record<Exclude<NavSectionId, 'voice-note'>, OutputTabId> = {
+      'action-board': 'actions',
+      'khata-upi': 'khata',
+      'reply-drafts': 'replies',
+    };
+    setActiveOutputTab(tabBySection[sectionId]);
+    setActiveSection(sectionId);
+    window.history.replaceState(null, '', `#${sectionId}`);
+    triggerSectionHighlight(sectionId);
+
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        const targetEl = document.getElementById(sectionId) || document.getElementById('results-bento');
+        targetEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
   };
 
   const syncResultWithHistory = (updater: (prev: ExtractionResult) => ExtractionResult) => {
@@ -1202,6 +1214,11 @@ export default function App() {
       });
       setResult(extractedPayload);
       setResultRevision((prev) => prev + 1);
+      setActiveOutputTab(
+        contextHint === 'khata' && extractedPayload.payments_and_khata?.has_payment_info
+          ? 'khata'
+          : 'actions',
+      );
 
       const imageLabel =
         effectiveImages.length > 1
@@ -1666,12 +1683,8 @@ export default function App() {
               }}
               maskPiiEnabled={maskPiiEnabled}
               onMaskPiiEnabledChange={setMaskPiiEnabled}
-              outputLanguage={outputLanguage}
-              onOutputLanguageChange={setOutputLanguage}
               hasExistingResult={Boolean(result)}
               onRequestResetWorkspace={handleRequestReset}
-              resultOutputLanguage={result?.output_language ?? null}
-              onReextractInLanguage={handleReextractInLanguage}
               isHighlighted={highlightedSection === 'voice-note'}
               showApiKeyFallback={showApiKeyFallback}
               tempApiKey={tempApiKey}
@@ -1716,6 +1729,8 @@ export default function App() {
                   outputLanguage={outputLanguage}
                   onSwitchOutputLanguageAndReextract={handleReextractInLanguage}
                   highlightedSection={highlightedSection}
+                  activeTab={activeOutputTab}
+                  onTabChange={setActiveOutputTab}
                 />
               </Suspense>
             </ErrorBoundary>
@@ -1742,7 +1757,7 @@ export default function App() {
         {/* Maker's Note */}
         <section
           aria-labelledby="makers-note-heading"
-          className="no-print mx-auto mt-10 max-w-[780px] rounded-[10px] border border-[#E4E2DD] bg-white p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] sm:p-6 dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
+          className="no-print mx-auto mt-10 max-w-[780px] rounded-[12px] border border-[#E8E5DF] bg-[#FFFFFF] p-5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] sm:p-6 dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
         >
           <h2
             id="makers-note-heading"
