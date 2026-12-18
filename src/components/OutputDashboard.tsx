@@ -966,10 +966,10 @@ export function OutputDashboard({
               const parsedAmt = parseAmountInput(quickExpAmount);
               const cleanPayer = quickExpPaidBy.trim() || 'You';
               if (!cleanDesc) {
-                setQuickExpError('Enter an expense item (e.g. Cab or Dinner).');
+                setQuickExpError('Enter what this expense was for (e.g. Cab to station).');
                 return;
               }
-              if (parsedAmt === null || parsedAmt > 10_000_000) {
+              if (parsedAmt === null || parsedAmt <= 0 || parsedAmt > 10_000_000) {
                 setQuickExpError('Enter a valid amount in ₹.');
                 return;
               }
@@ -998,65 +998,92 @@ export function OutputDashboard({
               setQuickExpError(null);
               setIsQuickExpenseOpen(false);
               selectTab('khata');
-              onShowToast?.(`Added "${cleanDesc}" (${formatInrAmount(parsedAmt)}) to Khata`);
+              onShowToast?.(`Added "${cleanDesc}" (${formatInrAmount(parsedAmt)}) and recalculated.`);
             }}
-            className="animate-panel-enter space-y-2 rounded-[10px] border border-[#E8E5DF] bg-[#FFFFFF] p-3.5 shadow-[0_1px_3px_rgba(0,0,0,0.03)] dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
+            className="animate-panel-enter space-y-3 rounded-[10px] border border-[#E8E5DF] bg-[#FFFFFF] p-4 shadow-[0_1px_3px_rgba(0,0,0,0.03)] dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
           >
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
-              <input
-                type="text"
-                autoFocus
-                maxLength={120}
-                value={quickExpDesc}
-                onChange={(e) => {
-                  setQuickExpDesc(e.target.value);
-                  if (quickExpError) setQuickExpError(null);
-                }}
-                placeholder="Item (e.g. Team Lunch)"
-                aria-label="Expense description"
-                className="min-h-[38px] rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1.5 text-sm text-[#18181B] focus:border-[#15803D] focus:bg-white focus:outline-none sm:col-span-5 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
-              />
-              <input
-                type="text"
-                inputMode="decimal"
-                maxLength={16}
-                value={quickExpAmount}
-                onChange={(e) => {
-                  setQuickExpAmount(e.target.value);
-                  if (quickExpError) setQuickExpError(null);
-                }}
-                placeholder="₹ Amount"
-                aria-label="Expense amount in INR"
-                className="min-h-[38px] rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1.5 font-mono text-sm text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:bg-white focus:outline-none sm:col-span-3 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
-              />
-              <input
-                type="text"
-                maxLength={60}
-                value={quickExpPaidBy}
-                onChange={(e) => setQuickExpPaidBy(e.target.value)}
-                placeholder="Paid by (You)"
-                aria-label="Who paid this expense"
-                className="min-h-[38px] rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1.5 text-sm text-[#18181B] focus:border-[#15803D] focus:bg-white focus:outline-none sm:col-span-2 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
-              />
-              <div className="flex items-center gap-1.5 sm:col-span-2 sm:justify-end">
-                <button
-                  type="submit"
-                  className="min-h-[38px] flex-1 cursor-pointer rounded-lg bg-[#15803D] px-3 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-[#166534] sm:flex-initial"
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+              <div className="sm:col-span-5">
+                <label
+                  htmlFor="quick-exp-desc"
+                  className="mb-1 block text-xs font-medium text-[#57534E] dark:text-[#A8A29E]"
                 >
-                  Save
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuickExpError(null);
-                    setIsQuickExpenseOpen(false);
+                  What for?
+                </label>
+                <input
+                  id="quick-exp-desc"
+                  type="text"
+                  autoFocus
+                  maxLength={120}
+                  value={quickExpDesc}
+                  onChange={(e) => {
+                    setQuickExpDesc(e.target.value);
+                    if (quickExpError) setQuickExpError(null);
                   }}
-                  aria-label="Cancel adding expense"
-                  className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-lg border border-[#E4E2DD] bg-white px-2.5 py-1.5 text-sm text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
+                  placeholder="e.g., Cab to station"
+                  className="min-h-[38px] w-full rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1.5 text-[15px] text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                />
               </div>
+
+              <div className="sm:col-span-3">
+                <label
+                  htmlFor="quick-exp-amount"
+                  className="mb-1 block text-xs font-medium text-[#57534E] dark:text-[#A8A29E]"
+                >
+                  Amount (₹)
+                </label>
+                <input
+                  id="quick-exp-amount"
+                  type="number"
+                  step="0.01"
+                  min="1"
+                  max="10000000"
+                  value={quickExpAmount}
+                  onChange={(e) => {
+                    setQuickExpAmount(e.target.value);
+                    if (quickExpError) setQuickExpError(null);
+                  }}
+                  placeholder="600"
+                  className="min-h-[38px] w-full rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1.5 font-mono text-[15px] text-[#18181B] placeholder:font-sans placeholder:text-[#A8A29E] focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                />
+              </div>
+
+              <div className="sm:col-span-4">
+                <label
+                  htmlFor="quick-exp-payer"
+                  className="mb-1 block text-xs font-medium text-[#57534E] dark:text-[#A8A29E]"
+                >
+                  Paid by
+                </label>
+                <input
+                  id="quick-exp-payer"
+                  type="text"
+                  maxLength={60}
+                  value={quickExpPaidBy}
+                  onChange={(e) => setQuickExpPaidBy(e.target.value)}
+                  placeholder="e.g., Rahul"
+                  className="min-h-[38px] w-full rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1.5 text-[15px] text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setQuickExpError(null);
+                  setIsQuickExpenseOpen(false);
+                }}
+                className="min-h-[36px] cursor-pointer rounded-lg border border-[#E4E2DD] bg-white px-3.5 py-1 text-sm font-medium text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="min-h-[36px] cursor-pointer rounded-lg bg-[#15803D] px-4 py-1 text-sm font-semibold text-white transition-colors hover:bg-[#166534]"
+              >
+                Add &amp; Recalculate
+              </button>
             </div>
             {quickExpError && (
               <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-300">

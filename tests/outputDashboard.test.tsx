@@ -1,8 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
+import { KhataCard } from '../src/components/KhataCard';
 import { OutputDashboard } from '../src/components/OutputDashboard';
 import type { ExtractionResult } from '../src/types';
+import { SAMPLE_KHATA_EXTRACTION_RESULT } from '../src/utils/khataSplit';
 
 const BANGALORE_ESCALATION_RESULT: ExtractionResult = {
   detected_category: 'Office / Corporate',
@@ -144,5 +146,254 @@ describe('OutputDashboard presentation & deduplication', () => {
     const html = renderToStaticMarkup(<App />);
     expect(html).toContain('From messy group chat to ready-to-act plan');
     expect(html).toContain('How to export a WhatsApp group chat');
+  });
+
+  it('renders sleek 1-line empty state in KhataCard when no expenses exist', () => {
+    const html = renderToStaticMarkup(
+      <KhataCard
+        khata={BANGALORE_ESCALATION_RESULT.payments_and_khata}
+        onToggleSettled={noop}
+      />,
+    );
+
+    expect(html).toContain('See who paid, who owes, and copy a ready UPI reminder.');
+    expect(html).toContain('No expenses detected in this chat.');
+    expect(html).toContain('Add Expense');
+    expect(html).not.toContain('Sample Split');
+    expect(html).not.toContain('WHO PAYS WHOM');
+  });
+
+  it('renders 3-tier scannable layout in KhataCard when expenses exist', () => {
+    const html = renderToStaticMarkup(
+      <KhataCard
+        khata={SAMPLE_KHATA_EXTRACTION_RESULT.payments_and_khata}
+        onToggleSettled={noop}
+      />,
+    );
+
+    expect(html).toContain('See who paid, who owes, and copy a ready UPI reminder.');
+    expect(html).toContain('Total Spent');
+    expect(html).toContain('₹5,600');
+    expect(html).toContain('People');
+    expect(html).toContain('Transfers Needed');
+    expect(html).toContain('3 UPI payments');
+    expect(html).toContain('WHO PAYS WHOM');
+    expect(html).toContain('Copy Reminder');
+    expect(html).toContain('See how the math works (per person)');
+    expect(html).toContain('Gets back');
+    expect(html).toContain('Owes');
+    expect(html).toContain('excluded from Drinks');
+    expect(html).toContain('Add your UPI ID to include payment details in WhatsApp reminders');
+    expect(html).toContain('Copy Hisab for WhatsApp');
+    expect(html).toContain('View itemized expenses (3)');
+    expect(html).toContain('Exclude someone:');
+    expect(html).toContain('Edit amount in INR for Innova Cab');
+    expect(html).not.toContain('Sample Split');
+  });
+
+  it('renders live scannable UPI QR card with white quiet zone when a valid UPI ID is present', () => {
+    const store = new Map<string, string>([['chat2action_upi_id', 'test@okicici']]);
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (key: string) => store.get(key) ?? null,
+        setItem: (key: string, val: string) => store.set(key, val),
+        removeItem: (key: string) => store.delete(key),
+      },
+    });
+
+    try {
+      const html = renderToStaticMarkup(
+        <KhataCard
+          khata={SAMPLE_KHATA_EXTRACTION_RESULT.payments_and_khata}
+          onToggleSettled={noop}
+        />,
+      );
+
+      expect(html).toContain('data-testid="live-upi-qr-card"');
+      expect(html).toContain('<svg');
+      expect(html).toContain('bg-white p-3');
+      expect(html).toContain('test@okicici');
+      expect(html).toContain('Scan with GPay • PhonePe • Paytm');
+      expect(html).toContain('Hide QR');
+      expect(html).toContain('Share QR to WhatsApp');
+      expect(html).toContain('bg-[#15803D]');
+      expect(html).toContain('Download QR');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('renders Deposit, Refund, and Direct Pay badges plus clear advance/refund math in KhataCard', () => {
+    const html = renderToStaticMarkup(
+      <KhataCard
+        khata={{
+          has_payment_info: true,
+          settlement_summary: 'Villa advance & refund',
+          participants_all: ['Rohan', 'Ananya', 'Kabir'],
+          expenses: [
+            {
+              id: 'dep-1',
+              type: 'deposit',
+              title: 'Goa Villa Advance',
+              description: 'Goa Villa Advance',
+              paidBy: 'Rohan',
+              paid_by: 'Rohan',
+              amount: 5000,
+              split_type: 'equal',
+              included_participants: ['Rohan', 'Ananya', 'Kabir'],
+            },
+            {
+              id: 'ref-1',
+              type: 'refund',
+              linkedTo: 'Goa Villa Advance',
+              title: 'Villa Partial Refund',
+              description: 'Villa Partial Refund',
+              paidBy: 'Rohan',
+              paid_by: 'Rohan',
+              amount: 2000,
+              split_type: 'equal',
+              included_participants: ['Rohan', 'Ananya', 'Kabir'],
+            },
+            {
+              id: 'set-1',
+              type: 'settlement',
+              title: 'Sent on GPay',
+              description: 'Sent on GPay',
+              paidBy: 'Ananya',
+              paid_by: 'Ananya',
+              amount: 1000,
+              split_type: 'equal',
+              included_participants: ['Rohan'],
+            },
+          ],
+          transactions: [],
+          upi_contacts: [],
+        }}
+        onToggleSettled={noop}
+      />,
+    );
+
+    expect(html).toContain('Deposit');
+    expect(html).toContain('Refund');
+    expect(html).toContain('−₹2,000');
+    expect(html).toContain('Linked to Goa Villa Advance');
+    expect(html).toContain('Direct Pay');
+    expect(html).toContain('Ananya → Rohan');
+    expect(html).toContain('Paid ₹5,000 (advance) − Refunded ₹2,000 − Received ₹1,000 − Share ₹1,000 =');
+    expect(html).toContain('+₹1,000 (Gets back)');
+  });
+
+  it('renders Udaipur stress-test KhataCard with exact 3 settlements, Deposit/Refund/Direct Pay badges, and exclusions', () => {
+    const html = renderToStaticMarkup(
+      <KhataCard
+        khata={{
+          has_payment_info: true,
+          settlement_summary: 'Udaipur trip hisab',
+          participants_all: ['Rohan', 'Amit', 'Sneha', 'Priya'],
+          expenses: [
+            {
+              id: 'udaipur-villa-advance',
+              type: 'deposit',
+              title: 'Airbnb Villa Advance',
+              description: 'Airbnb Villa Advance',
+              amount: 12000,
+              paidBy: 'Rohan',
+              paid_by: 'Rohan',
+              splitBetween: ['Rohan', 'Amit', 'Sneha', 'Priya'],
+              included_participants: ['Rohan', 'Amit', 'Sneha', 'Priya'],
+              split_type: 'equal',
+            },
+            {
+              id: 'udaipur-flight-cab',
+              type: 'expense',
+              title: 'Flight Cab',
+              description: 'Flight Cab',
+              amount: 2000,
+              paidBy: 'Amit',
+              paid_by: 'Amit',
+              splitBetween: ['Amit', 'Priya'],
+              included_participants: ['Amit', 'Priya'],
+              split_type: 'equal',
+            },
+            {
+              id: 'udaipur-ambrai-dinner',
+              type: 'expense',
+              title: 'Dinner at Ambrai',
+              description: 'Dinner at Ambrai',
+              amount: 3600,
+              paidBy: 'Sneha',
+              paid_by: 'Sneha',
+              splitBetween: ['Rohan', 'Amit', 'Sneha'],
+              included_participants: ['Rohan', 'Amit', 'Sneha'],
+              excluded: ['Priya'],
+              reason: "didn't have alcohol/dinner",
+              split_type: 'equal',
+            },
+            {
+              id: 'udaipur-gpay-transfer',
+              type: 'settlement',
+              linkedTo: 'Airbnb Villa Advance',
+              title: 'GPay Villa Advance Transfer',
+              description: 'GPay Villa Advance Transfer',
+              amount: 1500,
+              paidBy: 'Priya',
+              paid_by: 'Priya',
+              splitBetween: ['Rohan'],
+              included_participants: ['Rohan'],
+              split_type: 'equal',
+            },
+            {
+              id: 'udaipur-deposit-refund',
+              type: 'refund',
+              linkedTo: 'Airbnb Villa Advance',
+              title: 'Security Deposit Refund',
+              description: 'Security Deposit Refund',
+              amount: 2000,
+              paidBy: 'Rohan',
+              paid_by: 'Rohan',
+              splitBetween: ['Rohan', 'Amit', 'Sneha', 'Priya'],
+              included_participants: ['Rohan', 'Amit', 'Sneha', 'Priya'],
+              split_type: 'equal',
+            },
+            {
+              id: 'udaipur-petrol',
+              type: 'expense',
+              title: 'Petrol',
+              description: 'Petrol',
+              amount: 2400,
+              paidBy: 'Amit',
+              paid_by: 'Amit',
+              splitBetween: ['Rohan', 'Amit', 'Sneha'],
+              included_participants: ['Rohan', 'Amit', 'Sneha'],
+              excluded: ['Priya'],
+              reason: 'came by train',
+              split_type: 'custom_amounts',
+              custom_shares: { Rohan: 1200, Amit: 600, Sneha: 600 },
+            },
+          ],
+          transactions: [],
+          upi_contacts: [],
+        }}
+        onToggleSettled={noop}
+      />,
+    );
+
+    expect(html).toContain('₹18,000');
+    expect(html).toContain('3 UPI payments');
+    expect(html).toContain('₹2,000');
+    expect(html).toContain('₹900');
+    expect(html).toContain('₹700');
+    expect(html).toContain('Deposit');
+    expect(html).toContain('Refund');
+    expect(html).toContain('−₹2,000');
+    expect(html).toContain('Direct Pay');
+    expect(html).toContain('Priya → Rohan');
+    expect(html).toContain('Linked to Airbnb Villa Advance');
+    expect(html).toContain('Excludes Priya');
+    expect(html).toContain('Paid ₹12,000 (advance) − Refunded ₹2,000 − Received ₹1,500 − Share ₹4,900');
+    expect(html).toContain('+₹3,600 (Gets back)');
+    expect(html).toContain('−₹900 (Owes)');
+    expect(html).toContain('−₹700 (Owes)');
+    expect(html).toContain('−₹2,000 (Owes)');
   });
 });

@@ -270,6 +270,7 @@ export async function clearAllLocalAppData(): Promise<void> {
       'chat2action_session_id',
       'chat2action_theme',
       'chat2action-theme',
+      'chat2action_upi_id',
     ];
     for (const key of localKeys) {
       window.localStorage.removeItem(key);

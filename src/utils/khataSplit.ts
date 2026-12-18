@@ -1,6 +1,7 @@
 import type {
   ExpenseSplitType,
   ExtractionResult,
+  KhataEntryType,
   KhataExpenseItem,
   KhataUpiContact,
   PaymentsAndKhata,
@@ -22,11 +23,26 @@ export interface ComputedSettlement {
   isDerivedFromExpenses: boolean;
 }
 
+export interface ExcludedExpenseNote {
+  title: string;
+  amount: number;
+  reason: string | null;
+}
+
 export interface ComputedPersonSummary {
   name: string;
   totalPaidInr: number;
   totalFairShareInr: number;
   netBalanceInr: number;
+  totalPaid: number;
+  totalShare: number;
+  netBalance: number;
+  grossPaidInr: number;
+  refundedInr: number;
+  directSentInr: number;
+  directReceivedInr: number;
+  hasDepositPaid: boolean;
+  excludedFrom: ExcludedExpenseNote[];
 }
 
 export interface ComputedExpenseBreakdown {
@@ -45,12 +61,15 @@ export interface ComputedKhataLedger {
   perPersonFairShareInr: number | null;
   hasUnequalSplitsOrExclusions: boolean;
   hasCustomSumMismatch: boolean;
+  naiveTransferCount: number;
   participantsAll: string[];
   normalizedExpenses: KhataExpenseItem[];
   expenseBreakdowns: ComputedExpenseBreakdown[];
   personSummaries: ComputedPersonSummary[];
   settlements: ComputedSettlement[];
   upiDirectory: Record<string, string>;
+  exclusionNotes: Array<{ people: string[]; title: string; amount: number; reason: string | null }>;
+  unequalSplitNotes: Array<{ title: string; amount: number; splitType: ExpenseSplitType }>;
 }
 
 export function formatInrAmount(amount: number): string {
@@ -66,14 +85,14 @@ export function formatInrAmount(amount: number): string {
 
 export function isValidUpiHandle(value: string): boolean {
   const trimmed = value.trim();
-  if (!trimmed || !trimmed.includes('@')) return false;
-  return /^[a-zA-Z0-9._-]{2,}@[a-zA-Z0-9.-]{2,}$/.test(trimmed);
+  if (!trimmed) return false;
+  return /^[\w.-]+@[\w.-]+$/.test(trimmed);
 }
 
 export function buildUpiIntentUri(params: {
   upiId: string;
-  receiverName: string;
-  amount: number;
+  receiverName?: string;
+  amount?: number;
   note?: string;
 }): string {
   const cleanUpi = params.upiId.trim();
@@ -81,12 +100,17 @@ export function buildUpiIntentUri(params: {
     throw new Error('Invalid UPI handle');
   }
   const pa = encodeURIComponent(cleanUpi).replace(/%40/g, '@');
-  const cleanReceiver = params.receiverName.trim().slice(0, 60) || 'Receiver';
+  const cleanReceiver = (params.receiverName ?? '').trim().slice(0, 60) || 'Chat2Action Split';
   const pn = encodeURIComponent(cleanReceiver);
-  const rawAmount = Number(params.amount);
-  const numericAmount = Number.isFinite(rawAmount) && rawAmount > 0 ? rawAmount : 0;
-  const am = numericAmount.toFixed(2);
-  const cleanNote = (params.note ?? '').trim().slice(0, 80) || 'Chat2Action Split';
+  const rawAmount = params.amount !== undefined ? Number(params.amount) : NaN;
+  const hasAmount = Number.isFinite(rawAmount) && rawAmount > 0;
+
+  if (!hasAmount) {
+    return `upi://pay?pa=${pa}&pn=${pn}&cu=INR`;
+  }
+
+  const am = rawAmount.toFixed(2);
+  const cleanNote = (params.note ?? '').trim().slice(0, 80) || 'Group Khata Settlement';
   const tn = encodeURIComponent(cleanNote);
   return `upi://pay?pa=${pa}&pn=${pn}&am=${am}&cu=INR&tn=${tn}`;
 }
@@ -121,73 +145,36 @@ export function buildWhatsAppPaymentReminderUrl(params: {
 export function buildKhataWhatsAppGroupSummary(
   ledger: ComputedKhataLedger,
   upiOverrides: Record<string, string> = {},
+  defaultUpiId = '',
 ): string {
+  const peopleCount = ledger.participantsAll.length || ledger.personSummaries.length || 1;
+  const peopleLabel = peopleCount === 1 ? 'person' : 'people';
   const lines: string[] = [
-    `📊 *Khata & Split Summary* (Total: ${formatInrAmount(ledger.totalGroupSpendInr)})`,
+    '💸 *Trip / Group Hisab*',
+    `Total: ${formatInrAmount(ledger.totalGroupSpendInr)} (${peopleCount} ${peopleLabel})`,
     '',
   ];
 
-  if (ledger.expenseBreakdowns.length > 0) {
-    for (const { item, excludedParticipants, perPersonShareInr } of ledger.expenseBreakdowns) {
-      const included = item.included_participants;
-      let splitDetail = `Split among ${included.join(', ')}`;
-
-      if (item.split_type === 'custom_amounts') {
-        const customParts = included.map(
-          (name) => `${name}: ${formatInrAmount(perPersonShareInr[name] ?? 0)}`,
-        );
-        splitDetail = `Custom ₹ (${customParts.join(', ')})`;
-      } else if (item.split_type === 'percentages') {
-        const pctParts = included.map((name) => {
-          const pct = item.custom_shares?.[name] ?? 0;
-          return `${name}: ${pct}%`;
-        });
-        splitDetail = `Percentage (${pctParts.join(', ')})`;
-      } else if (item.split_type === 'shares') {
-        const unitParts = included.map((name) => {
-          const weight = item.custom_shares?.[name] ?? 1;
-          return `${name} ${weight}x (${formatInrAmount(perPersonShareInr[name] ?? 0)})`;
-        });
-        splitDetail = `Shares (${unitParts.join(', ')})`;
-      }
-
-      const excludedSuffix =
-        excludedParticipants.length > 0
-          ? ` (${excludedParticipants.join(', ')} excluded${item.excluded_reason ? ` — ${item.excluded_reason}` : ''})`
-          : '';
-
-      lines.push(
-        `• *${item.description} (${formatInrAmount(item.amount)}):* Paid by ${item.paid_by} · ${splitDetail}${excludedSuffix}`,
-      );
-    }
-    lines.push('');
-  }
-
-  if (ledger.personSummaries.length > 0) {
-    lines.push('*Fair Share per Person:*');
-    for (const person of ledger.personSummaries) {
-      lines.push(
-        `• ${person.name}: Share ${formatInrAmount(person.totalFairShareInr)} (Paid ${formatInrAmount(person.totalPaidInr)})`,
-      );
-    }
-    lines.push('');
-  }
-
   if (ledger.settlements.length > 0) {
-    lines.push('*Final Settlements (Minimum UPI Transfers):*');
     for (const s of ledger.settlements) {
-      const effectiveUpi = (upiOverrides[s.id] ?? s.upi_id ?? '').trim();
-      const upiPart = effectiveUpi ? ` → UPI: ${effectiveUpi}` : '';
-      const statusPart = s.settled ? ' ✅ [Settled]' : '';
-      lines.push(`• *${s.payer}* pays *${s.payee}* ${formatInrAmount(s.amount)}${upiPart}${statusPart}`);
+      const statusPart = s.settled ? ' ✅' : '';
+      lines.push(`• ${s.payer} → ${s.payee}: ${formatInrAmount(s.amount)}${statusPart}`);
     }
   } else {
     lines.push('✅ All expenses are settled — zero pending transfers.');
   }
 
-  lines.push('');
-  lines.push('_Calculated via Chat2Action_');
-  lines.push(buildAttributedShareUrl('summary_footer'));
+  const trimmedDefaultUpi = defaultUpiId.trim();
+  const rowUpi = ledger.settlements
+    .map((s) => (upiOverrides[s.id] ?? s.upi_id ?? '').trim())
+    .find(Boolean);
+  const effectiveUpi = trimmedDefaultUpi || rowUpi || '';
+
+  if (effectiveUpi) {
+    lines.push('');
+    lines.push(`📲 Pay via UPI: ${effectiveUpi}`);
+  }
+
   return lines.join('\n');
 }
 
@@ -297,30 +284,68 @@ export function extractUpiHandlesFromText(text: string): Record<string, string> 
   return found;
 }
 
-function normalizeSplitType(rawType: unknown): ExpenseSplitType {
+function normalizeEntryType(rawType: unknown): KhataEntryType {
   if (
-    rawType === 'equal' ||
-    rawType === 'custom_amounts' ||
-    rawType === 'percentages' ||
-    rawType === 'shares'
+    rawType === 'expense' ||
+    rawType === 'deposit' ||
+    rawType === 'refund' ||
+    rawType === 'settlement'
   ) {
     return rawType;
   }
+  return 'expense';
+}
+
+function normalizeSplitType(rawType: unknown): 'equal' | 'custom_amounts' | 'percentages' | 'shares' {
+  if (rawType === 'exact' || rawType === 'custom_amounts') return 'custom_amounts';
+  if (rawType === 'percentage' || rawType === 'percentages') return 'percentages';
+  if (rawType === 'shares') return 'shares';
   return 'equal';
 }
 
+function getExpenseTitle(exp: KhataExpenseItem): string {
+  return (exp.title || exp.description || 'Shared Expense').trim();
+}
+
 function getExpensePayer(exp: KhataExpenseItem): string {
-  return (exp.paid_by || exp.payer || 'Payer').trim();
+  return (exp.paidBy || exp.paid_by || exp.payer || 'Payer').trim();
 }
 
 function getExpenseRawParticipants(exp: KhataExpenseItem): string[] {
-  if (Array.isArray(exp.included_participants) && exp.included_participants.length > 0) {
-    return exp.included_participants;
+  const excludedKeys = new Set(
+    (Array.isArray(exp.excluded) ? exp.excluded : [])
+      .map((p) => normalizePersonKey(String(p ?? '')))
+      .filter(Boolean),
+  );
+  const rawList = Array.isArray(exp.splitBetween) && exp.splitBetween.length > 0
+    ? exp.splitBetween
+    : Array.isArray(exp.included_participants) && exp.included_participants.length > 0
+      ? exp.included_participants
+      : Array.isArray(exp.participants) && exp.participants.length > 0
+        ? exp.participants
+        : [];
+  if (excludedKeys.size === 0) return rawList;
+  return rawList.filter((p) => !excludedKeys.has(normalizePersonKey(String(p ?? ''))));
+}
+
+function getExpenseCustomShares(exp: KhataExpenseItem): Record<string, number> | null {
+  if (exp.customShares && typeof exp.customShares === 'object') {
+    return exp.customShares;
   }
-  if (Array.isArray(exp.participants) && exp.participants.length > 0) {
-    return exp.participants;
+  if (exp.custom_shares && typeof exp.custom_shares === 'object') {
+    return exp.custom_shares;
   }
-  return [];
+  return null;
+}
+
+function getExpenseReason(exp: KhataExpenseItem): string | null {
+  const raw =
+    typeof exp.reason === 'string'
+      ? exp.reason.trim()
+      : typeof exp.excluded_reason === 'string'
+        ? exp.excluded_reason.trim()
+        : '';
+  return raw || null;
 }
 
 /**
@@ -420,8 +445,12 @@ export function computeKhataSplitLedger(
   for (const exp of rawExpenses) {
     pushParticipant(getExpensePayer(exp));
     getExpenseRawParticipants(exp).forEach(pushParticipant);
-    if (exp.custom_shares && typeof exp.custom_shares === 'object') {
-      Object.keys(exp.custom_shares).forEach(pushParticipant);
+    if (Array.isArray(exp.excluded)) {
+      exp.excluded.forEach(pushParticipant);
+    }
+    const rawCustom = getExpenseCustomShares(exp);
+    if (rawCustom) {
+      Object.keys(rawCustom).forEach(pushParticipant);
     }
   }
   for (const contact of rawContacts) {
@@ -432,6 +461,11 @@ export function computeKhataSplitLedger(
     .filter((exp) => Number.isFinite(Number(exp.amount)) && Number(exp.amount) > 0)
     .map((exp, idx) => {
       const paidBy = resolveCanonicalName(getExpensePayer(exp), canonicalNames);
+      const explicitExcludedKeys = new Set(
+        (Array.isArray(exp.excluded) ? exp.excluded : [])
+          .map((p) => normalizePersonKey(String(p ?? '')))
+          .filter(Boolean),
+      );
       const rawIncluded = getExpenseRawParticipants(exp)
         .map((p) => p.trim())
         .filter(
@@ -441,9 +475,14 @@ export function computeKhataSplitLedger(
         )
         .map((p) => resolveCanonicalName(p, canonicalNames));
 
+      const fallbackPool =
+        explicitExcludedKeys.size > 0
+          ? participantsAll.filter((p) => !explicitExcludedKeys.has(normalizePersonKey(p)))
+          : participantsAll;
+
       const uniqueIncluded = Array.from(
         new Map(
-          (rawIncluded.length > 0 ? rawIncluded : participantsAll).map((name) => [
+          (rawIncluded.length > 0 ? rawIncluded : fallbackPool).map((name) => [
             normalizePersonKey(name),
             name,
           ]),
@@ -454,10 +493,16 @@ export function computeKhataSplitLedger(
         uniqueIncluded.push(paidBy);
       }
 
-      const splitType = normalizeSplitType(exp.split_type);
+      const splitType = normalizeSplitType(exp.splitType ?? exp.split_type);
+      const entryType = normalizeEntryType(exp.type);
+      const linkedTo =
+        typeof exp.linkedTo === 'string' && exp.linkedTo.trim()
+          ? exp.linkedTo.trim()
+          : null;
       const canonicalCustomShares: Record<string, number> = {};
-      if (exp.custom_shares && typeof exp.custom_shares === 'object') {
-        for (const [k, v] of Object.entries(exp.custom_shares)) {
+      const rawShares = getExpenseCustomShares(exp);
+      if (rawShares) {
+        for (const [k, v] of Object.entries(rawShares)) {
           const numVal = Number(v);
           if (Number.isFinite(numVal) && numVal >= 0) {
             const canonKey = resolveCanonicalName(k, canonicalNames);
@@ -466,19 +511,38 @@ export function computeKhataSplitLedger(
         }
       }
 
+      const titleText = getExpenseTitle(exp);
+      const reasonText = getExpenseReason(exp);
+      const customSharesObj =
+        Object.keys(canonicalCustomShares).length > 0 ? canonicalCustomShares : null;
+
+      const settlementTargets = uniqueIncluded.filter(
+        (p) => normalizePersonKey(p) !== normalizePersonKey(paidBy),
+      );
+      const settlementParticipants =
+        settlementTargets.length > 0 ? settlementTargets.slice(0, 1) : uniqueIncluded.slice(0, 1);
+
       return {
         id: exp.id || `exp-${idx}`,
-        description: (exp.description || 'Shared Expense').trim(),
+        type: entryType,
+        linkedTo,
+        description: titleText,
+        title: titleText,
         paid_by: paidBy,
-        amount: Math.round(Number(exp.amount) * 100) / 100,
+        paidBy,
+        amount: Math.round(Math.abs(Number(exp.amount)) * 100) / 100,
         split_type: splitType,
-        included_participants: uniqueIncluded,
-        excluded_reason:
-          typeof exp.excluded_reason === 'string' && exp.excluded_reason.trim()
-            ? exp.excluded_reason.trim()
-            : null,
-        custom_shares:
-          Object.keys(canonicalCustomShares).length > 0 ? canonicalCustomShares : null,
+        included_participants:
+          entryType === 'settlement' ? settlementParticipants : uniqueIncluded,
+        splitBetween:
+          entryType === 'settlement' ? settlementParticipants : uniqueIncluded,
+        excluded: Array.isArray(exp.excluded)
+          ? exp.excluded.map((p) => resolveCanonicalName(String(p), canonicalNames))
+          : undefined,
+        excluded_reason: reasonText,
+        reason: reasonText,
+        custom_shares: customSharesObj,
+        customShares: customSharesObj,
       };
     });
 
@@ -521,12 +585,15 @@ export function computeKhataSplitLedger(
       perPersonFairShareInr: null,
       hasUnequalSplitsOrExclusions: false,
       hasCustomSumMismatch: false,
+      naiveTransferCount: settlements.length,
       participantsAll: txParticipants,
       normalizedExpenses: [],
       expenseBreakdowns: [],
       personSummaries: [],
       settlements,
       upiDirectory,
+      exclusionNotes: [],
+      unequalSplitNotes: [],
     };
   }
 
@@ -538,10 +605,21 @@ export function computeKhataSplitLedger(
 
   const paidPaise = new Map<string, number>();
   const sharePaise = new Map<string, number>();
+  const grossPaidPaise = new Map<string, number>();
+  const refundedPaise = new Map<string, number>();
+  const directSentPaise = new Map<string, number>();
+  const directReceivedPaise = new Map<string, number>();
+  const hasDepositPaidByKey = new Map<string, boolean>();
+
   participantsAll.forEach((p) => {
     const key = normalizePersonKey(p);
     paidPaise.set(key, 0);
     sharePaise.set(key, 0);
+    grossPaidPaise.set(key, 0);
+    refundedPaise.set(key, 0);
+    directSentPaise.set(key, 0);
+    directReceivedPaise.set(key, 0);
+    hasDepositPaidByKey.set(key, false);
   });
 
   let totalSpendPaise = 0;
@@ -551,10 +629,48 @@ export function computeKhataSplitLedger(
 
   for (const exp of normalizedExpenses) {
     const amtPaise = Math.round(exp.amount * 100);
-    totalSpendPaise += amtPaise;
-
+    const entryType = normalizeEntryType(exp.type);
     const payerKey = normalizePersonKey(exp.paid_by);
-    paidPaise.set(payerKey, (paidPaise.get(payerKey) ?? 0) + amtPaise);
+
+    if (entryType === 'settlement') {
+      // Direct peer-to-peer transfer: +amount to sender.totalPaid, -amount to receiver.totalPaid; totalShare unchanged.
+      const receiverName =
+        exp.included_participants.find((p) => normalizePersonKey(p) !== payerKey) ||
+        exp.included_participants[0] ||
+        exp.paid_by;
+      const receiverKey = normalizePersonKey(receiverName);
+
+      if (receiverKey !== payerKey) {
+        paidPaise.set(payerKey, (paidPaise.get(payerKey) ?? 0) + amtPaise);
+        paidPaise.set(receiverKey, (paidPaise.get(receiverKey) ?? 0) - amtPaise);
+        directSentPaise.set(payerKey, (directSentPaise.get(payerKey) ?? 0) + amtPaise);
+        directReceivedPaise.set(receiverKey, (directReceivedPaise.get(receiverKey) ?? 0) + amtPaise);
+      }
+
+      expenseBreakdowns.push({
+        item: exp,
+        excludedParticipants: [],
+        perPersonShareInr: { [receiverName]: Math.round(amtPaise) / 100 },
+        assignedTotalInr: Math.round(amtPaise) / 100,
+        remainingToAssignInr: 0,
+        isCustomSumValid: true,
+      });
+      continue;
+    }
+
+    const isRefund = entryType === 'refund';
+    if (isRefund) {
+      totalSpendPaise -= amtPaise;
+      paidPaise.set(payerKey, (paidPaise.get(payerKey) ?? 0) - amtPaise);
+      refundedPaise.set(payerKey, (refundedPaise.get(payerKey) ?? 0) + amtPaise);
+    } else {
+      totalSpendPaise += amtPaise;
+      paidPaise.set(payerKey, (paidPaise.get(payerKey) ?? 0) + amtPaise);
+      grossPaidPaise.set(payerKey, (grossPaidPaise.get(payerKey) ?? 0) + amtPaise);
+      if (entryType === 'deposit') {
+        hasDepositPaidByKey.set(payerKey, true);
+      }
+    }
 
     const includedKeysSet = new Set(exp.included_participants.map(normalizePersonKey));
     const excludedParticipants = participantsAll.filter(
@@ -623,8 +739,9 @@ export function computeKhataSplitLedger(
     for (const person of exp.included_participants) {
       const key = normalizePersonKey(person);
       const pPaise = perPersonSharePaiseByKey[key] ?? 0;
+      const signedSharePaise = isRefund ? -pPaise : pPaise;
       perPersonShareInr[person] = Math.round(pPaise) / 100;
-      sharePaise.set(key, (sharePaise.get(key) ?? 0) + pPaise);
+      sharePaise.set(key, (sharePaise.get(key) ?? 0) + signedSharePaise);
     }
 
     expenseBreakdowns.push({
@@ -637,15 +754,82 @@ export function computeKhataSplitLedger(
     });
   }
 
+  const exclusionNotes: Array<{
+    people: string[];
+    title: string;
+    amount: number;
+    reason: string | null;
+  }> = [];
+  const unequalSplitNotes: Array<{
+    title: string;
+    amount: number;
+    splitType: ExpenseSplitType;
+  }> = [];
+  const excludedByPersonKey = new Map<string, ExcludedExpenseNote[]>();
+  let naiveTransferCount = 0;
+
+  for (const breakdown of expenseBreakdowns) {
+    const { item, excludedParticipants } = breakdown;
+    const entryType = normalizeEntryType(item.type);
+    if (entryType === 'settlement') {
+      naiveTransferCount += 1;
+      continue;
+    }
+
+    const payerKey = normalizePersonKey(item.paid_by);
+    naiveTransferCount += item.included_participants.filter(
+      (p) => normalizePersonKey(p) !== payerKey,
+    ).length;
+
+    if (excludedParticipants.length > 0) {
+      exclusionNotes.push({
+        people: excludedParticipants,
+        title: item.description,
+        amount: item.amount,
+        reason: item.excluded_reason ?? null,
+      });
+      for (const excludedPerson of excludedParticipants) {
+        const key = normalizePersonKey(excludedPerson);
+        const list = excludedByPersonKey.get(key) ?? [];
+        list.push({
+          title: item.description,
+          amount: item.amount,
+          reason: item.excluded_reason ?? null,
+        });
+        excludedByPersonKey.set(key, list);
+      }
+    }
+
+    if (item.split_type !== 'equal') {
+      unequalSplitNotes.push({
+        title: item.description,
+        amount: item.amount,
+        splitType: item.split_type,
+      });
+    }
+  }
+
   const personSummaries: ComputedPersonSummary[] = participantsAll.map((name) => {
     const key = normalizePersonKey(name);
     const paid = paidPaise.get(key) ?? 0;
     const fair = sharePaise.get(key) ?? 0;
+    const totalPaidInr = Math.round(paid) / 100;
+    const totalFairShareInr = Math.round(fair) / 100;
+    const netBalanceInr = Math.round(paid - fair) / 100;
     return {
       name,
-      totalPaidInr: Math.round(paid) / 100,
-      totalFairShareInr: Math.round(fair) / 100,
-      netBalanceInr: Math.round(paid - fair) / 100,
+      totalPaidInr,
+      totalFairShareInr,
+      netBalanceInr,
+      totalPaid: totalPaidInr,
+      totalShare: totalFairShareInr,
+      netBalance: netBalanceInr,
+      grossPaidInr: Math.round(grossPaidPaise.get(key) ?? 0) / 100,
+      refundedInr: Math.round(refundedPaise.get(key) ?? 0) / 100,
+      directSentInr: Math.round(directSentPaise.get(key) ?? 0) / 100,
+      directReceivedInr: Math.round(directReceivedPaise.get(key) ?? 0) / 100,
+      hasDepositPaid: Boolean(hasDepositPaidByKey.get(key)),
+      excludedFrom: excludedByPersonKey.get(key) ?? [],
     };
   });
 
@@ -657,9 +841,9 @@ export function computeKhataSplitLedger(
   for (const name of participantsAll) {
     const key = normalizePersonKey(name);
     const bal = (paidPaise.get(key) ?? 0) - (sharePaise.get(key) ?? 0);
-    if (bal > 1) {
+    if (bal > 0) {
       creditors.push({ key, name, amountPaise: bal });
-    } else if (bal < -1) {
+    } else if (bal < 0) {
       debtors.push({ key, name, amountPaise: -bal });
     }
   }
@@ -668,10 +852,10 @@ export function computeKhataSplitLedger(
 
   while (true) {
     const activeCreditors = creditors
-      .filter((c) => c.amountPaise > 1)
+      .filter((c) => c.amountPaise > 0)
       .sort((a, b) => b.amountPaise - a.amountPaise);
     const activeDebtors = debtors
-      .filter((d) => d.amountPaise > 1)
+      .filter((d) => d.amountPaise > 0)
       .sort((a, b) => b.amountPaise - a.amountPaise);
 
     if (activeCreditors.length === 0 || activeDebtors.length === 0) break;
@@ -680,7 +864,7 @@ export function computeKhataSplitLedger(
     const debtor = activeDebtors[0];
     const transferPaise = Math.min(creditor.amountPaise, debtor.amountPaise);
 
-    if (transferPaise <= 1) break;
+    if (transferPaise <= 0) break;
 
     const settlementId = `split-${debtor.key.replace(/\s+/g, '_')}-to-${creditor.key.replace(/\s+/g, '_')}`;
     const existingTxMatch = rawTransactions.find(
@@ -752,13 +936,37 @@ export function computeKhataSplitLedger(
     perPersonFairShareInr,
     hasUnequalSplitsOrExclusions,
     hasCustomSumMismatch,
+    naiveTransferCount: Math.max(naiveTransferCount, allSettlements.length),
     participantsAll,
     normalizedExpenses,
     expenseBreakdowns,
     personSummaries,
     settlements: allSettlements,
     upiDirectory,
+    exclusionNotes,
+    unequalSplitNotes,
   };
+}
+
+/**
+ * Deterministic JS Khata settlement engine accepting either a PaymentsAndKhata
+ * payload or a list of KhataExpenseItem records.
+ */
+export function calculateKhataBalances(
+  input: PaymentsAndKhata | KhataExpenseItem[],
+  settledOverrideMap: Record<string, boolean> = {},
+): ComputedKhataLedger {
+  const khataPayload: PaymentsAndKhata = Array.isArray(input)
+    ? {
+        has_payment_info: input.length > 0,
+        settlement_summary: '',
+        participants_all: [],
+        expenses: input,
+        transactions: [],
+        upi_contacts: [],
+      }
+    : input;
+  return computeKhataSplitLedger(khataPayload, settledOverrideMap);
 }
 
 export const SAMPLE_SPLIT_CHAT_TEXT =

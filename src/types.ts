@@ -74,21 +74,38 @@ export interface DraftReplies {
 
 export type PaymentTransactionType = 'split' | 'advance' | 'reimbursement' | 'direct_bill';
 
-export type ExpenseSplitType = 'equal' | 'custom_amounts' | 'percentages' | 'shares';
+export type ExpenseSplitType =
+  | 'equal'
+  | 'custom_amounts'
+  | 'percentages'
+  | 'shares'
+  | 'exact'
+  | 'percentage';
+
+export type KhataEntryType = 'expense' | 'deposit' | 'refund' | 'settlement';
 
 export interface KhataExpenseItem {
   id: string;
+  type?: KhataEntryType;
+  linkedTo?: string | null;
   description: string;
+  title?: string;
   paid_by: string;
+  paidBy?: string;
   /** @deprecated Legacy alias kept for backward compatibility with cached history entries */
   payer?: string;
   amount: number;
   split_type: ExpenseSplitType;
+  splitType?: ExpenseSplitType;
   included_participants: string[];
+  splitBetween?: string[];
+  excluded?: string[];
   /** @deprecated Legacy alias kept for backward compatibility with cached history entries */
   participants?: string[];
   excluded_reason?: string | null;
+  reason?: string | null;
   custom_shares?: Record<string, number> | null;
+  customShares?: Record<string, number> | null;
 }
 
 export interface KhataUpiContact {

@@ -5,35 +5,42 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
+  ChevronDown,
   Copy,
+  Download,
   IndianRupee,
   Plus,
   QrCode,
   Smartphone,
   Trash2,
   UserPlus,
-  Users,
   X,
 } from 'lucide-react';
 import type {
   ExpenseSplitType,
   KhataExpenseItem,
   PaymentsAndKhata,
-  PaymentTransactionType,
 } from '../types';
 import { AccessibleDialog } from './AccessibleDialog';
 import { copyToClipboard } from '../utils/exportTools';
 import {
+  renderQrSvgToPngBlob,
+  shareUpiQrToWhatsApp,
+  triggerPngBlobDownload,
+} from '../utils/qrShare';
+import {
   buildKhataWhatsAppGroupSummary,
   buildUpiIntentUri,
   buildWhatsAppPaymentReminderUrl,
-  computeKhataSplitLedger,
+  calculateKhataBalances,
   formatInrAmount,
   isValidUpiHandle,
   normalizePersonKey,
   type ComputedExpenseBreakdown,
   type ComputedSettlement,
 } from '../utils/khataSplit';
+
+const SAVED_UPI_STORAGE_KEY = 'chat2action_upi_id';
 
 interface KhataCardProps {
   khata: PaymentsAndKhata;
@@ -56,33 +63,26 @@ interface UpiQrModalState {
   triggeredMobileIntent: boolean;
 }
 
-function getTypeLabel(type: PaymentTransactionType): { label: string; classes: string } {
-  switch (type) {
-    case 'split':
-      return {
-        label: 'Split',
-        classes:
-          'border-[#E4E2DD] bg-white text-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#22C55E]',
-      };
-    case 'advance':
-      return {
-        label: 'Advance',
-        classes:
-          'border-[#E4E2DD] bg-white text-[#57534E] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#D4D4D8]',
-      };
-    case 'reimbursement':
-      return {
-        label: 'Reimburse',
-        classes:
-          'border-[#E4E2DD] bg-white text-[#57534E] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#D4D4D8]',
-      };
-    case 'direct_bill':
-    default:
-      return {
-        label: 'Bill',
-        classes:
-          'border-[#E4E2DD] bg-white text-[#57534E] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#D4D4D8]',
-      };
+function readStoredUpiId(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return window.localStorage.getItem(SAVED_UPI_STORAGE_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+function writeStoredUpiId(value: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const trimmed = value.trim();
+    if (trimmed) {
+      window.localStorage.setItem(SAVED_UPI_STORAGE_KEY, trimmed);
+    } else {
+      window.localStorage.removeItem(SAVED_UPI_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage quota or restricted browsing errors
   }
 }
 
@@ -119,28 +119,29 @@ export function KhataCard({
   isHighlighted = false,
 }: KhataCardProps) {
   const [localKhata, setLocalKhata] = useState<PaymentsAndKhata>(khata);
-  const [upiInputs, setUpiInputs] = useState<Record<string, string>>({});
-  const [manualUpiEdited, setManualUpiEdited] = useState<Record<string, boolean>>({});
+  const [savedUpiId, setSavedUpiId] = useState<string>(() => readStoredUpiId());
+  const [showGeneralQr, setShowGeneralQr] = useState<boolean>(true);
   const [localSettledMap, setLocalSettledMap] = useState<Record<string, boolean>>({});
-  const [missingUpiHintId, setMissingUpiHintId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [qrModal, setQrModal] = useState<UpiQrModalState | null>(null);
+  const [generalShareNotice, setGeneralShareNotice] = useState<string | null>(null);
+  const [modalShareNotice, setModalShareNotice] = useState<string | null>(null);
+  const generalQrWrapperRef = useRef<HTMLDivElement | null>(null);
+  const modalQrWrapperRef = useRef<HTMLDivElement | null>(null);
 
-  // "+ Add Person" inline form state
+  // "+ Add Person" inline form state (inside itemized breakdown)
   const [isAddPersonOpen, setIsAddPersonOpen] = useState(false);
   const [newPersonName, setNewPersonName] = useState('');
   const [newPersonUpi, setNewPersonUpi] = useState('');
   const [personFormError, setPersonFormError] = useState<string | null>(null);
 
-  // "+ Add Manual Expense" inline form state
+  // "+ Add Expense" 3-field inline drawer state
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
   const [newExpDesc, setNewExpDesc] = useState('');
   const [newExpAmount, setNewExpAmount] = useState('');
   const [newExpPaidBy, setNewExpPaidBy] = useState('');
-  const [newExpIncluded, setNewExpIncluded] = useState<string[]>([]);
   const [expenseFormError, setExpenseFormError] = useState<string | null>(null);
-
-  const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const [amountDrafts, setAmountDrafts] = useState<Record<string, string>>({});
 
   useEffect(() => {
     setLocalKhata(khata);
@@ -154,31 +155,18 @@ export function KhataCard({
   };
 
   const ledger = useMemo(
-    () => computeKhataSplitLedger(effectiveKhata, localSettledMap),
+    () => calculateKhataBalances(effectiveKhata, localSettledMap),
     [effectiveKhata, localSettledMap],
   );
 
   useEffect(() => {
-    setUpiInputs((prev) => {
-      const nextUpi: Record<string, string> = {};
-      for (const s of ledger.settlements) {
-        const existing = prev[s.id];
-        nextUpi[s.id] = existing && existing.trim() ? existing : (s.upi_id ?? '');
-      }
-      return nextUpi;
-    });
-  }, [ledger.settlements]);
-
-  useEffect(() => {
     setLocalSettledMap({});
-    setManualUpiEdited({});
-    setMissingUpiHintId(null);
     setQrModal(null);
     setIsAddPersonOpen(false);
     setIsAddExpenseOpen(false);
     setPersonFormError(null);
     setExpenseFormError(null);
-    // Reset transient modal/hint states only when a brand-new expense extraction arrives
+    setAmountDrafts({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [khata.settlement_summary]);
 
@@ -193,11 +181,6 @@ export function KhataCard({
     }
   };
 
-  const promptForUpi = (settlementId: string) => {
-    setMissingUpiHintId(settlementId);
-    inputRefs.current[settlementId]?.focus();
-  };
-
   const handleRowSettlementToggle = (row: ComputedSettlement) => {
     const existsInTx = effectiveKhata.transactions.some((tx) => tx.id === row.id);
     if (existsInTx) {
@@ -210,10 +193,18 @@ export function KhataCard({
     }));
   };
 
+  const resolveEffectiveUpiForRow = (row: ComputedSettlement): string => {
+    const rowUpi = (row.upi_id ?? '').trim();
+    if (isValidUpiHandle(rowUpi)) return rowUpi;
+    const personalUpi = savedUpiId.trim();
+    if (isValidUpiHandle(personalUpi)) return personalUpi;
+    return '';
+  };
+
   const openQrForRow = (row: ComputedSettlement, triggerNativeUpi: boolean) => {
-    const rawUpi = (upiInputs[row.id] ?? row.upi_id ?? '').trim();
+    const rawUpi = resolveEffectiveUpiForRow(row);
     if (!isValidUpiHandle(rawUpi)) {
-      promptForUpi(row.id);
+      onShowToast?.('Add a valid UPI ID below to pay or generate a QR code.');
       return;
     }
 
@@ -221,7 +212,7 @@ export function KhataCard({
       upiId: rawUpi,
       receiverName: row.payee,
       amount: row.amount,
-      note: row.note || 'Chat2Action Split',
+      note: 'Group Khata Settlement',
     });
 
     const isMobile = isMobileBrowser();
@@ -229,8 +220,9 @@ export function KhataCard({
       triggerTopLevelUpiIntent(upiUri);
     }
 
-    const isVerified = Boolean(manualUpiEdited[row.id] || row.upi_verified_in_source);
+    const isVerified = Boolean(row.upi_verified_in_source || rawUpi === savedUpiId.trim());
 
+    setModalShareNotice(null);
     setQrModal({
       settlementId: row.id,
       payer: row.payer,
@@ -238,10 +230,92 @@ export function KhataCard({
       amount: row.amount,
       upiId: rawUpi,
       upiVerifiedInSource: isVerified,
-      note: row.note || 'Chat2Action Split',
+      note: 'Group Khata Settlement',
       upiUri,
       triggeredMobileIntent: triggerNativeUpi && isMobile,
     });
+  };
+
+  const trimmedSavedUpi = savedUpiId.trim();
+  const hasValidSavedUpi = isValidUpiHandle(trimmedSavedUpi);
+  const generalUpiUri = useMemo(() => {
+    if (!hasValidSavedUpi) return '';
+    return buildUpiIntentUri({
+      upiId: trimmedSavedUpi,
+      receiverName: 'Chat2Action Split',
+    });
+  }, [hasValidSavedUpi, trimmedSavedUpi]);
+
+  const handleDownloadGeneralQr = async () => {
+    if (!hasValidSavedUpi) return;
+    const pngBlob = await renderQrSvgToPngBlob({
+      containerEl: generalQrWrapperRef.current,
+      upiId: trimmedSavedUpi,
+    });
+    if (pngBlob) {
+      triggerPngBlobDownload(pngBlob, 'upi-khata-qr.png');
+      onShowToast?.('UPI QR PNG downloaded — ready to share on WhatsApp!');
+    }
+  };
+
+  const handleShareGeneralQr = async () => {
+    if (!hasValidSavedUpi) return;
+    const pngBlob = await renderQrSvgToPngBlob({
+      containerEl: generalQrWrapperRef.current,
+      upiId: trimmedSavedUpi,
+    });
+    if (!pngBlob) return;
+
+    const result = await shareUpiQrToWhatsApp({
+      pngBlob,
+      captionText: `Scan to pay via UPI (${trimmedSavedUpi})`,
+      fileName: 'upi-khata-qr.png',
+      title: 'UPI Khata Settlement',
+    });
+
+    if (result === 'fallback_saved') {
+      const msg = 'QR saved & caption copied — paste into WhatsApp!';
+      setGeneralShareNotice(msg);
+      onShowToast?.(msg);
+      setTimeout(() => setGeneralShareNotice((prev) => (prev === msg ? null : prev)), 3500);
+    }
+  };
+
+  const handleDownloadModalQr = async () => {
+    if (!qrModal) return;
+    const pngBlob = await renderQrSvgToPngBlob({
+      containerEl: modalQrWrapperRef.current,
+      upiId: qrModal.upiId,
+      headline: `${formatInrAmount(qrModal.amount)} to ${qrModal.payee}`,
+    });
+    if (pngBlob) {
+      triggerPngBlobDownload(pngBlob, 'upi-khata-qr.png');
+      onShowToast?.('Settlement QR PNG downloaded — ready to share on WhatsApp!');
+    }
+  };
+
+  const handleShareModalQr = async () => {
+    if (!qrModal) return;
+    const pngBlob = await renderQrSvgToPngBlob({
+      containerEl: modalQrWrapperRef.current,
+      upiId: qrModal.upiId,
+      headline: `${formatInrAmount(qrModal.amount)} to ${qrModal.payee}`,
+    });
+    if (!pngBlob) return;
+
+    const result = await shareUpiQrToWhatsApp({
+      pngBlob,
+      captionText: `Scan to pay ${formatInrAmount(qrModal.amount)} via UPI (${qrModal.upiId})`,
+      fileName: 'upi-khata-qr.png',
+      title: 'UPI Khata Settlement',
+    });
+
+    if (result === 'fallback_saved') {
+      const msg = 'QR saved & caption copied — paste into WhatsApp!';
+      setModalShareNotice(msg);
+      onShowToast?.(msg);
+      setTimeout(() => setModalShareNotice((prev) => (prev === msg ? null : prev)), 3500);
+    }
   };
 
   const updateExpensesList = (
@@ -292,15 +366,7 @@ export function KhataCard({
       } else {
         delete nextCustomShares[personName];
       }
-    } else if (item.split_type === 'custom_amounts') {
-      // Recalculate fair defaults if switching participants in custom mode when untouched, or remove excluded
-      if (isCurrentlyIncluded && nextCustomShares) {
-        delete nextCustomShares[personName];
-      } else if (!isCurrentlyIncluded) {
-        nextCustomShares = nextCustomShares ?? {};
-        nextCustomShares[personName] = 0;
-      }
-    } else if (item.split_type === 'percentages') {
+    } else if (item.split_type === 'custom_amounts' || item.split_type === 'percentages') {
       if (isCurrentlyIncluded && nextCustomShares) {
         delete nextCustomShares[personName];
       } else if (!isCurrentlyIncluded) {
@@ -338,7 +404,6 @@ export function KhataCard({
     if (targetType === 'custom_amounts') {
       nextCustomShares = {};
       if (included.length > 0) {
-        // Initialize from current computed share (rounded cleanly so total === item.amount)
         let runningCents = 0;
         const totalCents = Math.round(item.amount * 100);
         included.forEach((person, idx) => {
@@ -360,7 +425,7 @@ export function KhataCard({
     } else if (targetType === 'percentages') {
       nextCustomShares = {};
       const count = included.length || 1;
-      const basePct = Math.floor((10000 / count)) / 100;
+      const basePct = Math.floor(10000 / count) / 100;
       let running = 0;
       included.forEach((person, idx) => {
         if (idx === included.length - 1) {
@@ -411,16 +476,43 @@ export function KhataCard({
     );
   };
 
+  const handleExpenseAmountChange = (expenseId: string, rawValue: string) => {
+    setAmountDrafts((prev) => ({ ...prev, [expenseId]: rawValue }));
+    const cleaned = rawValue.trim();
+    if (cleaned === '') return;
+    const numeric = Number(cleaned);
+    if (!Number.isFinite(numeric) || numeric <= 0 || numeric > 10_000_000) return;
+    const rounded = Math.round(numeric * 100) / 100;
+    updateExpensesList((list) =>
+      list.map((exp) =>
+        exp.id === expenseId
+          ? {
+              ...exp,
+              amount: rounded,
+            }
+          : exp,
+      ),
+    );
+  };
+
+  const handleExpenseAmountBlur = (expenseId: string) => {
+    setAmountDrafts((prev) => {
+      if (!(expenseId in prev)) return prev;
+      const next = { ...prev };
+      delete next[expenseId];
+      return next;
+    });
+  };
+
   const handleDeleteExpense = (expenseId: string) => {
     updateExpensesList((list) => list.filter((exp) => exp.id !== expenseId));
-    onShowToast?.('Expense removed from split.');
+    onShowToast?.('Expense removed.');
   };
 
   const handleOpenAddExpense = () => {
     setNewExpDesc('');
     setNewExpAmount('');
     setNewExpPaidBy(ledger.participantsAll[0] || '');
-    setNewExpIncluded([...ledger.participantsAll]);
     setExpenseFormError(null);
     setIsAddExpenseOpen((prev) => !prev);
   };
@@ -431,29 +523,18 @@ export function KhataCard({
     const parsedAmount = Number(newExpAmount.replace(/[₹,\s]/g, ''));
     const cleanPayer = newExpPaidBy.trim() || ledger.participantsAll[0] || 'You';
     if (!cleanDesc) {
-      setExpenseFormError('Enter an item description (e.g. Auto Rickshaw or Dinner).');
-      onShowToast?.('Enter an item description (e.g. Auto Rickshaw or Dinner).');
+      setExpenseFormError('Enter what this expense was for (e.g. Cab to station).');
       return;
     }
     if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || parsedAmount > 10_000_000) {
       setExpenseFormError('Enter a valid amount between ₹1 and ₹1,00,00,000.');
-      onShowToast?.('Enter a valid amount between ₹1 and ₹1,00,00,000.');
       return;
     }
     setExpenseFormError(null);
 
     const updatedParticipants = Array.from(
-      new Set([
-        ...ledger.participantsAll,
-        cleanPayer,
-        ...(newExpIncluded.length > 0 ? newExpIncluded : [cleanPayer]),
-      ]),
+      new Set([...ledger.participantsAll, cleanPayer]),
     );
-
-    const chosenIncluded =
-      newExpIncluded.length > 0
-        ? newExpIncluded
-        : updatedParticipants;
 
     const newItem: KhataExpenseItem = {
       id: `exp-manual-${Date.now().toString(36)}`,
@@ -461,9 +542,8 @@ export function KhataCard({
       paid_by: cleanPayer,
       amount: Math.round(parsedAmount * 100) / 100,
       split_type: 'equal',
-      included_participants: chosenIncluded,
-      excluded_reason:
-        chosenIncluded.length < updatedParticipants.length ? 'Excluded manually' : null,
+      included_participants: updatedParticipants,
+      excluded_reason: null,
       custom_shares: null,
     };
 
@@ -476,9 +556,10 @@ export function KhataCard({
 
     setNewExpDesc('');
     setNewExpAmount('');
+    setNewExpPaidBy('');
     setExpenseFormError(null);
     setIsAddExpenseOpen(false);
-    onShowToast?.(`Added "${cleanDesc}" (₹${newItem.amount}) to Khata!`);
+    onShowToast?.(`Added "${cleanDesc}" (${formatInrAmount(newItem.amount)}) and recalculated.`);
   };
 
   const handleSubmitAddPerson = (e: React.FormEvent) => {
@@ -487,12 +568,10 @@ export function KhataCard({
     const cleanUpi = newPersonUpi.trim();
     if (!cleanName) {
       setPersonFormError('Enter a name to add to the group.');
-      onShowToast?.('Enter a name to add to the group.');
       return;
     }
     if (cleanUpi && !isValidUpiHandle(cleanUpi)) {
       setPersonFormError('Enter a valid UPI ID (e.g. name@okicici) or leave it blank.');
-      onShowToast?.('Enter a valid UPI ID (e.g. name@okicici) or leave it blank.');
       return;
     }
     setPersonFormError(null);
@@ -535,388 +614,804 @@ export function KhataCard({
     setNewPersonUpi('');
     setPersonFormError(null);
     setIsAddPersonOpen(false);
-    onShowToast?.(`${cleanName} added to group members.`);
+    onShowToast?.(`${cleanName} added to group.`);
   };
 
   const hasAnyKhataData = ledger.hasExpenses || ledger.hasSettlements;
+  const peopleCount = ledger.participantsAll.length || ledger.personSummaries.length;
+  const transferCount = ledger.settlements.length;
+  const showsSimplificationGain =
+    ledger.naiveTransferCount > transferCount && transferCount > 0;
+
   const groupSummaryText = useMemo(
-    () => buildKhataWhatsAppGroupSummary(ledger, upiInputs),
-    [ledger, upiInputs],
+    () => buildKhataWhatsAppGroupSummary(ledger, {}, savedUpiId),
+    [ledger, savedUpiId],
   );
   const groupSummaryWaUrl = `https://wa.me/?text=${encodeURIComponent(groupSummaryText)}`;
+
+  const renderManualExpenseForm = () => (
+    <form
+      onSubmit={handleSubmitManualExpense}
+      className="animate-panel-enter no-print space-y-2.5 rounded-[10px] border border-[#E4E2DD] bg-[#FAF9F6] p-3.5 dark:border-[#2E2C29] dark:bg-[#141413]"
+    >
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+        <div className="sm:col-span-5">
+          <label
+            htmlFor="khata-exp-desc"
+            className="mb-1 block text-xs font-medium text-[#57534E] dark:text-[#A8A29E]"
+          >
+            What for?
+          </label>
+          <input
+            id="khata-exp-desc"
+            type="text"
+            autoFocus
+            maxLength={120}
+            value={newExpDesc}
+            onChange={(e) => {
+              setNewExpDesc(e.target.value);
+              if (expenseFormError) setExpenseFormError(null);
+            }}
+            placeholder="e.g., Cab to station"
+            className="min-h-[40px] w-full rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 text-[15px] text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
+          />
+        </div>
+
+        <div className="sm:col-span-3">
+          <label
+            htmlFor="khata-exp-amt"
+            className="mb-1 block text-xs font-medium text-[#57534E] dark:text-[#A8A29E]"
+          >
+            Amount (₹)
+          </label>
+          <input
+            id="khata-exp-amt"
+            type="number"
+            step="0.01"
+            min="1"
+            max="10000000"
+            value={newExpAmount}
+            onChange={(e) => {
+              setNewExpAmount(e.target.value);
+              if (expenseFormError) setExpenseFormError(null);
+            }}
+            placeholder="600"
+            className="min-h-[40px] w-full rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 font-mono text-[15px] text-[#18181B] placeholder:font-sans placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
+          />
+        </div>
+
+        <div className="sm:col-span-4">
+          <label
+            htmlFor="khata-exp-payer"
+            className="mb-1 block text-xs font-medium text-[#57534E] dark:text-[#A8A29E]"
+          >
+            Paid by
+          </label>
+          <input
+            id="khata-exp-payer"
+            type="text"
+            maxLength={60}
+            list="khata-participants-list"
+            value={newExpPaidBy}
+            onChange={(e) => setNewExpPaidBy(e.target.value)}
+            placeholder={ledger.participantsAll[0] || 'e.g., Rahul'}
+            className="min-h-[40px] w-full rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 text-[15px] text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
+          />
+          {ledger.participantsAll.length > 0 && (
+            <datalist id="khata-participants-list">
+              {ledger.participantsAll.map((p) => (
+                <option key={p} value={p} />
+              ))}
+            </datalist>
+          )}
+        </div>
+      </div>
+
+      {expenseFormError && (
+        <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-400">
+          {expenseFormError}
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            setExpenseFormError(null);
+            setIsAddExpenseOpen(false);
+          }}
+          className="min-h-[36px] cursor-pointer rounded-lg border border-[#E4E2DD] bg-white px-3.5 py-1 text-sm font-medium text-[#57534E] transition-colors hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E]"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          className="min-h-[36px] cursor-pointer rounded-lg bg-[#15803D] px-4 py-1 text-sm font-semibold text-white transition-colors hover:bg-[#166534]"
+        >
+          Add &amp; Recalculate
+        </button>
+      </div>
+    </form>
+  );
 
   return (
     <>
       <section
         id="khata-upi"
-        aria-label="Khata and ₹ Splits"
-        className={`scroll-mt-20 scroll-mb-28 flex h-full flex-col overflow-hidden rounded-[12px] border bg-[#FFFFFF] shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-colors duration-200 dark:bg-[#1E1D1B] ${
+        aria-label="Khata and Splits"
+        className={`scroll-mt-20 scroll-mb-28 overflow-hidden rounded-[12px] border bg-[#FFFFFF] shadow-[0_2px_8px_rgba(0,0,0,0.04)] transition-colors duration-200 dark:bg-[#1E1D1B] ${
           isHighlighted
             ? 'border-[#15803D] ring-2 ring-[#15803D]/25 dark:border-[#22C55E] dark:ring-[#22C55E]/25'
             : 'border-[#E8E5DF] dark:border-[#2E2C29]'
         }`}
       >
-        {/* Stationery Ledger Header */}
-        <div className="border-b border-[#ECEAE4] bg-[#FAF9F6] px-5 py-4 transition-colors duration-200 dark:border-[#2E2C29] dark:bg-[#141413]">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-[#E8E5DF] bg-white text-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#22C55E]">
-                <IndianRupee className="h-3.5 w-3.5" aria-hidden="true" />
-              </span>
-              <div>
-                <h2 className="font-mono text-[13px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
-                  Khata &amp; ₹ Splits
-                </h2>
-                <p className="mt-0.5 text-[15px] leading-relaxed text-[#78716C] dark:text-[#A8A29E]">
-                  Itemized exclusions, unequal splits &amp; minimum UPI settlements
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {hasAnyKhataData ? (
-                <div className="flex items-center gap-3 rounded-[7px] border border-[#E4E2DD] bg-white px-3 py-1.5 dark:border-[#2E2C29] dark:bg-[#1E1D1B]">
-                  <div>
-                    <span className="block font-mono text-xs font-medium uppercase tracking-wider text-[#78716C] dark:text-[#A8A29E]">
-                      Total Spend
-                    </span>
-                    <span className="font-mono text-base font-bold text-[#15803D] tabular-nums dark:text-[#22C55E]">
-                      {formatInrAmount(ledger.totalGroupSpendInr)}
-                    </span>
-                  </div>
-
-                  {ledger.perPersonFairShareInr !== null && ledger.participantsAll.length > 1 && (
-                    <>
-                      <span className="h-7 w-px bg-[#ECEAE4] dark:bg-[#272522]" aria-hidden="true" />
-                      <div>
-                        <span className="block font-mono text-xs font-medium uppercase tracking-wider text-[#78716C] dark:text-[#A8A29E]">
-                          Fair Share ({ledger.participantsAll.length})
-                        </span>
-                        <span className="font-mono text-base font-semibold text-[#18181B] tabular-nums dark:text-[#F4F3EF]">
-                          {formatInrAmount(ledger.perPersonFairShareInr)}/ea
-                        </span>
-                      </div>
-                    </>
-                  )}
-                </div>
-              ) : (
-                <span className="rounded-[5px] border border-[#E4E2DD] bg-white px-2.5 py-1 font-mono text-[13px] font-semibold text-[#57534E] tabular-nums dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E]">
-                  ₹0
-                </span>
-              )}
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ECEAE4] px-5 py-4 dark:border-[#2E2C29]">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-[#E8E5DF] bg-[#FAF9F6] text-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#22C55E]">
+              <IndianRupee className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="font-mono text-[13px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
+                Khata &amp; Splits
+              </h2>
+              <p className="mt-0.5 text-[15px] leading-snug text-[#57534E] dark:text-[#A8A29E]">
+                See who paid, who owes, and copy a ready UPI reminder.
+              </p>
             </div>
           </div>
 
-          {effectiveKhata.settlement_summary ? (
-            <p className="mt-2.5 text-[15px] leading-[1.6] text-[#57534E] dark:text-[#A8A29E]">
-              {effectiveKhata.settlement_summary}
-            </p>
-          ) : null}
+          {hasAnyKhataData && (
+            <button
+              type="button"
+              onClick={handleOpenAddExpense}
+              aria-expanded={isAddExpenseOpen}
+              className="no-print inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#15803D]/25 bg-[#ECFDF3] px-3 py-1 text-[13px] font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:border-[#15803D]/40 hover:bg-[#DCFCE7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-[#22C55E]"
+            >
+              <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Add Expense</span>
+            </button>
+          )}
         </div>
 
-        {/* Main Content */}
-        {hasAnyKhataData || ledger.participantsAll.length > 0 ? (
-          <div className="flex-1">
-            {/* 1. Who Paid What (Ledger Section) */}
-            <div className="px-5 py-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#ECEAE4] pb-2.5 dark:border-[#2E2C29]">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-mono text-[13px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
-                    Who Paid What
-                  </h3>
-                  <span className="rounded-[5px] bg-[#F4F3EF] px-2 py-0.5 font-mono text-[13px] font-medium text-[#57534E] tabular-nums dark:bg-[#272522] dark:text-[#A8A29E]">
-                    {ledger.normalizedExpenses.length}{' '}
-                    {ledger.normalizedExpenses.length === 1 ? 'entry' : 'entries'}
+        {/* Empty State: Sleek 1-Line Bar */}
+        {!hasAnyKhataData ? (
+          <div className="space-y-3 px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-[15px] text-[#57534E] dark:text-[#A8A29E]">
+                No expenses detected in this chat.
+              </p>
+              <button
+                type="button"
+                onClick={handleOpenAddExpense}
+                aria-expanded={isAddExpenseOpen}
+                className="no-print inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#15803D]/25 bg-[#ECFDF3] px-3 py-1 text-[13px] font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:border-[#15803D]/40 hover:bg-[#DCFCE7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-[#22C55E]"
+              >
+                <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Add Expense</span>
+              </button>
+            </div>
+            {isAddExpenseOpen && renderManualExpenseForm()}
+          </div>
+        ) : (
+          <div className="divide-y divide-[#ECEAE4] dark:divide-[#2E2C29]">
+            {/* Inline Manual Add Expense Drawer (when opened from header) */}
+            {isAddExpenseOpen && <div className="p-5">{renderManualExpenseForm()}</div>}
+
+            {/* TIER 1: Top Hero Strip (Final Answer First) */}
+            <div className="grid grid-cols-3 divide-x divide-[#ECEAE4] bg-[#FAF9F6] dark:divide-[#2E2C29] dark:bg-[#141413]">
+              <div className="px-4 py-3.5 sm:px-5">
+                <span className="block font-mono text-xs font-medium uppercase tracking-wider text-[#78716C] dark:text-[#A8A29E]">
+                  Total Spent
+                </span>
+                <span className="mt-1 block font-mono text-lg font-bold text-[#15803D] tabular-nums sm:text-xl dark:text-[#22C55E]">
+                  {formatInrAmount(ledger.totalGroupSpendInr)}
+                </span>
+              </div>
+
+              <div className="px-4 py-3.5 sm:px-5">
+                <span className="block font-mono text-xs font-medium uppercase tracking-wider text-[#78716C] dark:text-[#A8A29E]">
+                  People
+                </span>
+                <span className="mt-1 block font-mono text-lg font-bold text-[#18181B] tabular-nums sm:text-xl dark:text-[#F4F3EF]">
+                  {peopleCount}
+                </span>
+              </div>
+
+              <div className="px-4 py-3.5 sm:px-5">
+                <span className="block font-mono text-xs font-medium uppercase tracking-wider text-[#78716C] dark:text-[#A8A29E]">
+                  Transfers Needed
+                </span>
+                <span className="mt-1 block font-mono text-lg font-bold text-[#18181B] tabular-nums sm:text-xl dark:text-[#F4F3EF]">
+                  {transferCount} {transferCount === 1 ? 'UPI payment' : 'UPI payments'}
+                </span>
+                {showsSimplificationGain && (
+                  <span className="mt-0.5 block text-[11px] font-medium text-[#15803D] dark:text-[#22C55E]">
+                    Only {transferCount} {transferCount === 1 ? 'payment' : 'payments'} instead of{' '}
+                    {ledger.naiveTransferCount}
                   </span>
-                  {ledger.participantsAll.length > 0 && (
-                    <span className="inline-flex items-center gap-1 text-[13px] text-[#78716C] dark:text-[#A8A29E]">
-                      <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span>{ledger.participantsAll.join(', ')}</span>
-                    </span>
-                  )}
+                )}
+              </div>
+            </div>
+
+            {/* TIER 2: Primary Section — WHO PAYS WHOM */}
+            <div className="space-y-4 px-5 py-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-mono text-[13px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
+                  WHO PAYS WHOM
+                </h3>
+                {ledger.settlements.length > 0 && (
+                  <span className="font-mono text-[13px] text-[#78716C] tabular-nums dark:text-[#A8A29E]">
+                    {ledger.settlements.filter((s) => !s.settled).length} pending
+                  </span>
+                )}
+              </div>
+
+              {ledger.hasCustomSumMismatch && (
+                <div
+                  role="alert"
+                  className="flex items-center gap-2 rounded-[8px] border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-sm font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/35 dark:text-amber-300"
+                >
+                  <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    Exact ₹ or % split values below don&apos;t add up to the bill total yet.
+                  </span>
+                </div>
+              )}
+
+              {ledger.settlements.length > 0 ? (
+                <ul className="divide-y divide-[#F0EEE9] rounded-[10px] border border-[#E4E2DD] bg-[#FDFCFA] dark:divide-[#2E2C29] dark:border-[#2E2C29] dark:bg-[#141413]">
+                  {ledger.settlements.map((row) => {
+                    const effectiveUpi = resolveEffectiveUpiForRow(row);
+                    const hasValidUpi = isValidUpiHandle(effectiveUpi);
+
+                    return (
+                      <li
+                        key={row.id}
+                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5"
+                      >
+                        <div className="flex min-w-0 items-center gap-2 text-[15px] font-semibold text-[#18181B] sm:text-base dark:text-[#F4F3EF]">
+                          <span className={row.settled ? 'text-[#78716C] line-through' : ''}>
+                            {row.payer}
+                          </span>
+                          <ArrowRight
+                            className="h-4 w-4 shrink-0 text-[#78716C] dark:text-[#A8A29E]"
+                            aria-hidden="true"
+                          />
+                          <span className={row.settled ? 'text-[#78716C] line-through' : ''}>
+                            {row.payee}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className={`font-mono text-base font-bold text-[#15803D] tabular-nums sm:text-lg dark:text-[#22C55E] ${
+                              row.settled ? 'line-through opacity-55' : ''
+                            }`}
+                          >
+                            {formatInrAmount(row.amount)}
+                          </span>
+
+                          <div className="no-print flex flex-wrap items-center gap-1.5">
+                            {hasValidUpi && (
+                              <button
+                                type="button"
+                                onClick={() => openQrForRow(row, false)}
+                                title={`Show UPI QR (${effectiveUpi})`}
+                                aria-label={`Show UPI QR for ${row.payer} to ${row.payee}`}
+                                className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-[6px] border border-[#E4E2DD] bg-white px-2 text-xs font-semibold text-[#18181B] transition-colors hover:border-[#15803D]/40 hover:text-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF] dark:hover:text-[#22C55E]"
+                              >
+                                <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>QR</span>
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const reminderMsg = `Hi ${row.payer}, please pay ${formatInrAmount(row.amount)} to ${row.payee}${
+                                  effectiveUpi ? ` via UPI (${effectiveUpi})` : ''
+                                } for Group Khata Settlement.`;
+                                void handleCopy(
+                                  `row-reminder-${row.id}`,
+                                  reminderMsg,
+                                  `Copied reminder for ${row.payer}!`,
+                                );
+                              }}
+                              aria-label={`Copy reminder for ${row.payer} to pay ${row.payee}`}
+                              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-[6px] border border-[#E4E2DD] bg-white px-2.5 text-xs font-semibold text-[#57534E] transition-colors hover:border-[#15803D]/40 hover:text-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E] dark:hover:text-[#22C55E]"
+                            >
+                              {copiedId === `row-reminder-${row.id}` ? (
+                                <>
+                                  <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                                  <span className="text-[#15803D] dark:text-[#22C55E]">Copied</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Copy Reminder</span>
+                                </>
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleRowSettlementToggle(row)}
+                              aria-pressed={row.settled}
+                              className={`inline-flex h-8 cursor-pointer items-center gap-1 rounded-[6px] border px-2.5 text-xs font-semibold transition-colors ${
+                                row.settled
+                                  ? 'border-[#15803D]/35 bg-[#ECFDF3] text-[#15803D] dark:border-[#22C55E]/40 dark:bg-[#14532D]/50 dark:text-[#22C55E]'
+                                  : 'border-[#E4E2DD] bg-white text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E]'
+                              }`}
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <span>{row.settled ? 'Settled' : 'Mark Paid'}</span>
+                            </button>
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="rounded-[8px] border border-[#15803D]/25 bg-[#ECFDF3]/60 px-4 py-3 text-[15px] font-medium text-[#15803D] dark:border-[#22C55E]/30 dark:bg-[#14532D]/25 dark:text-[#22C55E]">
+                  All settled — nobody owes anything right now.
+                </p>
+              )}
+
+              {/* Compact Optional UPI Input + Live Scannable QR + Copy Hisab for WhatsApp */}
+              <div className="no-print space-y-3 pt-1">
+                <div>
+                  <label
+                    htmlFor="khata-personal-upi-input"
+                    className="mb-1.5 block text-[13px] font-medium text-[#57534E] dark:text-[#A8A29E]"
+                  >
+                    Add your UPI ID to include payment details in WhatsApp reminders
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      id="khata-personal-upi-input"
+                      type="text"
+                      maxLength={80}
+                      value={savedUpiId}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSavedUpiId(val);
+                        writeStoredUpiId(val);
+                        if (isValidUpiHandle(val)) {
+                          setShowGeneralQr(true);
+                        }
+                      }}
+                      placeholder="e.g. yourname@okicici (optional)"
+                      className="min-h-[40px] min-w-[200px] flex-1 rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1.5 font-mono text-[15px] text-[#18181B] placeholder:font-sans placeholder:text-[#A8A29E] focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                    />
+                    {hasValidSavedUpi && (
+                      <button
+                        type="button"
+                        onClick={() => setShowGeneralQr((prev) => !prev)}
+                        aria-expanded={showGeneralQr}
+                        className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#15803D]/25 bg-[#ECFDF3] px-3.5 py-1.5 text-[13px] font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:border-[#15803D]/40 hover:bg-[#DCFCE7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-[#22C55E]"
+                      >
+                        <QrCode className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>{showGeneralQr ? 'Hide QR' : 'Show QR'}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
-                <div className="no-print flex flex-wrap items-center gap-1.5">
+                {hasValidSavedUpi && showGeneralQr && (
+                  <div className="animate-panel-enter flex flex-wrap items-center gap-4 pt-1">
+                    <div
+                      ref={generalQrWrapperRef}
+                      data-testid="live-upi-qr-card"
+                      className="inline-flex flex-col items-center gap-2 rounded-[10px] border border-[#E4E2DD] bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+                    >
+                      <QRCodeSVG
+                        value={generalUpiUri}
+                        size={156}
+                        level="M"
+                        bgColor="#FFFFFF"
+                        fgColor="#18181B"
+                        includeMargin={true}
+                      />
+                      <span className="font-mono text-xs font-semibold text-[#18181B]">
+                        {trimmedSavedUpi}
+                      </span>
+                      <span className="text-[11px] text-[#57534E]">
+                        Scan with GPay • PhonePe • Paytm
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col items-start gap-2.5">
+                      <p className="max-w-xs text-[13px] leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
+                        Generated locally on your device. Anyone in the group can scan this to pay{' '}
+                        <span className="font-mono font-semibold text-[#18181B] dark:text-[#F4F3EF]">
+                          {trimmedSavedUpi}
+                        </span>
+                        .
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void handleShareGeneralQr()}
+                          className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[7px] bg-[#15803D] px-3.5 py-1.5 text-[13px] font-semibold text-white whitespace-nowrap shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-colors hover:bg-[#166534] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
+                        >
+                          <WhatsAppIcon className="h-3.5 w-3.5 shrink-0" />
+                          <span>Share QR to WhatsApp</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDownloadGeneralQr()}
+                          className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#E4E2DD] bg-white px-3 py-1.5 text-[13px] font-semibold text-[#18181B] whitespace-nowrap transition-colors hover:bg-[#FAF9F6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
+                        >
+                          <Download className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                          <span>Download QR</span>
+                        </button>
+                      </div>
+                      {generalShareNotice && (
+                        <p
+                          role="status"
+                          className="text-xs font-medium text-[#15803D] dark:text-[#22C55E]"
+                        >
+                          {generalShareNotice}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleCopy(
+                        'group-summary-copy',
+                        groupSummaryText,
+                        'Hisab copied for WhatsApp!',
+                      )
+                    }
+                    className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#E8E5DF] bg-white px-4 py-2 text-sm font-semibold text-[#18181B] whitespace-nowrap shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-colors hover:bg-[#FAF9F6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
+                  >
+                    {copiedId === 'group-summary-copy' ? (
+                      <>
+                        <Check className="h-4 w-4 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                        <span className="text-[#15803D] dark:text-[#22C55E]">Copied ✓</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-4 w-4 text-[#57534E] dark:text-[#A8A29E]" aria-hidden="true" />
+                        <span>Copy Hisab for WhatsApp</span>
+                      </>
+                    )}
+                  </button>
+
+                  <a
+                    href={groupSummaryWaUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-[8px] bg-[#15803D] px-4 py-2 text-sm font-semibold text-white whitespace-nowrap shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-colors hover:bg-[#166534] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
+                  >
+                    <WhatsAppIcon className="h-4 w-4 shrink-0" />
+                    <span>Share on WhatsApp</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            {/* TIER 3: WHY? — EACH PERSON'S BALANCE (Collapsible Plain-English Breakdown) */}
+            {ledger.personSummaries.length > 0 && (
+              <details className="group px-5 py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-[#18181B] transition-colors hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#F4F3EF] dark:hover:text-[#22C55E] [&::-webkit-details-marker]:hidden">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#78716C] dark:text-[#A8A29E]">
+                      WHY?
+                    </span>
+                    <span>See how the math works (per person)</span>
+                  </div>
+                  <ChevronDown
+                    className="h-4 w-4 shrink-0 text-[#57534E] transition-transform duration-200 group-open:rotate-180 dark:text-[#A8A29E]"
+                    aria-hidden="true"
+                  />
+                </summary>
+
+                <div className="mt-3.5 space-y-3">
+                  <ul className="divide-y divide-[#F0EEE9] rounded-[10px] border border-[#E4E2DD] bg-[#FAF9F6] dark:divide-[#2E2C29] dark:border-[#2E2C29] dark:bg-[#141413]">
+                    {ledger.personSummaries.map((person) => {
+                      const isPositive = person.netBalance > 0.005;
+                      const isNegative = person.netBalance < -0.005;
+                      const balanceFormatted = isPositive
+                        ? `+${formatInrAmount(person.netBalance)}`
+                        : isNegative
+                          ? `−${formatInrAmount(Math.abs(person.netBalance))}`
+                          : '₹0';
+                      const balanceRoleLabel = isPositive
+                        ? 'Gets back'
+                        : isNegative
+                          ? 'Owes'
+                          : 'Even';
+                      const skippedSummary =
+                        person.excludedFrom.length > 0
+                          ? ` (skipped ${person.excludedFrom.map((e) => e.title).join(', ')})`
+                          : '';
+                      const paidSegment = `Paid ${formatInrAmount(person.grossPaidInr)}${
+                        person.hasDepositPaid ? ' (advance)' : ''
+                      }`;
+                      const refundedSegment =
+                        person.refundedInr > 0.005
+                          ? ` − Refunded ${formatInrAmount(person.refundedInr)}`
+                          : '';
+                      const directSentSegment =
+                        person.directSentInr > 0.005
+                          ? ` + Sent ${formatInrAmount(person.directSentInr)}`
+                          : '';
+                      const directReceivedSegment =
+                        person.directReceivedInr > 0.005
+                          ? ` − Received ${formatInrAmount(person.directReceivedInr)}`
+                          : '';
+
+                      return (
+                        <li
+                          key={person.name}
+                          className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-2.5 text-[14px] text-[#18181B] dark:text-[#F4F3EF]"
+                        >
+                          <div className="font-mono text-[13px] leading-relaxed tabular-nums sm:text-[14px]">
+                            <span className="font-sans font-bold">{person.name}:</span>{' '}
+                            <span className="text-[#57534E] dark:text-[#A8A29E]">
+                              {paidSegment}
+                              {refundedSegment}
+                              {directSentSegment}
+                              {directReceivedSegment} − Share {formatInrAmount(person.totalShare)}
+                              {skippedSummary} =
+                            </span>{' '}
+                            <span
+                              className={`font-bold ${
+                                isPositive
+                                  ? 'text-[#15803D] dark:text-[#22C55E]'
+                                  : isNegative
+                                    ? 'text-[#991B1B] dark:text-red-400'
+                                    : 'text-[#57534E] dark:text-[#A8A29E]'
+                              }`}
+                            >
+                              {balanceFormatted} ({balanceRoleLabel})
+                            </span>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+
+                  {(ledger.exclusionNotes.length > 0 || ledger.unequalSplitNotes.length > 0) && (
+                    <div className="space-y-1 text-[13px] italic leading-relaxed text-[#57534E] dark:text-[#A8A29E]">
+                      {ledger.exclusionNotes.map((note, idx) => (
+                        <p key={`${note.title}-${idx}`}>
+                          *{note.people.join(', ')}{' '}
+                          {note.people.length === 1 ? 'was' : 'were'} excluded from {note.title} (
+                          {formatInrAmount(note.amount)})
+                          {note.reason ? ` (${note.reason})` : ' as mentioned in the chat'}.
+                        </p>
+                      ))}
+                      {ledger.unequalSplitNotes.map((uNote, idx) => (
+                        <p key={`${uNote.title}-${idx}`}>
+                          *{uNote.title} ({formatInrAmount(uNote.amount)}) uses a custom{' '}
+                          {uNote.splitType === 'shares'
+                            ? 'share weight'
+                            : uNote.splitType === 'percentages'
+                              ? 'percentage'
+                              : 'exact ₹'}{' '}
+                          split.
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </details>
+            )}
+
+            {/* TIER 4: Collapsible Breakdown — View itemized expenses (N) */}
+            <details className="group px-5 py-4">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-[#18181B] transition-colors hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#F4F3EF] dark:hover:text-[#22C55E] [&::-webkit-details-marker]:hidden">
+                <span>View itemized expenses ({ledger.expenseBreakdowns.length})</span>
+                <ChevronDown
+                  className="h-4 w-4 shrink-0 text-[#57534E] transition-transform duration-200 group-open:rotate-180 dark:text-[#A8A29E]"
+                  aria-hidden="true"
+                />
+              </summary>
+
+              <div className="mt-4 space-y-4">
+                <div className="no-print flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm text-[#57534E] dark:text-[#A8A29E]">
+                    Edit any ₹ amount or tap a name to exclude someone — settlements update instantly.
+                  </span>
+
                   <button
                     type="button"
                     onClick={() => setIsAddPersonOpen((prev) => !prev)}
                     aria-expanded={isAddPersonOpen}
-                    className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-[6px] border border-[#E8E5DF] bg-[#FAF9F6] px-3 py-1 text-[13px] font-medium text-[#44403C] whitespace-nowrap transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#E4E4E7] dark:hover:bg-[#272522]"
+                    className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-[6px] border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1 text-[13px] font-medium text-[#44403C] whitespace-nowrap transition-colors hover:bg-[#F4F3EF] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#E4E4E7]"
                   >
                     <UserPlus className="h-3.5 w-3.5 shrink-0 text-[#57534E]" aria-hidden="true" />
                     <span>Add Person</span>
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={handleOpenAddExpense}
-                    aria-expanded={isAddExpenseOpen}
-                    className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-[6px] border border-[#15803D]/25 bg-[#ECFDF3] px-3 py-1 text-[13px] font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:border-[#15803D]/40 hover:bg-[#DCFCE7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-[#22C55E]"
-                  >
-                    <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>Add Expense</span>
-                  </button>
                 </div>
-              </div>
 
-              {/* Inline "+ Add Person" Form */}
-              {isAddPersonOpen && (
-                <form
-                  onSubmit={handleSubmitAddPerson}
-                  className="no-print mb-3 space-y-2 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3 dark:border-[#2E2C29] dark:bg-[#141413]"
-                >
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <input
-                      type="text"
-                      maxLength={60}
-                      value={newPersonName}
-                      onChange={(e) => {
-                        setNewPersonName(e.target.value);
-                        if (personFormError) setPersonFormError(null);
-                      }}
-                      placeholder="Person name (e.g. Rohan)"
-                      aria-label="Person name"
-                      className="min-h-[40px] flex-1 rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-[15px] text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
-                    />
-                    <input
-                      type="text"
-                      maxLength={80}
-                      value={newPersonUpi}
-                      onChange={(e) => {
-                        setNewPersonUpi(e.target.value);
-                        if (personFormError) setPersonFormError(null);
-                      }}
-                      placeholder="Optional UPI ID (e.g. rohan@ybl)"
-                      aria-label="Optional UPI ID"
-                      className="min-h-[40px] flex-1 rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 font-mono text-[15px] text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
-                    />
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="submit"
-                        className="min-h-[40px] cursor-pointer rounded-lg bg-[#15803D] px-4 py-1.5 text-sm font-semibold text-white whitespace-nowrap hover:bg-[#166534]"
-                      >
-                        Add
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPersonFormError(null);
-                          setIsAddPersonOpen(false);
-                        }}
-                        className="min-h-[40px] cursor-pointer rounded-lg border border-[#E5E2DC] bg-white px-3.5 py-1.5 text-sm font-medium text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E]"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  </div>
-                  {personFormError && (
-                    <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-400">
-                      {personFormError}
-                    </p>
-                  )}
-                </form>
-              )}
-
-              {/* Inline "+ Add Manual Expense" Form */}
-              {isAddExpenseOpen && (
-                <form
-                  onSubmit={handleSubmitManualExpense}
-                  className="no-print mb-3 space-y-2.5 rounded-lg border border-[#15803D]/25 bg-[#FAF9F6] p-3.5 dark:border-emerald-900/50 dark:bg-[#141413]"
-                >
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                    <input
-                      type="text"
-                      maxLength={120}
-                      value={newExpDesc}
-                      onChange={(e) => {
-                        setNewExpDesc(e.target.value);
-                        if (expenseFormError) setExpenseFormError(null);
-                      }}
-                      placeholder="Item (e.g. Toll & Parking)"
-                      aria-label="Expense item description"
-                      className="min-h-[40px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-[15px] text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
-                    />
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="1"
-                      max="10000000"
-                      value={newExpAmount}
-                      onChange={(e) => {
-                        setNewExpAmount(e.target.value);
-                        if (expenseFormError) setExpenseFormError(null);
-                      }}
-                      placeholder="Amount in ₹ (e.g. 600)"
-                      aria-label="Expense amount in INR"
-                      className="min-h-[40px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 font-mono text-[15px] text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
-                    />
-                    {ledger.participantsAll.length > 0 ? (
-                      <select
-                        value={newExpPaidBy}
-                        onChange={(e) => setNewExpPaidBy(e.target.value)}
-                        aria-label="Who paid this expense"
-                        className="min-h-[40px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-[15px] text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
-                      >
-                        {ledger.participantsAll.map((person) => (
-                          <option key={person} value={person}>
-                            Paid by: {person}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
+                {isAddPersonOpen && (
+                  <form
+                    onSubmit={handleSubmitAddPerson}
+                    className="no-print space-y-2 rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] p-3 dark:border-[#2E2C29] dark:bg-[#141413]"
+                  >
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                       <input
                         type="text"
                         maxLength={60}
-                        value={newExpPaidBy}
-                        onChange={(e) => setNewExpPaidBy(e.target.value)}
-                        placeholder="Paid by (e.g. Rahul)"
-                        aria-label="Who paid this expense"
-                        className="min-h-[40px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-[15px] text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
+                        value={newPersonName}
+                        onChange={(e) => {
+                          setNewPersonName(e.target.value);
+                          if (personFormError) setPersonFormError(null);
+                        }}
+                        placeholder="Person name (e.g. Rohan)"
+                        aria-label="Person name"
+                        className="min-h-[38px] flex-1 rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 text-[15px] text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
                       />
-                    )}
-                  </div>
-                  {expenseFormError && (
-                    <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-400">
-                      {expenseFormError}
-                    </p>
-                  )}
-
-                  {ledger.participantsAll.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[13px] font-medium text-[#57534E] dark:text-[#A8A29E]">
-                        Split among:
-                      </span>
-                      {ledger.participantsAll.map((person) => {
-                        const checked = newExpIncluded.some(
-                          (p) => normalizePersonKey(p) === normalizePersonKey(person),
-                        );
-                        return (
-                          <button
-                            key={person}
-                            type="button"
-                            onClick={() => {
-                              setNewExpIncluded((prev) => {
-                                if (checked && prev.length <= 1) return prev;
-                                return checked
-                                  ? prev.filter((p) => normalizePersonKey(p) !== normalizePersonKey(person))
-                                  : [...prev, person];
-                              });
-                            }}
-                            aria-pressed={checked}
-                            className={`inline-flex min-h-[30px] cursor-pointer items-center gap-1 rounded-md border px-2.5 py-0.5 text-[13px] font-medium transition-colors ${
-                              checked
-                                ? 'border-[#15803D]/35 bg-[#DCFCE7]/60 text-[#15803D] dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-[#22C55E]'
-                                : 'border-dashed border-[#D6D3CD] bg-white text-[#A8A29E] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#71717A]'
-                            }`}
-                          >
-                            <span>{checked ? '✓' : '✕'}</span>
-                            <span>{person}</span>
-                          </button>
-                        );
-                      })}
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={newPersonUpi}
+                        onChange={(e) => {
+                          setNewPersonUpi(e.target.value);
+                          if (personFormError) setPersonFormError(null);
+                        }}
+                        placeholder="Optional UPI ID"
+                        aria-label="Optional UPI ID"
+                        className="min-h-[38px] flex-1 rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 font-mono text-[15px] text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
+                      />
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="submit"
+                          className="min-h-[38px] cursor-pointer rounded-lg bg-[#15803D] px-4 py-1.5 text-sm font-semibold text-white hover:bg-[#166534]"
+                        >
+                          Add
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPersonFormError(null);
+                            setIsAddPersonOpen(false);
+                          }}
+                          className="min-h-[38px] cursor-pointer rounded-lg border border-[#E4E2DD] bg-white px-3.5 py-1.5 text-sm font-medium text-[#57534E] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E]"
+                        >
+                          Cancel
+                        </button>
+                      </div>
                     </div>
-                  )}
+                    {personFormError && (
+                      <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-400">
+                        {personFormError}
+                      </p>
+                    )}
+                  </form>
+                )}
 
-                  <div className="flex items-center justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setIsAddExpenseOpen(false)}
-                      className="min-h-[36px] cursor-pointer rounded-lg border border-[#E5E2DC] bg-white px-3.5 py-1 text-sm font-medium text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E]"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      className="min-h-[36px] cursor-pointer rounded-lg bg-[#15803D] px-4 py-1 text-sm font-semibold text-white hover:bg-[#166534]"
-                    >
-                      Save Expense
-                    </button>
-                  </div>
-                </form>
-              )}
+                {ledger.expenseBreakdowns.length > 0 ? (
+                  <div className="divide-y divide-[#F0EEE9] border-t border-[#ECEAE4] dark:divide-[#2E2C29] dark:border-[#2E2C29]">
+                    {ledger.expenseBreakdowns.map((breakdown) => {
+                      const { item, excludedParticipants, perPersonShareInr, remainingToAssignInr } =
+                        breakdown;
+                      const entryType = item.type ?? 'expense';
+                      const isDeposit = entryType === 'deposit';
+                      const isRefund = entryType === 'refund';
+                      const isDirectPay = entryType === 'settlement';
+                      const directReceiver = item.included_participants[0] || item.paid_by;
+                      const activeCount = item.included_participants.length || 1;
+                      const equalSharePreview = item.amount / activeCount;
 
-              {/* Interactive Expense Rows */}
-              {ledger.expenseBreakdowns.length > 0 ? (
-                <div className="divide-y divide-[#F0EEE9] rounded-[10px] border border-[#E4E2DD] bg-white dark:divide-[#2E2C29] dark:border-[#2E2C29] dark:bg-[#1E1D1B]">
-                  {ledger.expenseBreakdowns.map((breakdown) => {
-                    const { item, excludedParticipants, perPersonShareInr, remainingToAssignInr } =
-                      breakdown;
-                    const activeCount = item.included_participants.length || 1;
-                    const equalSharePreview = item.amount / activeCount;
-
-                    const totalPct =
-                      item.split_type === 'percentages'
-                        ? item.included_participants.reduce(
-                            (sum, p) => sum + (item.custom_shares?.[p] ?? 0),
-                            0,
-                          )
-                        : 100;
-                    const remainingPct = Math.round((100 - totalPct) * 100) / 100;
-
-                    return (
-                      <div key={item.id} className="space-y-3 p-4">
-                        {/* Row Header: Item, Paid By, Split Mode, Right-Aligned Tabular ₹ Amount */}
-                        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                          <div className="min-w-0 flex-1 space-y-0.5">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-[15px] sm:text-base font-semibold text-[#18181B] dark:text-[#F4F3EF]">
-                                {item.description}
-                              </span>
-                              <span className="rounded-[5px] bg-[#F4F3EF] px-2 py-0.5 font-mono text-[13px] text-[#44403C] dark:bg-[#272522] dark:text-[#E4E4E7]">
-                                Paid by {item.paid_by}
-                              </span>
-                              {excludedParticipants.length > 0 && (
-                                <span className="text-[13px] font-medium text-[#78716C] dark:text-amber-300">
-                                  · Excl: {excludedParticipants.join(', ')}
-                                  {item.excluded_reason ? ` (${item.excluded_reason})` : ''}
+                      return (
+                        <div key={item.id} className="space-y-2.5 py-3.5 first:pt-3 last:pb-1">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-[15px] font-semibold text-[#18181B] dark:text-[#F4F3EF]">
+                                  {item.description}
                                 </span>
+                                {isDeposit && (
+                                  <span className="rounded-[5px] border border-amber-200/80 bg-amber-50 px-2 py-0.5 text-[12px] font-semibold text-amber-800 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-300">
+                                    Deposit
+                                  </span>
+                                )}
+                                {isRefund && (
+                                  <>
+                                    <span className="rounded-[5px] border border-emerald-200/80 bg-[#ECFDF3] px-2 py-0.5 text-[12px] font-semibold text-[#15803D] dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-[#22C55E]">
+                                      Refund
+                                    </span>
+                                    <span className="font-mono text-[13px] font-semibold text-[#15803D] tabular-nums dark:text-[#22C55E]">
+                                      −{formatInrAmount(item.amount)}
+                                    </span>
+                                  </>
+                                )}
+                                {isDirectPay && (
+                                  <span className="rounded-[5px] border border-[#E4E2DD] bg-[#F4F3EF] px-2 py-0.5 text-[12px] font-semibold text-[#57534E] dark:border-[#2E2C29] dark:bg-[#272522] dark:text-[#D4D4D8]">
+                                    Direct Pay
+                                  </span>
+                                )}
+                                {isDirectPay ? (
+                                  <span className="rounded-[5px] bg-[#F4F3EF] px-2 py-0.5 font-mono text-[13px] text-[#44403C] dark:bg-[#272522] dark:text-[#E4E4E7]">
+                                    {item.paid_by} → {directReceiver}
+                                  </span>
+                                ) : (
+                                  <span className="rounded-[5px] bg-[#F4F3EF] px-2 py-0.5 font-mono text-[13px] text-[#44403C] dark:bg-[#272522] dark:text-[#E4E4E7]">
+                                    {isRefund ? `Refunded to ${item.paid_by}` : `Paid by ${item.paid_by}`}
+                                  </span>
+                                )}
+                                {item.linkedTo && (
+                                  <span className="text-[13px] text-[#78716C] dark:text-[#A8A29E]">
+                                    · Linked to {item.linkedTo}
+                                  </span>
+                                )}
+                                {!isDirectPay && excludedParticipants.length > 0 && (
+                                  <span className="text-[13px] font-medium text-[#78716C] dark:text-amber-300">
+                                    · Excludes {excludedParticipants.join(', ')}
+                                    {item.excluded_reason ? ` (${item.excluded_reason})` : ''}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                              {!isDirectPay && (
+                                <div
+                                  role="group"
+                                  aria-label={`Split mode for ${item.description}`}
+                                  className="no-print inline-flex items-center gap-0.5 rounded-[6px] border border-[#E4E2DD] bg-[#F4F3EF] p-0.5 dark:border-[#2E2C29] dark:bg-[#141413]"
+                                >
+                                  {(
+                                    [
+                                      { value: 'equal', label: 'Equal' },
+                                      { value: 'custom_amounts', label: 'Exact ₹' },
+                                      { value: 'percentages', label: '%' },
+                                      { value: 'shares', label: 'Shares' },
+                                    ] as Array<{ value: ExpenseSplitType; label: string }>
+                                  ).map((opt) => {
+                                    const isActive = item.split_type === opt.value;
+                                    return (
+                                      <button
+                                        key={opt.value}
+                                        type="button"
+                                        onClick={() => handleChangeSplitType(breakdown, opt.value)}
+                                        aria-pressed={isActive}
+                                        className={`min-h-[28px] cursor-pointer rounded-[4px] px-2.5 py-0.5 text-[13px] font-medium whitespace-nowrap transition-colors ${
+                                          isActive
+                                            ? 'bg-white font-semibold text-[#18181B] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]'
+                                            : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
+                                        }`}
+                                      >
+                                        {opt.label}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
                               )}
-                            </div>
-                          </div>
 
-                          <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
-                            {/* Split Mode Selector per Item */}
-                            <div
-                              role="group"
-                              aria-label={`Split mode for ${item.description}`}
-                              className="no-print inline-flex items-center gap-0.5 rounded-[6px] border border-[#E4E2DD] bg-[#F4F3EF] p-0.5 dark:border-[#2E2C29] dark:bg-[#141413]"
-                            >
-                              {(
-                                [
-                                  { value: 'equal', label: 'Equal' },
-                                  { value: 'custom_amounts', label: 'Exact ₹' },
-                                  { value: 'shares', label: 'Shares' },
-                                ] as Array<{ value: ExpenseSplitType; label: string }>
-                              ).map((opt) => {
-                                const isActive = item.split_type === opt.value;
-                                return (
-                                  <button
-                                    key={opt.value}
-                                    type="button"
-                                    onClick={() => handleChangeSplitType(breakdown, opt.value)}
-                                    aria-pressed={isActive}
-                                    className={`min-h-[28px] cursor-pointer rounded-[4px] px-2.5 py-0.5 text-[13px] font-medium whitespace-nowrap transition-colors ${
-                                      isActive
-                                        ? 'bg-white font-semibold text-[#18181B] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]'
-                                        : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
-                                    }`}
-                                  >
-                                    {opt.label}
-                                  </button>
-                                );
-                              })}
-                            </div>
-
-                            {item.split_type === 'percentages' && (
-                              <span className="font-mono text-[13px] font-semibold text-[#15803D] dark:text-[#22C55E]">
-                                %
-                              </span>
-                            )}
-
-                            <div className="flex items-center gap-1">
-                              <span className="min-w-[82px] text-right font-mono text-base font-bold text-[#18181B] tabular-nums dark:text-[#F4F3EF]">
-                                {formatInrAmount(item.amount)}
-                              </span>
+                              <label className="no-print inline-flex items-center gap-1 rounded-[6px] border border-[#E4E2DD] bg-[#FAF9F6] px-2 py-1 focus-within:border-[#15803D] focus-within:bg-white dark:border-[#2E2C29] dark:bg-[#141413]">
+                                <span
+                                  className={`text-[13px] font-semibold ${
+                                    isRefund
+                                      ? 'text-[#15803D] dark:text-[#22C55E]'
+                                      : 'text-[#57534E] dark:text-[#A8A29E]'
+                                  }`}
+                                >
+                                  {isRefund ? '−₹' : '₹'}
+                                </span>
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  min="1"
+                                  max="10000000"
+                                  value={amountDrafts[item.id] ?? String(item.amount)}
+                                  onBlur={() => handleExpenseAmountBlur(item.id)}
+                                  onChange={(e) => handleExpenseAmountChange(item.id, e.target.value)}
+                                  aria-label={`Edit amount in INR for ${item.description}`}
+                                  className="w-20 bg-transparent text-right font-mono text-[15px] font-bold text-[#18181B] tabular-nums focus:outline-none dark:text-[#F4F3EF]"
+                                />
+                              </label>
 
                               <button
                                 type="button"
@@ -929,140 +1424,143 @@ export function KhataCard({
                               </button>
                             </div>
                           </div>
-                        </div>
 
-                        {/* Interactive Participant Toggles */}
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="no-print flex flex-wrap items-center gap-1.5">
-                            {ledger.participantsAll.map((person) => {
-                              const isIncluded = item.included_participants.some(
-                                (p) => normalizePersonKey(p) === normalizePersonKey(person),
-                              );
-                              return (
-                                <button
-                                  key={person}
-                                  type="button"
-                                  onClick={() => handleToggleParticipantOnExpense(breakdown, person)}
-                                  aria-pressed={isIncluded}
-                                  className={`inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] ${
-                                    isIncluded
-                                      ? 'border-[#15803D]/30 bg-[#ECFDF3] text-[#15803D] hover:bg-[#DCFCE7] dark:border-emerald-800 dark:bg-emerald-950/55 dark:text-[#22C55E]'
-                                      : 'border-dashed border-[#D6D3CD] bg-[#FAF9F6] text-[#57534E] opacity-75 hover:opacity-100 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]'
-                                  }`}
-                                >
-                                  <span aria-hidden="true" className="font-bold">
-                                    {isIncluded ? '✓' : '✕'}
-                                  </span>
-                                  <span className={!isIncluded ? 'line-through' : ''}>{person}</span>
-                                  {isIncluded && item.split_type === 'equal' && (
-                                    <span className="font-mono text-[13px] opacity-85 tabular-nums">
-                                      ({formatInrAmount(perPersonShareInr[person] ?? equalSharePreview)})
-                                    </span>
-                                  )}
-                                </button>
-                              );
-                            })}
-                          </div>
-
-                          {item.split_type === 'equal' && (
-                            <span className="font-mono text-[13px] font-medium text-[#57534E] tabular-nums dark:text-[#A8A29E]">
-                              {formatInrAmount(equalSharePreview)}/person ({activeCount} included)
-                            </span>
+                          {isDirectPay ? (
+                            <p className="no-print text-xs text-[#78716C] dark:text-[#A8A29E]">
+                              Direct transfer from {item.paid_by} to {directReceiver} — applied directly without splitting across the group.
+                            </p>
+                          ) : (
+                            <div className="no-print flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="mr-1 text-xs font-medium text-[#78716C] dark:text-[#A8A29E]">
+                                  Exclude someone:
+                                </span>
+                                {ledger.participantsAll.map((person) => {
+                                  const isIncluded = item.included_participants.some(
+                                    (p) => normalizePersonKey(p) === normalizePersonKey(person),
+                                  );
+                                  return (
+                                    <button
+                                      key={person}
+                                      type="button"
+                                      onClick={() => handleToggleParticipantOnExpense(breakdown, person)}
+                                      aria-pressed={isIncluded}
+                                      className={`inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-md border px-2.5 py-0.5 text-[13px] font-medium whitespace-nowrap transition-colors ${
+                                        isIncluded
+                                          ? 'border-[#15803D]/30 bg-[#ECFDF3] text-[#15803D] hover:bg-[#DCFCE7] dark:border-emerald-800 dark:bg-emerald-950/55 dark:text-[#22C55E]'
+                                          : 'border-dashed border-[#D6D3CD] bg-[#FAF9F6] text-[#57534E] opacity-75 hover:opacity-100 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]'
+                                      }`}
+                                    >
+                                      <span aria-hidden="true">{isIncluded ? '✓' : '✕'}</span>
+                                      <span className={!isIncluded ? 'line-through' : ''}>{person}</span>
+                                      {isIncluded && item.split_type === 'equal' && (
+                                        <span className="font-mono text-[12px] opacity-80 tabular-nums">
+                                          ({isRefund ? '−' : ''}
+                                          {formatInrAmount(perPersonShareInr[person] ?? equalSharePreview)})
+                                        </span>
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
                           )}
-                        </div>
 
-                        {/* Inline Exact ₹ Inputs */}
-                        {item.split_type === 'custom_amounts' && (
-                          <div className="no-print space-y-2 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3 dark:border-[#2E2C29] dark:bg-[#141413]">
-                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                              {item.included_participants.map((person) => (
-                                <label
-                                  key={person}
-                                  className="flex items-center justify-between gap-2 rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 text-sm dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
-                                >
-                                  <span className="truncate font-medium text-[#18181B] dark:text-[#F4F3EF]">
-                                    {person}
-                                  </span>
-                                  <div className="flex items-center gap-1">
-                                    <span className="text-[13px] text-[#57534E] dark:text-[#A8A29E]">₹</span>
-                                    <input
-                                      type="number"
-                                      step="0.01"
-                                      min="0"
-                                      value={item.custom_shares?.[person] ?? ''}
-                                      onChange={(e) =>
-                                        handleCustomShareChange(item, person, e.target.value)
-                                      }
-                                      aria-label={`Exact rupee share for ${person} on ${item.description}`}
-                                      className="w-20 rounded-md border border-[#E5E2DC] bg-[#FAF9F6] px-2 py-1 text-right font-mono text-sm font-semibold text-[#18181B] tabular-nums focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
-                                    />
-                                  </div>
-                                </label>
-                              ))}
+                          {!isDirectPay && item.split_type === 'custom_amounts' && (
+                            <div className="no-print space-y-2 rounded-lg bg-[#FAF9F6] p-3 dark:bg-[#141413]">
+                              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                                {item.included_participants.map((person) => (
+                                  <label
+                                    key={person}
+                                    className="flex items-center justify-between gap-2 rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 text-sm dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
+                                  >
+                                    <span className="truncate font-medium text-[#18181B] dark:text-[#F4F3EF]">
+                                      {person}
+                                    </span>
+                                    <div className="flex items-center gap-1">
+                                      <span className="text-[13px] text-[#57534E] dark:text-[#A8A29E]">₹</span>
+                                      <input
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        value={item.custom_shares?.[person] ?? ''}
+                                        onChange={(e) =>
+                                          handleCustomShareChange(item, person, e.target.value)
+                                        }
+                                        aria-label={`Exact rupee share for ${person} on ${item.description}`}
+                                        className="w-20 rounded-md border border-[#E5E2DC] bg-[#FAF9F6] px-2 py-1 text-right font-mono text-sm font-semibold text-[#18181B] tabular-nums focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                                      />
+                                    </div>
+                                  </label>
+                                ))}
+                              </div>
+                              <p className="font-mono text-xs font-medium text-[#57534E] tabular-nums dark:text-[#A8A29E]">
+                                {Math.abs(remainingToAssignInr) <= 0.01
+                                  ? 'Assigned total matches ₹'
+                                  : `Remaining to assign: ${formatInrAmount(remainingToAssignInr)}`}
+                              </p>
                             </div>
+                          )}
 
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                              {Math.abs(remainingToAssignInr) <= 0.01 ? (
-                                <span className="inline-flex items-center gap-1 font-semibold text-[#15803D] dark:text-[#22C55E]">
-                                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                  <span>Remaining to assign: ₹0</span>
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 font-semibold text-red-700 dark:text-red-400">
-                                  <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                                  <span>
-                                    {remainingToAssignInr > 0
-                                      ? `Remaining to assign: ${formatInrAmount(remainingToAssignInr)}`
-                                      : `Over-assigned by ${formatInrAmount(Math.abs(remainingToAssignInr))}`}
-                                  </span>
-                                </span>
-                              )}
-                              <span className="font-mono text-[13px] text-[#57534E] tabular-nums dark:text-[#A8A29E]">
-                                Assigned {formatInrAmount(breakdown.assignedTotalInr)} / {formatInrAmount(item.amount)}
-                              </span>
+                          {!isDirectPay && item.split_type === 'percentages' && (
+                            <div className="no-print space-y-2 rounded-lg bg-[#FAF9F6] p-3 dark:bg-[#141413]">
+                              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                                {item.included_participants.map((person) => {
+                                  const computedRs = perPersonShareInr[person] ?? 0;
+                                  return (
+                                    <label
+                                      key={person}
+                                      className="flex items-center justify-between gap-2 rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 text-sm dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
+                                    >
+                                      <div className="min-w-0">
+                                        <span className="block truncate font-medium text-[#18181B] dark:text-[#F4F3EF]">
+                                          {person}
+                                        </span>
+                                        <span className="font-mono text-xs text-[#15803D] tabular-nums dark:text-[#22C55E]">
+                                          {formatInrAmount(computedRs)}
+                                        </span>
+                                      </div>
+                                      <div className="flex items-center gap-1">
+                                        <input
+                                          type="number"
+                                          step="0.5"
+                                          min="0"
+                                          max="100"
+                                          value={item.custom_shares?.[person] ?? ''}
+                                          onChange={(e) =>
+                                            handleCustomShareChange(item, person, e.target.value)
+                                          }
+                                          aria-label={`Percentage share for ${person} on ${item.description}`}
+                                          className="w-16 rounded-md border border-[#E5E2DC] bg-[#FAF9F6] px-2 py-1 text-right font-mono text-sm font-semibold text-[#18181B] tabular-nums focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                                        />
+                                        <span className="text-[13px] text-[#57534E] dark:text-[#A8A29E]">%</span>
+                                      </div>
+                                    </label>
+                                  );
+                                })}
+                              </div>
                             </div>
-                          </div>
-                        )}
+                          )}
 
-                        {/* Inline Shares / Units Multipliers */}
-                        {item.split_type === 'shares' && (
-                          <div className="no-print space-y-2 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3 dark:border-[#2E2C29] dark:bg-[#141413]">
-                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                          {!isDirectPay && item.split_type === 'shares' && (
+                            <div className="no-print grid grid-cols-1 gap-2 rounded-lg bg-[#FAF9F6] p-3 sm:grid-cols-2 lg:grid-cols-4 dark:bg-[#141413]">
                               {item.included_participants.map((person) => {
                                 const currentUnits = item.custom_shares?.[person] ?? 1;
                                 const computedRs = perPersonShareInr[person] ?? 0;
                                 return (
                                   <div
                                     key={person}
-                                    className="flex flex-col gap-1.5 rounded-lg border border-[#E5E2DC] bg-white p-2.5 text-sm dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
+                                    className="flex items-center justify-between gap-2 rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-2 text-sm dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
                                   >
-                                    <div className="flex items-center justify-between gap-2">
-                                      <span className="truncate font-semibold text-[#18181B] dark:text-[#F4F3EF]">
+                                    <div className="min-w-0">
+                                      <span className="block truncate font-semibold text-[#18181B] dark:text-[#F4F3EF]">
                                         {person}
                                       </span>
-                                      <span className="font-mono text-[13px] font-bold text-[#15803D] tabular-nums dark:text-[#22C55E]">
+                                      <span className="font-mono text-xs text-[#15803D] tabular-nums dark:text-[#22C55E]">
                                         {formatInrAmount(computedRs)}
                                       </span>
                                     </div>
-                                    <div className="flex items-center justify-between gap-1">
-                                      <div className="flex items-center gap-1">
-                                        {[0.5, 1, 2].map((preset) => (
-                                          <button
-                                            key={preset}
-                                            type="button"
-                                            onClick={() =>
-                                              handleCustomShareChange(item, person, String(preset))
-                                            }
-                                            className={`cursor-pointer rounded-md border px-2 py-0.5 font-mono text-[13px] font-medium transition-colors ${
-                                              Math.abs(currentUnits - preset) < 0.01
-                                                ? 'border-[#15803D]/35 bg-[#DCFCE7]/70 text-[#15803D] dark:border-[#22C55E]/40 dark:bg-[#14532D]/50 dark:text-[#22C55E]'
-                                                : 'border-[#E5E2DC] bg-[#FAF9F6] text-[#57534E] hover:text-[#18181B] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E]'
-                                            }`}
-                                          >
-                                            {preset}x
-                                          </button>
-                                        ))}
-                                      </div>
+                                    <div className="flex items-center gap-1">
                                       <input
                                         type="number"
                                         step="0.5"
@@ -1072,457 +1570,71 @@ export function KhataCard({
                                           handleCustomShareChange(item, person, e.target.value)
                                         }
                                         aria-label={`Units multiplier for ${person} on ${item.description}`}
-                                        className="w-16 rounded-md border border-[#E5E2DC] bg-[#FAF9F6] px-2 py-0.5 text-right font-mono text-[13px] font-semibold text-[#18181B] tabular-nums focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                                        className="w-16 rounded-md border border-[#E5E2DC] bg-[#FAF9F6] px-2 py-1 text-right font-mono text-sm font-semibold text-[#18181B] tabular-nums focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                                       />
+                                      <span className="text-xs font-medium text-[#57534E] dark:text-[#A8A29E]">x</span>
                                     </div>
                                   </div>
                                 );
                               })}
                             </div>
-                          </div>
-                        )}
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="border-t border-[#ECEAE4] pt-3 text-[15px] text-[#57534E] dark:border-[#2E2C29] dark:text-[#A8A29E]">
+                    No itemized expenses added yet.
+                  </p>
+                )}
 
-                        {/* Inline Percentages (if extracted as %) */}
-                        {item.split_type === 'percentages' && (
-                          <div className="no-print space-y-2 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3 dark:border-[#2E2C29] dark:bg-[#141413]">
-                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                              {item.included_participants.map((person) => (
-                                <label
-                                  key={person}
-                                  className="flex items-center justify-between gap-2 rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 text-sm dark:border-[#2E2C29] dark:bg-[#1E1D1B]"
-                                >
-                                  <span className="truncate font-medium text-[#18181B] dark:text-[#F4F3EF]">
-                                    {person}
-                                  </span>
-                                  <div className="flex items-center gap-1">
-                                    <input
-                                      type="number"
-                                      step="0.1"
-                                      min="0"
-                                      max="100"
-                                      value={item.custom_shares?.[person] ?? ''}
-                                      onChange={(e) =>
-                                        handleCustomShareChange(item, person, e.target.value)
-                                      }
-                                      aria-label={`Percentage share for ${person} on ${item.description}`}
-                                      className="w-16 rounded-md border border-[#E5E2DC] bg-[#FAF9F6] px-1.5 py-1 text-right font-mono text-sm font-semibold text-[#18181B] tabular-nums focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
-                                    />
-                                    <span className="text-[13px] text-[#57534E] dark:text-[#A8A29E]">%</span>
-                                  </div>
-                                </label>
-                              ))}
-                            </div>
-                            <p className="font-mono text-[13px] font-medium text-[#57534E] tabular-nums dark:text-[#A8A29E]">
-                              {Math.abs(remainingPct) <= 0.1
-                                ? 'Total assigned: 100%'
-                                : `Remaining % to assign: ${remainingPct}%`}
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="border-t border-[#ECEAE4] py-3 text-[15px] leading-relaxed text-[#57534E] dark:border-[#2E2C29] dark:text-[#A8A29E]">
-                  No itemized bills yet — click <strong>Add Expense</strong> above to start splitting.
-                </p>
-              )}
-
-              {/* Per-Person Ledger Summary (Tabular Aligned Columns) */}
-              {ledger.personSummaries.length > 0 && (
-                <div className="mt-3.5 overflow-x-auto rounded-[8px] border border-[#E4E2DD] bg-[#FDFCFA] dark:border-[#2E2C29] dark:bg-[#141413]">
-                  <table className="w-full text-left text-[15px]">
-                    <thead className="border-b border-[#ECEAE4] font-mono text-xs uppercase tracking-wider text-[#78716C] dark:border-[#2E2C29] dark:text-[#A8A29E]">
-                      <tr>
-                        <th className="px-3.5 py-2.5 font-semibold">Member</th>
-                        <th className="px-3 py-2.5 text-right font-semibold">Paid</th>
-                        <th className="px-3 py-2.5 text-right font-semibold">Share</th>
-                        <th className="px-3.5 py-2.5 text-right font-semibold">Net Balance</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#F0EEE9] dark:divide-[#2E2C29]">
-                      {ledger.personSummaries.map((person) => (
-                        <tr key={person.name}>
-                          <td className="px-3.5 py-2.5 font-semibold text-[#18181B] dark:text-[#F4F3EF]">
-                            {person.name}
-                          </td>
-                          <td className="px-3 py-2.5 text-right font-mono text-sm text-[#57534E] tabular-nums dark:text-[#A8A29E]">
-                            {formatInrAmount(person.totalPaidInr)}
-                          </td>
-                          <td className="px-3 py-2.5 text-right font-mono text-sm text-[#57534E] tabular-nums dark:text-[#A8A29E]">
-                            {formatInrAmount(person.totalFairShareInr)}
-                          </td>
-                          <td
-                            className={`px-3.5 py-2.5 text-right font-mono text-sm font-bold tabular-nums ${
-                              person.netBalanceInr > 0.01
-                                ? 'text-[#15803D] dark:text-[#22C55E]'
-                                : person.netBalanceInr < -0.01
-                                  ? 'text-[#991B1B] dark:text-red-400'
-                                  : 'text-[#78716C] dark:text-[#A8A29E]'
-                            }`}
-                          >
-                            {person.netBalanceInr > 0.01
-                              ? `+${formatInrAmount(person.netBalanceInr)}`
-                              : person.netBalanceInr < -0.01
-                                ? `-${formatInrAmount(Math.abs(person.netBalanceInr))}`
-                                : '₹0'}
-                          </td>
+                {ledger.personSummaries.length > 0 && (
+                  <div className="overflow-x-auto rounded-[8px] border border-[#E4E2DD] bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#141413]">
+                    <table className="w-full text-left text-sm">
+                      <thead className="border-b border-[#ECEAE4] font-mono text-xs uppercase tracking-wider text-[#78716C] dark:border-[#2E2C29] dark:text-[#A8A29E]">
+                        <tr>
+                          <th className="px-3.5 py-2.5 font-semibold">Person</th>
+                          <th className="px-3 py-2.5 text-right font-semibold">Paid</th>
+                          <th className="px-3 py-2.5 text-right font-semibold">Share</th>
+                          <th className="px-3.5 py-2.5 text-right font-semibold">Balance</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-
-            {/* 2. Net Settlements (Dashed Hairline Divider) */}
-            <div className="border-t border-dashed border-[#D6D3CD] px-5 py-4 dark:border-[#3F3F46]">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-mono text-[13px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
-                    Net Settlements
-                  </h3>
-                  <span className="rounded-[5px] bg-[#F4F3EF] px-2 py-0.5 font-mono text-[13px] font-medium text-[#57534E] tabular-nums dark:bg-[#272522] dark:text-[#A8A29E]">
-                    {ledger.settlements.length}{' '}
-                    {ledger.settlements.length === 1 ? 'transfer' : 'transfers'}
-                  </span>
-                </div>
-
-                {hasAnyKhataData && (
-                  <div className="no-print flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void handleCopy(
-                          'group-summary-copy',
-                          groupSummaryText,
-                          'Hisab summary copied!',
-                        )
-                      }
-                      className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-[7px] border border-[#E4E2DD] bg-[#FDFCFA] px-3 py-1 text-[13px] font-semibold text-[#18181B] whitespace-nowrap transition-colors hover:bg-[#F4F3EF] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
-                    >
-                      {copiedId === 'group-summary-copy' ? (
-                        <>
-                          <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
-                          <span className="text-[#15803D] dark:text-[#22C55E]">Copied ✓</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3.5 w-3.5 text-[#57534E]" aria-hidden="true" />
-                          <span>Copy Hisab</span>
-                        </>
-                      )}
-                    </button>
-
-                    <a
-                      href={groupSummaryWaUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[7px] bg-[#15803D] px-3 py-1 text-[13px] font-semibold text-white whitespace-nowrap transition-colors hover:bg-[#166534] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
-                    >
-                      <WhatsAppIcon className="h-3.5 w-3.5 shrink-0" />
-                      <span>Share on WhatsApp</span>
-                    </a>
+                      </thead>
+                      <tbody className="divide-y divide-[#F0EEE9] dark:divide-[#2E2C29]">
+                        {ledger.personSummaries.map((person) => (
+                          <tr key={person.name}>
+                            <td className="px-3.5 py-2.5 font-semibold text-[#18181B] dark:text-[#F4F3EF]">
+                              {person.name}
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-mono text-[#57534E] tabular-nums dark:text-[#A8A29E]">
+                              {formatInrAmount(person.totalPaidInr)}
+                            </td>
+                            <td className="px-3 py-2.5 text-right font-mono text-[#57534E] tabular-nums dark:text-[#A8A29E]">
+                              {formatInrAmount(person.totalFairShareInr)}
+                            </td>
+                            <td
+                              className={`px-3.5 py-2.5 text-right font-mono font-bold tabular-nums ${
+                                person.netBalanceInr > 0.01
+                                  ? 'text-[#15803D] dark:text-[#22C55E]'
+                                  : person.netBalanceInr < -0.01
+                                    ? 'text-[#991B1B] dark:text-red-400'
+                                    : 'text-[#78716C] dark:text-[#A8A29E]'
+                              }`}
+                            >
+                              {person.netBalanceInr > 0.01
+                                ? `+${formatInrAmount(person.netBalanceInr)}`
+                                : person.netBalanceInr < -0.01
+                                  ? `-${formatInrAmount(Math.abs(person.netBalanceInr))}`
+                                  : '₹0'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 )}
               </div>
-
-              {ledger.hasCustomSumMismatch && (
-                <div
-                  role="alert"
-                  className="mb-3 flex items-center gap-2 rounded-[8px] border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-sm font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/35 dark:text-amber-300"
-                >
-                  <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>
-                    One or more items in Exact ₹ or % mode do not add up to the bill total yet. Adjust the inputs above so remaining equals ₹0.
-                  </span>
-                </div>
-              )}
-
-              {ledger.settlements.length > 0 ? (
-                <ul className="space-y-2.5">
-                  {ledger.settlements.map((row) => {
-                    const typeMeta = getTypeLabel(row.type);
-                    const currentUpi = upiInputs[row.id] ?? row.upi_id ?? '';
-                    const trimmedUpi = currentUpi.trim();
-                    const hasValidUpi = isValidUpiHandle(trimmedUpi);
-                    const isMissingHint = missingUpiHintId === row.id && !hasValidUpi;
-                    const upiUri = hasValidUpi
-                      ? buildUpiIntentUri({
-                          upiId: trimmedUpi,
-                          receiverName: row.payee,
-                          amount: row.amount,
-                          note: row.note || 'Chat2Action Split',
-                        })
-                      : '';
-                    const waReminderUrl = buildWhatsAppPaymentReminderUrl({
-                      debtor: row.payer,
-                      creditor: row.payee,
-                      amount: row.amount,
-                      upiId: hasValidUpi ? trimmedUpi : null,
-                      note: row.note || 'Chat2Action Split',
-                      upiUri: upiUri || undefined,
-                    });
-
-                    return (
-                      <li
-                        key={row.id}
-                        className={`space-y-2.5 rounded-[8px] border px-3.5 py-3 transition-colors ${
-                          row.settled
-                            ? 'border-[#D3E5D7] bg-[#F2F8F3]/70 dark:border-[#22C55E]/30 dark:bg-[#14532D]/20'
-                            : 'border-[#E4E2DD] bg-[#F7F6F2] dark:border-[#2E2C29] dark:bg-[#141413]'
-                        }`}
-                      >
-                        {/* Top Settlement Row: Sender → Receiver | Right-Aligned ₹ Total */}
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="min-w-0 flex-1 space-y-1">
-                            <div className="flex items-center justify-between gap-3">
-                              <div className="flex flex-wrap items-center gap-1.5 text-[15px] sm:text-base font-semibold text-[#18181B] dark:text-[#F4F3EF]">
-                                <span className={row.settled ? 'text-[#78716C] line-through' : ''}>
-                                  {row.payer}
-                                </span>
-                                <ArrowRight className="h-3.5 w-3.5 text-[#78716C] dark:text-[#A8A29E]" aria-hidden="true" />
-                                <span className={row.settled ? 'text-[#78716C] line-through' : ''}>
-                                  {row.payee}
-                                </span>
-                              </div>
-
-                              <span
-                                className={`font-mono text-base sm:text-lg font-bold text-[#15803D] tabular-nums dark:text-[#22C55E] ${
-                                  row.settled ? 'line-through opacity-55' : ''
-                                }`}
-                              >
-                                {formatInrAmount(row.amount)}
-                              </span>
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span
-                                className={`inline-flex items-center rounded-[5px] border px-2 py-0.5 font-mono text-xs font-medium whitespace-nowrap ${typeMeta.classes}`}
-                              >
-                                {typeMeta.label}
-                              </span>
-                              <span className="text-[13px] text-[#78716C] dark:text-[#A8A29E]">
-                                {row.note}
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="no-print flex shrink-0 items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleCopy(
-                                  `amt-${row.id}`,
-                                  row.amount.toFixed(2),
-                                  'Settlement amount copied!',
-                                )
-                              }
-                              className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1 text-[13px] font-medium text-[#18181B] whitespace-nowrap transition-colors hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
-                            >
-                              {copiedId === `amt-${row.id}` ? (
-                                <>
-                                  <Check className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
-                                  <span className="text-[#15803D] dark:text-[#22C55E]">Copied</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="h-3.5 w-3.5 text-[#78716C]" aria-hidden="true" />
-                                  <span>Copy ₹</span>
-                                </>
-                              )}
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleRowSettlementToggle(row)}
-                              aria-pressed={row.settled}
-                              className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[13px] font-semibold whitespace-nowrap transition-colors ${
-                                row.settled
-                                  ? 'border-[#15803D]/35 bg-[#DCFCE7]/70 text-[#15803D] dark:border-[#22C55E]/40 dark:bg-[#14532D]/50 dark:text-[#22C55E]'
-                                  : 'border-[#E5E2DC] bg-white text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E]'
-                              }`}
-                            >
-                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                              <span>{row.settled ? 'Settled' : 'Settle'}</span>
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Inline Receiver UPI ID + Dual Action Buttons */}
-                        <div className="no-print flex flex-col gap-2 lg:flex-row lg:items-center">
-                          <div className="relative flex-1">
-                            <label htmlFor={`upi-input-${row.id}`} className="sr-only">
-                              Receiver UPI ID for {row.payee}
-                            </label>
-                            <input
-                              ref={(el) => {
-                                inputRefs.current[row.id] = el;
-                              }}
-                              id={`upi-input-${row.id}`}
-                              type="text"
-                              maxLength={80}
-                              value={currentUpi}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setUpiInputs((prev) => ({ ...prev, [row.id]: val }));
-                                setManualUpiEdited((prev) => ({ ...prev, [row.id]: true }));
-                                if (missingUpiHintId === row.id) {
-                                  setMissingUpiHintId(null);
-                                }
-                              }}
-                              placeholder="Enter receiver's UPI ID (e.g. rahul@okicici)"
-                              aria-invalid={isMissingHint}
-                              className={`min-h-[40px] w-full rounded-lg border bg-white px-3 py-1.5 font-mono text-[15px] text-[#18181B] placeholder:font-sans placeholder:text-[#A8A29E] focus:outline-none focus:ring-2 dark:bg-[#1E1D1B] dark:text-[#F4F3EF] dark:placeholder:text-[#71717A] ${
-                                isMissingHint
-                                  ? 'border-red-500 ring-2 ring-red-500/20 focus:border-red-600'
-                                  : 'border-[#E5E2DC] focus:border-[#15803D] focus:ring-[#15803D]/15 dark:border-[#2E2C29] dark:focus:border-[#22C55E]'
-                              }`}
-                            />
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => openQrForRow(row, true)}
-                              className="inline-flex min-h-[40px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#15803D] px-3.5 py-2 text-[13px] font-semibold text-white whitespace-nowrap shadow-[0_1px_2px_rgba(24,24,27,0.06)] transition-colors hover:bg-[#166534] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] sm:flex-initial"
-                            >
-                              <Smartphone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                              <span>Pay via UPI App</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => openQrForRow(row, false)}
-                              className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-white px-3 py-2 text-[13px] font-semibold text-[#18181B] whitespace-nowrap transition-colors hover:border-[#15803D]/40 hover:bg-[#DCFCE7]/40 hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF] dark:hover:border-[#22C55E]/40 dark:hover:text-[#22C55E]"
-                            >
-                              <QrCode className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
-                              <span>Show QR</span>
-                            </button>
-
-                            <a
-                              href={waReminderUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              aria-label={`Share reminder on WhatsApp to ${row.payer}`}
-                              title="Share Reminder on WhatsApp"
-                              className="inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg bg-[#15803D] px-2.5 py-2 text-white shadow-[0_1px_2px_rgba(24,24,27,0.06)] transition-colors hover:bg-[#166534] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
-                            >
-                              <WhatsAppIcon className="h-4 w-4 shrink-0" />
-                            </a>
-                          </div>
-                        </div>
-
-                        {hasValidUpi && !row.upi_verified_in_source && !manualUpiEdited[row.id] && (
-                          <p className="flex items-center gap-1.5 text-[13px] font-medium text-amber-700 dark:text-amber-300">
-                            <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            <span>Verify UPI ID — not matched verbatim in the original chat text.</span>
-                          </p>
-                        )}
-
-                        {isMissingHint && (
-                          <p
-                            role="alert"
-                            className="flex items-center gap-1.5 text-sm font-medium text-red-700 dark:text-red-400"
-                          >
-                            <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                            <span>Enter receiver&apos;s UPI ID (e.g., name@upi) to pay or generate QR</span>
-                          </p>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <p className="rounded-lg border border-[#15803D]/25 bg-[#DCFCE7]/40 px-4 py-3 text-[15px] font-medium text-[#15803D] dark:border-[#22C55E]/30 dark:bg-[#14532D]/30 dark:text-[#22C55E]">
-                  All expenses are already balanced — zero pending settlements!
-                </p>
-              )}
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-1 flex-col items-start justify-center gap-3 px-5 py-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 w-full">
-              <p className="text-[15px] text-[#57534E] dark:text-[#A8A29E]">
-                No split bills or UPI requests found in this chat.
-              </p>
-              <button
-                type="button"
-                onClick={handleOpenAddExpense}
-                className="no-print cursor-pointer text-sm font-semibold text-[#15803D] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#22C55E]"
-              >
-                + Add manual expense
-              </button>
-            </div>
-
-            {isAddExpenseOpen && (
-              <form
-                onSubmit={handleSubmitManualExpense}
-                className="no-print mt-2 w-full max-w-xl space-y-2.5 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3.5 text-left dark:border-[#2E2C29] dark:bg-[#141413]"
-              >
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                  <input
-                    type="text"
-                    maxLength={120}
-                    value={newExpDesc}
-                    onChange={(e) => {
-                      setNewExpDesc(e.target.value);
-                      if (expenseFormError) setExpenseFormError(null);
-                    }}
-                    placeholder="Item (e.g. Cab)"
-                    aria-label="Expense item description"
-                    className="min-h-[40px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-[15px] text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
-                  />
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="1"
-                    max="10000000"
-                    value={newExpAmount}
-                    onChange={(e) => {
-                      setNewExpAmount(e.target.value);
-                      if (expenseFormError) setExpenseFormError(null);
-                    }}
-                    placeholder="Amount in ₹"
-                    aria-label="Expense amount in INR"
-                    className="min-h-[40px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 font-mono text-[15px] text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
-                  />
-                  <input
-                    type="text"
-                    maxLength={60}
-                    value={newExpPaidBy}
-                    onChange={(e) => setNewExpPaidBy(e.target.value)}
-                    placeholder="Paid by (e.g. Rahul)"
-                    aria-label="Who paid this expense"
-                    className="min-h-[40px] rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-[15px] text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
-                  />
-                </div>
-                {expenseFormError && (
-                  <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-400">
-                    {expenseFormError}
-                  </p>
-                )}
-                <div className="flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setExpenseFormError(null);
-                      setIsAddExpenseOpen(false);
-                    }}
-                    className="min-h-[36px] cursor-pointer rounded-lg border border-[#E5E2DC] bg-white px-3.5 py-1 text-sm font-medium text-[#57534E] hover:bg-[#FAF9F6] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E]"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="min-h-[36px] cursor-pointer rounded-lg bg-[#15803D] px-4 py-1 text-sm font-semibold text-white transition-colors hover:bg-[#166534]"
-                  >
-                    Save Expense
-                  </button>
-                </div>
-              </form>
-            )}
+            </details>
           </div>
         )}
       </section>
@@ -1536,7 +1648,6 @@ export function KhataCard({
       >
         {qrModal && (
           <>
-            {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-[#E5E2DC] bg-[#FAF9F6] px-5 py-4 dark:border-[#2E2C29] dark:bg-[#141413]">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#15803D] text-white">
@@ -1550,7 +1661,7 @@ export function KhataCard({
                     Scan &amp; Pay via UPI
                   </h3>
                   <p className="text-[13px] text-[#57534E] dark:text-[#A8A29E]">
-                    Works with GPay, PhonePe, Paytm, BHIM &amp; CRED
+                    Works with GPay, PhonePe, Paytm &amp; BHIM
                   </p>
                 </div>
               </div>
@@ -1565,88 +1676,117 @@ export function KhataCard({
               </button>
             </div>
 
-            {/* Modal Body */}
             <div className="space-y-4 p-5 text-center">
               {qrModal.triggeredMobileIntent && (
                 <p className="rounded-lg border border-[#15803D]/25 bg-[#DCFCE7]/60 px-3 py-2 text-[13px] font-medium text-[#15803D] dark:border-[#22C55E]/30 dark:bg-[#14532D]/40 dark:text-[#22C55E]">
-                  Launched your UPI app. If your browser blocked the prompt, scan or copy the link below.
+                  Launched your UPI app. If blocked, scan or copy the link below.
                 </p>
               )}
 
-              <div className="mx-auto inline-flex rounded-[10px] border border-[#E5E2DC] bg-white p-3.5 shadow-[0_1px_2px_rgba(24,24,27,0.04)]">
+              <div
+                ref={modalQrWrapperRef}
+                className="mx-auto inline-flex flex-col items-center gap-2 rounded-[10px] border border-[#E4E2DD] bg-white p-3.5 shadow-[0_1px_2px_rgba(24,24,27,0.04)]"
+              >
                 <QRCodeSVG
                   value={qrModal.upiUri}
                   size={200}
                   level="M"
-                  bgColor="#ffffff"
+                  bgColor="#FFFFFF"
                   fgColor="#18181B"
+                  includeMargin={true}
                 />
+                <span className="font-mono text-xs font-semibold text-[#18181B]">
+                  {qrModal.upiId}
+                </span>
+                <span className="text-[11px] text-[#57534E]">
+                  Scan with GPay • PhonePe • Paytm
+                </span>
               </div>
 
               <div className="rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] p-3.5 text-left dark:border-[#2E2C29] dark:bg-[#141413]">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <span className="block text-[13px] font-medium text-[#57534E] dark:text-[#A8A29E]">
-                      Paying to {qrModal.payee} (from {qrModal.payer})
+                      {qrModal.payer} → {qrModal.payee}
                     </span>
                     <span className="font-mono text-sm font-semibold text-[#18181B] dark:text-[#F4F3EF]">
-                      {qrModal.upiId}
+                      {formatInrAmount(qrModal.amount)} to {qrModal.upiId}
                     </span>
                   </div>
                   <span className="font-mono text-lg font-bold text-[#15803D] tabular-nums dark:text-[#22C55E]">
                     {formatInrAmount(qrModal.amount)}
                   </span>
                 </div>
-                <p className="mt-1.5 text-[13px] text-[#57534E] dark:text-[#A8A29E]">
-                  Note: <span className="font-medium">{qrModal.note}</span>
-                </p>
               </div>
 
-              <p className="rounded-lg border border-amber-200 bg-amber-50/90 px-3 py-2 text-left text-[13px] leading-relaxed font-medium text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/35 dark:text-amber-200">
-                {!qrModal.upiVerifiedInSource
-                  ? 'Warning: This UPI ID was inferred rather than matched verbatim in your text. '
-                  : ''}
-                Double-check the recipient&apos;s banking name and ₹ amount inside GPay/PhonePe before entering your UPI PIN.
-              </p>
+              <div className="space-y-2.5">
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={() => void handleDownloadModalQr()}
+                    className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-white px-3.5 py-2 text-sm font-semibold text-[#18181B] transition-colors hover:bg-[#FAF9F6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                  >
+                    <Download className="h-4 w-4 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                    <span>Download QR</span>
+                  </button>
 
-              {/* Action Buttons */}
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <button
-                  type="button"
-                  onClick={() =>
-                    void handleCopy('modal-upi-uri', qrModal.upiUri, 'UPI payment link copied!')
-                  }
-                  className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-white px-3.5 py-2 text-sm font-semibold text-[#18181B] transition-colors hover:bg-[#FAF9F6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
-                >
-                  {copiedId === 'modal-upi-uri' ? (
-                    <>
-                      <Check className="h-4 w-4 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
-                      <span className="text-[#15803D] dark:text-[#22C55E]">Copied!</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-4 w-4 text-[#78716C]" aria-hidden="true" />
-                      <span>Copy UPI Link</span>
-                    </>
-                  )}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleShareModalQr()}
+                    className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#15803D] px-3.5 py-2 text-sm font-semibold text-white shadow-[0_1px_2px_rgba(24,24,27,0.06)] transition-colors hover:bg-[#166534] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
+                  >
+                    <WhatsAppIcon className="h-4 w-4 shrink-0" />
+                    <span>Share QR to WhatsApp</span>
+                  </button>
+                </div>
 
-                <a
-                  href={buildWhatsAppPaymentReminderUrl({
-                    debtor: qrModal.payer,
-                    creditor: qrModal.payee,
-                    amount: qrModal.amount,
-                    upiId: qrModal.upiId,
-                    note: qrModal.note,
-                    upiUri: qrModal.upiUri,
-                  })}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#15803D] px-3.5 py-2 text-sm font-semibold text-white shadow-[0_1px_2px_rgba(24,24,27,0.06)] transition-colors hover:bg-[#166534] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
-                >
-                  <WhatsAppIcon className="h-4 w-4 shrink-0" />
-                  <span>Send Payment Link to WhatsApp</span>
-                </a>
+                {modalShareNotice && (
+                  <p
+                    role="status"
+                    className="rounded-lg border border-[#15803D]/25 bg-[#ECFDF3] px-3 py-2 text-[13px] font-medium text-[#15803D] dark:border-[#22C55E]/30 dark:bg-[#14532D]/35 dark:text-[#22C55E]"
+                  >
+                    {modalShareNotice}
+                  </p>
+                )}
+
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={() => openQrForRow({
+                      id: qrModal.settlementId,
+                      payer: qrModal.payer,
+                      payee: qrModal.payee,
+                      amount: qrModal.amount,
+                      type: 'split',
+                      upi_id: qrModal.upiId,
+                      upi_verified_in_source: qrModal.upiVerifiedInSource,
+                      note: qrModal.note,
+                      settled: false,
+                      isDerivedFromExpenses: true,
+                    }, true)}
+                    className="inline-flex min-h-[38px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-3 py-1.5 text-[13px] font-medium text-[#57534E] transition-colors hover:text-[#18181B] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]"
+                  >
+                    <Smartphone className="h-3.5 w-3.5 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
+                    <span>Open UPI App</span>
+                  </button>
+
+                  <a
+                    href={buildWhatsAppPaymentReminderUrl({
+                      debtor: qrModal.payer,
+                      creditor: qrModal.payee,
+                      amount: qrModal.amount,
+                      upiId: qrModal.upiId,
+                      note: qrModal.note,
+                      upiUri: qrModal.upiUri,
+                    })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-3 py-1.5 text-[13px] font-medium text-[#57534E] transition-colors hover:text-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E] dark:hover:text-[#22C55E]"
+                  >
+                    <WhatsAppIcon className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]" />
+                    <span>Send Text Reminder</span>
+                  </a>
+                </div>
               </div>
             </div>
           </>

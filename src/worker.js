@@ -222,7 +222,7 @@ const MODE_SPECIFIC_DIRECTIVES = {
   trip: `TRIP GROUP MODE RULES (ACTIVE):
 - Extract confirmed vs. undecided plans clearly (dates, destinations like Goa/Kasol/Manali, train/flight/cab bookings, hotel/Airbnb stays) into \`key_dates_events\` and \`summary\`.
 - Convert EVERY undecided debate (e.g., destination clash, dates, cab vs. train, budget tier) into a crisp WhatsApp poll entry inside \`unresolved_decisions\`.
-- Highlight pending responsibilities in \`tasks\` (who is booking tickets, who is bringing speakers/meds/gear, who needs to confirm Aadhaar/airport drops) and capture EVERY shared trip expense in ₹ inside \`payments_and_khata\` (\`participants_all\`, itemized \`expenses\` with \`paid_by\`, \`split_type\`, \`included_participants\`, \`excluded_reason\`, and \`custom_shares_entries\`, plus \`upi_contacts\`, \`transactions\`, and \`amount_inr\`).
+- Highlight pending responsibilities in \`tasks\` (who is booking tickets, who is bringing speakers/meds/gear, who needs to confirm Aadhaar/airport drops) and capture EVERY shared trip expense in ₹ inside \`payments_and_khata\` (\`participants_all\`, itemized \`expenses\` with \`title\`, \`amount\`, \`paidBy\`, \`splitBetween\`, \`excluded\`, \`reason\`, \`splitType\` ("equal" | "exact" | "percentage" | "shares"), and \`customSharesEntries\`, plus \`upi_contacts\`, \`transactions\`, and \`amount_inr\`).
 - Draft replies (\`casual_bro\`, \`selected_dialect_romanized\`, \`whatsapp_bullet_summary\`): Enthusiastic Hinglish group message confirming your availability/status and next booking step.`,
   gossip: `FRIENDS GOSSIP MODE RULES (ACTIVE):
 - Focus \`summary.english\` and \`summary.original_language\` on a crisp "Gossip / Tea TL;DR" so the user can skip reading 500+ messages and immediately know all drama/news updates.
@@ -246,8 +246,11 @@ const MODE_SPECIFIC_DIRECTIVES = {
   khata: `KHATA & SPLITS MODE RULES (ACTIVE):
 - Classify as "Expense & Splits" and set \`payments_and_khata.has_payment_info\` to \`true\`.
 - Identify all group members into \`payments_and_khata.participants_all\`.
-- Track EVERY INR (₹) expense into \`payments_and_khata.expenses\` with \`paid_by\`, \`amount\`, \`description\`, \`split_type\` ("equal" | "custom_amounts" | "percentages"), \`included_participants\` (omitting anyone explicitly excluded like non-drinkers or people who left early), \`excluded_reason\`, and \`custom_shares_entries\` when unequal rupee/percentage splits are mentioned.
-- Extract all UPI IDs/phone numbers into \`payments_and_khata.upi_contacts\`, and list net pending settlements clearly in \`payments_and_khata.transactions\` and \`settlement_summary\`.
+- Track EVERY INR (₹) item into \`payments_and_khata.expenses\` with \`type\` ("expense" | "deposit" | "refund" | "settlement"), \`linkedTo\` (e.g. "Goa Villa Advance" when a refund relates to an earlier deposit, else null), \`title\`, \`amount\` (always positive), \`paidBy\`, \`splitBetween\`, \`excluded\`, \`reason\`, \`splitType\` ("equal" | "exact" | "percentage" | "shares"), and \`customSharesEntries\`:
+  - **Upfront Deposit / Advance (\`type: "deposit"\`):** Extract as a positive \`amount\` paid by the person who sent the advance (\`paidBy\`).
+  - **Partial / Full Refund (\`type: "refund"\`):** Extract as a **positive** \`amount\`, setting \`paidBy\` to the **person who received the refund back** from the vendor/hotel and \`splitBetween\` to the people who shared the original cost (our JS engine subtracts it deterministically).
+  - **Direct Friend-to-Friend Payment (\`type: "settlement"\`):** If someone says *"Sent you ₹1,000 on GPay"*, do NOT split it across the group—record it with \`paidBy\` = sender and \`splitBetween\` = \`[receiver]\`.
+- Extract all UPI IDs/phone numbers into \`payments_and_khata.upi_contacts\`, and note any direct payment requests in \`payments_and_khata.transactions\` (the client calculates exact final settlements deterministically).
 - Draft replies (\`casual_bro\`, \`selected_dialect_romanized\`, \`vendor_client\`): Friendly reminder or clear confirmation of UPI transfer.`,
 };
 
@@ -438,8 +441,9 @@ COLLOQUIAL INDIAN TEMPORAL LEXICON & RESOLUTION RULES
    - \`summary.detected_language\`: Primary language/style of the input.
 8. Audio Handling:
    - Listen carefully to code-switched regional speech. Populate \`transcript\` faithfully; if silent/unintelligible, explain in both \`summary.english\` and \`summary.original_language\`.
-9. Khata, Bill Splits, Exclusions & UPI Payment Extraction (\`payments_and_khata\`):
-   - Populate \`participants_all\`, itemized \`expenses\` (\`id\`, \`description\`, \`amount\`, \`paid_by\`, \`split_type\`, \`included_participants\`, \`excluded_reason\`, \`custom_shares_entries\`), \`upi_contacts\`, and net \`transactions\`.
+9. Khata, Bill Splits, Advances, Refunds & Direct Payments (\`payments_and_khata\`):
+   - Populate \`participants_all\`, itemized \`expenses\` (\`id\`, \`type\` = "expense" | "deposit" | "refund" | "settlement", \`linkedTo\`, \`title\`, \`amount\` always positive, \`paidBy\`, \`splitBetween\`, \`excluded\`, \`reason\`, \`splitType\` = "equal" | "exact" | "percentage" | "shares", \`customSharesEntries\`), \`upi_contacts\`, and \`transactions\`.
+   - For \`deposit\`: positive amount paid by the member who sent the advance. For \`refund\`: positive amount with \`paidBy\` set to the member who received the refund back from the vendor/hotel and \`linkedTo\` naming the original item. For \`settlement\` (e.g. "Sent you ₹1,000 on GPay"): \`paidBy\` = sender, \`splitBetween\` = \`[receiver]\` (do NOT split across the whole group).
    - Set \`has_payment_info\` to \`true\` whenever \`expenses\` or \`transactions\` exist, or \`false\` if none.
 10. INDIAN VISUAL DOCUMENT & SCREENSHOT EXTRACTION RULES (when an image is provided):
    - Handle WhatsApp Chat Screenshots, Handwritten Kacha Bills & Receipts, Society Circulars, Wedding/Event Invites, Travel PNR Screenshots, and Multi-Screenshot Chronological Stitching cleanly.
@@ -582,13 +586,16 @@ function buildExtractionSchema() {
               type: 'OBJECT',
               properties: {
                 id: { type: 'STRING' },
-                description: { type: 'STRING' },
+                type: { type: 'STRING', enum: ['expense', 'deposit', 'refund', 'settlement'] },
+                linkedTo: { type: 'STRING', nullable: true },
+                title: { type: 'STRING' },
                 amount: { type: 'NUMBER' },
-                paid_by: { type: 'STRING' },
-                split_type: { type: 'STRING', enum: ['equal', 'custom_amounts', 'percentages'] },
-                included_participants: { type: 'ARRAY', items: { type: 'STRING' } },
-                excluded_reason: { type: 'STRING', nullable: true },
-                custom_shares_entries: {
+                paidBy: { type: 'STRING' },
+                splitBetween: { type: 'ARRAY', items: { type: 'STRING' } },
+                excluded: { type: 'ARRAY', items: { type: 'STRING' } },
+                reason: { type: 'STRING', nullable: true },
+                splitType: { type: 'STRING', enum: ['equal', 'exact', 'percentage', 'shares'] },
+                customSharesEntries: {
                   type: 'ARRAY',
                   items: {
                     type: 'OBJECT',
@@ -602,13 +609,16 @@ function buildExtractionSchema() {
               },
               required: [
                 'id',
-                'description',
+                'type',
+                'linkedTo',
+                'title',
                 'amount',
-                'paid_by',
-                'split_type',
-                'included_participants',
-                'excluded_reason',
-                'custom_shares_entries',
+                'paidBy',
+                'splitBetween',
+                'excluded',
+                'reason',
+                'splitType',
+                'customSharesEntries',
               ],
             },
           },
@@ -960,33 +970,76 @@ function normalizeExtractionResponse(parsed, resolvedOutputLanguage, resolvedNat
     }
   }
 
-  const validSplitTypes = new Set(['equal', 'custom_amounts', 'percentages']);
+  const validEntryTypes = new Set(['expense', 'deposit', 'refund', 'settlement']);
+  const splitTypeAliasMap = {
+    equal: 'equal',
+    exact: 'custom_amounts',
+    custom_amounts: 'custom_amounts',
+    percentage: 'percentages',
+    percentages: 'percentages',
+    shares: 'shares',
+  };
   const expenses = rawExpenses
     .map((exp, idx) => {
       const item = exp && typeof exp === 'object' ? exp : {};
-      const parsedAmount = Number(item.amount);
-      const rawIncluded = Array.isArray(item.included_participants)
-        ? item.included_participants
-        : Array.isArray(item.participants)
-          ? item.participants
-          : [];
-      const includedParticipants = rawIncluded.map((p) => String(p ?? '').trim()).filter(Boolean);
-      const rawSplitType = typeof item.split_type === 'string' ? item.split_type.trim() : 'equal';
-      const splitType = validSplitTypes.has(rawSplitType) ? rawSplitType : 'equal';
-      const rawExcl = typeof item.excluded_reason === 'string' ? item.excluded_reason.trim() : '';
-      const excludedReason = rawExcl && rawExcl.toLowerCase() !== 'null' ? rawExcl : null;
+      const parsedAmount = Math.abs(Number(item.amount));
+      const rawEntryType = typeof item.type === 'string' ? item.type.trim().toLowerCase() : 'expense';
+      const entryType = validEntryTypes.has(rawEntryType) ? rawEntryType : 'expense';
+      const rawLinkedTo = typeof item.linkedTo === 'string' ? item.linkedTo.trim() : '';
+      const linkedTo = rawLinkedTo && rawLinkedTo.toLowerCase() !== 'null' ? rawLinkedTo : null;
+      const rawIncluded = Array.isArray(item.splitBetween)
+        ? item.splitBetween
+        : Array.isArray(item.included_participants)
+          ? item.included_participants
+          : Array.isArray(item.participants)
+            ? item.participants
+            : [];
+      const rawExcluded = Array.isArray(item.excluded)
+        ? item.excluded.map((p) => String(p ?? '').trim()).filter(Boolean)
+        : [];
+      const excludedLower = new Set(rawExcluded.map((p) => p.toLowerCase()));
+      const includedParticipants = rawIncluded
+        .map((p) => String(p ?? '').trim())
+        .filter((p) => Boolean(p) && !excludedLower.has(p.toLowerCase()));
+
+      const rawSplitType =
+        typeof item.splitType === 'string'
+          ? item.splitType.trim()
+          : typeof item.split_type === 'string'
+            ? item.split_type.trim()
+            : 'equal';
+      const splitType = splitTypeAliasMap[rawSplitType] ?? 'equal';
+      const rawReason =
+        typeof item.reason === 'string'
+          ? item.reason.trim()
+          : typeof item.excluded_reason === 'string'
+            ? item.excluded_reason.trim()
+            : '';
+      const excludedReason = rawReason && rawReason.toLowerCase() !== 'null' ? rawReason : null;
 
       const customSharesMap = {};
-      if (Array.isArray(item.custom_shares_entries)) {
-        for (const entry of item.custom_shares_entries) {
+      const rawEntries = Array.isArray(item.customSharesEntries)
+        ? item.customSharesEntries
+        : Array.isArray(item.custom_shares_entries)
+          ? item.custom_shares_entries
+          : null;
+      const rawSharesObj =
+        item.customShares && typeof item.customShares === 'object'
+          ? item.customShares
+          : item.custom_shares && typeof item.custom_shares === 'object'
+            ? item.custom_shares
+            : null;
+
+      if (rawEntries) {
+        for (const entry of rawEntries) {
           const personName = String(entry?.person ?? '').trim();
           const shareVal = Number(entry?.value);
           if (personName && Number.isFinite(shareVal) && shareVal >= 0) {
             customSharesMap[personName] = Math.round(shareVal * 100) / 100;
           }
         }
-      } else if (item.custom_shares && typeof item.custom_shares === 'object') {
-        for (const [personName, rawVal] of Object.entries(item.custom_shares)) {
+      } else if (rawSharesObj) {
+        for (const [personName, rawVal] of Object.entries(rawSharesObj)) {
           const shareVal = Number(rawVal);
           if (personName.trim() && Number.isFinite(shareVal) && shareVal >= 0) {
             customSharesMap[personName.trim()] = Math.round(shareVal * 100) / 100;
@@ -995,15 +1048,34 @@ function normalizeExtractionResponse(parsed, resolvedOutputLanguage, resolvedNat
       }
 
       const rawId = typeof item.id === 'string' ? item.id.trim() : '';
+      const titleText = String(item.title ?? item.description ?? '').trim() || 'Shared Expense';
+      const paidByText = String(item.paidBy ?? item.paid_by ?? item.payer ?? '').trim() || 'Payer';
+      const normalizedSharesObj = Object.keys(customSharesMap).length > 0 ? customSharesMap : null;
+      const settlementTargets = includedParticipants.filter(
+        (p) => p.toLowerCase() !== paidByText.toLowerCase(),
+      );
+      const finalParticipants =
+        entryType === 'settlement'
+          ? (settlementTargets.length > 0 ? settlementTargets.slice(0, 1) : includedParticipants.slice(0, 1))
+          : includedParticipants;
+
       return {
         id: rawId ? `${rawId}-${idx}` : `exp-${Date.now()}-${idx}`,
-        description: String(item.description ?? '').trim() || 'Shared Expense',
-        paid_by: String(item.paid_by ?? item.payer ?? '').trim() || 'Payer',
+        type: entryType,
+        linkedTo,
+        description: titleText,
+        title: titleText,
+        paid_by: paidByText,
+        paidBy: paidByText,
         amount: Number.isFinite(parsedAmount) && parsedAmount > 0 ? Math.round(parsedAmount * 100) / 100 : 0,
         split_type: splitType,
-        included_participants: includedParticipants,
+        included_participants: finalParticipants,
+        splitBetween: finalParticipants,
+        excluded: rawExcluded,
         excluded_reason: excludedReason,
-        custom_shares: Object.keys(customSharesMap).length > 0 ? customSharesMap : null,
+        reason: excludedReason,
+        custom_shares: normalizedSharesObj,
+        customShares: normalizedSharesObj,
       };
     })
     .filter((exp) => exp.amount > 0);

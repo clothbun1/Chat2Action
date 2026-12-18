@@ -427,4 +427,250 @@ describe('worker API & security routing', () => {
       error: 'AI servers are temporarily busy right now. Please tap Extract again in a few seconds.',
     });
   });
+
+  it('normalizes complex Khata expense schema (title, paidBy, splitBetween, excluded, reason, splitType shares, customSharesEntries)', async () => {
+    const fetchMock = vi.fn<(_input: RequestInfo | URL, _init?: RequestInit) => Promise<Response>>(
+      async () =>
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        detected_category: 'Expense & Splits',
+                        detected_language: 'Hinglish',
+                        language_confidence_signals: ['cab', 'paid'],
+                        summary: {
+                          english: 'Goa trip split across Rohan, Ananya, and Kabir.',
+                          original_language: null,
+                          detected_language: 'Hinglish',
+                        },
+                        transcript: '',
+                        tasks: [],
+                        key_dates_events: [],
+                        unresolved_decisions: [],
+                        draft_replies: {
+                          professional_english: 'Shared split.',
+                          selected_dialect_romanized: 'Hisaab bhej diya.',
+                          native_script: '',
+                          respectful_boss: 'Noted.',
+                          vendor_client: 'Done.',
+                          casual_bro: 'Check split.',
+                          polite_rejection: 'Later.',
+                          whatsapp_bullet_summary: '*Split*',
+                        },
+                        payments_and_khata: {
+                          has_payment_info: true,
+                          settlement_summary: '',
+                          participants_all: ['Rohan', 'Ananya', 'Kabir'],
+                          expenses: [
+                            {
+                              id: 'exp-cab',
+                              title: 'North Goa Cab',
+                              amount: 2400,
+                              paidBy: 'Rohan',
+                              splitBetween: ['Rohan', 'Ananya', 'Kabir'],
+                              excluded: ['Ananya'],
+                              reason: 'took own scooty',
+                              splitType: 'shares',
+                              customSharesEntries: [
+                                { person: 'Rohan', value: 1 },
+                                { person: 'Kabir', value: 2 },
+                              ],
+                            },
+                          ],
+                          upi_contacts: [],
+                          transactions: [],
+                        },
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await handleApiExtract(
+      new Request('https://chat2action.app/api/extract', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'cf-connecting-ip': '203.0.113.58',
+        },
+        body: JSON.stringify({ mode: 'text', text: 'Rohan paid 2400 for cab', contextHint: 'khata' }),
+      }),
+      createAssetEnv(),
+    );
+
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as {
+      payments_and_khata: {
+        expenses: Array<{
+          description: string;
+          paid_by: string;
+          split_type: string;
+          included_participants: string[];
+          excluded_reason: string | null;
+          custom_shares: Record<string, number> | null;
+        }>;
+      };
+    };
+
+    const exp = json.payments_and_khata.expenses[0];
+    expect(exp.description).toBe('North Goa Cab');
+    expect(exp.paid_by).toBe('Rohan');
+    expect(exp.split_type).toBe('shares');
+    expect(exp.included_participants).toEqual(['Rohan', 'Kabir']);
+    expect(exp.excluded_reason).toBe('took own scooty');
+    expect(exp.custom_shares).toEqual({ Rohan: 1, Kabir: 2 });
+  });
+
+  it('normalizes Khata deposit, refund (with linkedTo), and direct settlement types', async () => {
+    const fetchMock = vi.fn<(_input: RequestInfo | URL, _init?: RequestInit) => Promise<Response>>(
+      async () =>
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        detected_category: 'Expense & Splits',
+                        detected_language: 'Hinglish',
+                        language_confidence_signals: ['advance', 'refund', 'gpay'],
+                        summary: {
+                          english: 'Villa deposit, partial refund, and direct GPay settlement.',
+                          original_language: null,
+                          detected_language: 'Hinglish',
+                        },
+                        transcript: '',
+                        tasks: [],
+                        key_dates_events: [],
+                        unresolved_decisions: [],
+                        draft_replies: {
+                          professional_english: 'Updated split.',
+                          selected_dialect_romanized: 'Hisaab update ho gaya.',
+                          native_script: '',
+                          respectful_boss: 'Noted.',
+                          vendor_client: 'Confirmed.',
+                          casual_bro: 'Check split.',
+                          polite_rejection: 'Later.',
+                          whatsapp_bullet_summary: '*Split*',
+                        },
+                        payments_and_khata: {
+                          has_payment_info: true,
+                          settlement_summary: '',
+                          participants_all: ['Rohan', 'Ananya', 'Kabir'],
+                          expenses: [
+                            {
+                              id: 'dep-1',
+                              type: 'deposit',
+                              linkedTo: null,
+                              title: 'Goa Villa Advance',
+                              amount: 5000,
+                              paidBy: 'Rohan',
+                              splitBetween: ['Rohan', 'Ananya', 'Kabir'],
+                              excluded: [],
+                              reason: null,
+                              splitType: 'equal',
+                              customSharesEntries: [],
+                            },
+                            {
+                              id: 'ref-1',
+                              type: 'refund',
+                              linkedTo: 'Goa Villa Advance',
+                              title: 'Villa Refund',
+                              amount: -2000,
+                              paidBy: 'Rohan',
+                              splitBetween: ['Rohan', 'Ananya', 'Kabir'],
+                              excluded: [],
+                              reason: null,
+                              splitType: 'equal',
+                              customSharesEntries: [],
+                            },
+                            {
+                              id: 'set-1',
+                              type: 'settlement',
+                              linkedTo: null,
+                              title: 'GPay Transfer',
+                              amount: 1000,
+                              paidBy: 'Ananya',
+                              splitBetween: ['Rohan'],
+                              excluded: [],
+                              reason: null,
+                              splitType: 'equal',
+                              customSharesEntries: [],
+                            },
+                          ],
+                          upi_contacts: [],
+                          transactions: [],
+                        },
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await handleApiExtract(
+      new Request('https://chat2action.app/api/extract', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'cf-connecting-ip': '203.0.113.59',
+        },
+        body: JSON.stringify({
+          mode: 'text',
+          text: 'Rohan paid 5000 villa advance, got 2000 refund back, Ananya sent 1000 on GPay',
+          contextHint: 'khata',
+        }),
+      }),
+      createAssetEnv(),
+    );
+
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as {
+      payments_and_khata: {
+        expenses: Array<{
+          type: string;
+          linkedTo: string | null;
+          amount: number;
+          paid_by: string;
+          included_participants: string[];
+        }>;
+      };
+    };
+
+    expect(json.payments_and_khata.expenses).toHaveLength(3);
+    expect(json.payments_and_khata.expenses[0]).toMatchObject({
+      type: 'deposit',
+      linkedTo: null,
+      amount: 5000,
+      paid_by: 'Rohan',
+    });
+    expect(json.payments_and_khata.expenses[1]).toMatchObject({
+      type: 'refund',
+      linkedTo: 'Goa Villa Advance',
+      amount: 2000,
+      paid_by: 'Rohan',
+    });
+    expect(json.payments_and_khata.expenses[2]).toMatchObject({
+      type: 'settlement',
+      amount: 1000,
+      paid_by: 'Ananya',
+      included_participants: ['Rohan'],
+    });
+  });
 });
