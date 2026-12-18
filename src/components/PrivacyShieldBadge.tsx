@@ -42,7 +42,7 @@ export function PrivacyShieldBadge({ align = 'center' }: PrivacyShieldBadgeProps
       ref={containerRef}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className={`relative mt-3 inline-flex ${align === 'left' ? 'justify-start' : 'justify-center'}`}
+      className={`relative mt-3 inline-flex max-w-full ${align === 'left' ? 'justify-start' : 'justify-center'}`}
     >
       <button
         type="button"
@@ -51,10 +51,10 @@ export function PrivacyShieldBadge({ align = 'center' }: PrivacyShieldBadgeProps
         onClick={() => setIsPinnedOpen((prev) => !prev)}
         onFocus={() => setIsHovered(true)}
         onBlur={() => setIsHovered(false)}
-        className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#E4E2DD] bg-white px-3 py-1 text-[13px] font-medium text-[#57534E] shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors hover:border-[#15803D]/50 hover:text-[#18181B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]"
+        className="inline-flex min-h-[34px] max-w-full cursor-pointer items-center gap-1.5 rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 text-left text-[13px] font-medium text-[#57534E] shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors hover:border-[#15803D]/50 hover:text-[#18181B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]"
       >
         <Lock className="h-3.5 w-3.5 shrink-0 text-[#15803D] dark:text-[#22C55E]" aria-hidden="true" />
-        <span className="whitespace-nowrap">100% Ephemeral — Zero Chats Stored on Server</span>
+        <span className="leading-snug sm:whitespace-nowrap">100% Ephemeral — Zero Chats Stored on Server</span>
       </button>
 
       {isOpen && (

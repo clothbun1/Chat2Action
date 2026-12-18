@@ -1,5 +1,5 @@
 export const STATIC_SEO_FALLBACK_HTML = `
-<div class="min-h-screen bg-[#FAF9F6] text-[#18181B] dark:bg-[#141413] dark:text-[#F4F3EF]">
+<div class="min-h-[100dvh] bg-[#FAF9F6] text-[#18181B] dark:bg-[#141413] dark:text-[#F4F3EF]">
   <header class="mx-auto flex max-w-[780px] items-center justify-between border-b border-[#E4E2DD] px-4 py-3 dark:border-[#2E2C29]">
     <a href="/" class="text-base font-bold tracking-tight text-[#18181B] dark:text-[#F4F3EF]">Chat2Action</a>
     <nav aria-label="Primary sections" class="flex items-center gap-4 text-xs font-medium text-[#57534E] dark:text-[#A8A29E]">

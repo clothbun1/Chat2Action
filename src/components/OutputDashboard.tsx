@@ -53,6 +53,7 @@ import {
   formatTasksAsCsv,
   formatTasksAsPlainText,
   formatTasksAsTsv,
+  formatWhatsAppSafeText,
   generateIcsCalendar,
 } from '../utils/exportTools';
 import { computeKhataSplitLedger, formatInrAmount } from '../utils/khataSplit';
@@ -103,6 +104,9 @@ interface OutputDashboardProps {
 type PriorityFilter = 'All' | TaskPriority;
 
 const EMPTY_REPLIES: Record<ReplyTone, string> = {
+  polite: '',
+  direct: '',
+  witty: '',
   professional_english: '',
   selected_dialect_romanized: '',
   native_script: '',
@@ -187,6 +191,66 @@ function parseAmountInput(raw: string): number | null {
   return Math.round(num * 100) / 100;
 }
 
+function buildInitialReplies(result: ExtractionResult | null): Record<ReplyTone, string> {
+  if (!result) return EMPTY_REPLIES;
+  const isOffice = result.detected_category === 'Office / Corporate';
+  const corpDraft = result.office_data?.corporate_reply_draft?.trim() || '';
+  const vendorDraft = result.dukan_data?.vendor_reply_draft?.trim() || '';
+  const societyDraft = result.society_data?.acknowledgment_reply?.trim() || '';
+  const studentDraft = result.student_data?.group_reply_draft?.trim() || '';
+
+  const politeDraft =
+    (isOffice && corpDraft
+      ? corpDraft
+      : result.draft_replies.polite?.trim() ||
+        result.draft_replies.respectful_boss?.trim() ||
+        societyDraft ||
+        result.draft_replies.professional_english?.trim() ||
+        '');
+  const directDraft =
+    result.draft_replies.direct?.trim() ||
+    result.draft_replies.vendor_client?.trim() ||
+    vendorDraft ||
+    result.draft_replies.selected_dialect_romanized?.trim() ||
+    result.draft_replies.professional_english?.trim() ||
+    '';
+  const wittyDraft =
+    result.draft_replies.witty?.trim() ||
+    result.draft_replies.casual_bro?.trim() ||
+    result.draft_replies.selected_dialect_romanized?.trim() ||
+    studentDraft ||
+    '';
+
+  return {
+    polite: politeDraft,
+    direct: directDraft,
+    witty: wittyDraft,
+    professional_english: result.draft_replies.professional_english || politeDraft,
+    selected_dialect_romanized:
+      result.draft_replies.selected_dialect_romanized || studentDraft || directDraft,
+    native_script: result.draft_replies.native_script || '',
+    respectful_boss: politeDraft,
+    vendor_client: result.draft_replies.vendor_client || vendorDraft || directDraft,
+    casual_bro: result.draft_replies.casual_bro || wittyDraft,
+    polite_rejection: result.draft_replies.polite_rejection || '',
+    whatsapp_bullet_summary: result.draft_replies.whatsapp_bullet_summary || '',
+  };
+}
+
+function getDefaultReplyTab(
+  result: ExtractionResult | null,
+  contextHint: CommandModeHint = 'auto',
+): ReplyTone {
+  if (contextHint === 'gossip' || result?.group_vibe_stats) return 'witty';
+  if (
+    result?.detected_category === 'Vendor / Dukan Order' ||
+    result?.detected_category === 'Expense & Splits'
+  ) {
+    return 'direct';
+  }
+  return 'polite';
+}
+
 export function OutputDashboard({
   result,
   resultKey,
@@ -211,8 +275,12 @@ export function OutputDashboard({
   const [internalTab, setInternalTab] = useState<OutputTabId>('actions');
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>('All');
   const [sortByDate, setSortByDate] = useState<boolean>(true);
-  const [activeReplyTab, setActiveReplyTab] = useState<ReplyTone>('respectful_boss');
-  const [editedReplies, setEditedReplies] = useState<Record<ReplyTone, string>>(EMPTY_REPLIES);
+  const [activeReplyTab, setActiveReplyTab] = useState<ReplyTone>(() =>
+    getDefaultReplyTab(result, contextHint),
+  );
+  const [editedReplies, setEditedReplies] = useState<Record<ReplyTone, string>>(() =>
+    buildInitialReplies(result),
+  );
   const [showTranscript, setShowTranscript] = useState(false);
 
   const [copiedFullSummary, setCopiedFullSummary] = useState(false);
@@ -262,26 +330,7 @@ export function OutputDashboard({
 
   useEffect(() => {
     if (result) {
-      const isOffice = result.detected_category === 'Office / Corporate';
-      const corpDraft = result.office_data?.corporate_reply_draft?.trim() || '';
-      const vendorDraft = result.dukan_data?.vendor_reply_draft?.trim() || '';
-      const societyDraft = result.society_data?.acknowledgment_reply?.trim() || '';
-      const studentDraft = result.student_data?.group_reply_draft?.trim() || '';
-
-      setEditedReplies({
-        professional_english: result.draft_replies.professional_english || corpDraft || '',
-        selected_dialect_romanized:
-          result.draft_replies.selected_dialect_romanized || studentDraft || '',
-        native_script: result.draft_replies.native_script || '',
-        respectful_boss:
-          isOffice && corpDraft
-            ? corpDraft
-            : result.draft_replies.respectful_boss || societyDraft || '',
-        vendor_client: result.draft_replies.vendor_client || vendorDraft || '',
-        casual_bro: result.draft_replies.casual_bro || '',
-        polite_rejection: result.draft_replies.polite_rejection || '',
-        whatsapp_bullet_summary: result.draft_replies.whatsapp_bullet_summary || '',
-      });
+      setEditedReplies(buildInitialReplies(result));
       setPriorityFilter('All');
       setSortByDate(true);
       setShowTranscript(false);
@@ -304,14 +353,7 @@ export function OutputDashboard({
       setQuickExpAmount('');
       setQuickExpPaidBy('');
       setQuickExpError(null);
-
-      if (result.detected_category === 'Vendor / Dukan Order') {
-        setActiveReplyTab('vendor_client');
-      } else if (result.detected_category === 'Expense & Splits') {
-        setActiveReplyTab('selected_dialect_romanized');
-      } else {
-        setActiveReplyTab('respectful_boss');
-      }
+      setActiveReplyTab(getDefaultReplyTab(result, contextHint));
     }
     // Reset workspace filters/tabs only when a genuinely new extraction or history entry loads
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -350,10 +392,6 @@ export function OutputDashboard({
   const peopleToLoop = result.office_data?.people_to_loop ?? [];
 
   const hasNativeScript = editedReplies.native_script.trim().length > 0;
-  const romanizedLabel =
-    result.detected_language === 'Hinglish' || result.detected_language === 'English'
-      ? 'Hinglish'
-      : result.detected_language;
 
   const replyTabs: Array<{
     key: ReplyTone;
@@ -361,29 +399,19 @@ export function OutputDashboard({
     hint: string;
   }> = [
     {
-      key: 'respectful_boss',
-      label: 'Formal',
-      hint: 'Courteous Indian corporate response with clear timelines.',
+      key: 'polite',
+      label: 'Polite',
+      hint: 'Respectful, warm reply for relatives, RWA/societies, managers, or elders.',
     },
     {
-      key: 'selected_dialect_romanized',
-      label: romanizedLabel,
-      hint: 'Warm, natural everyday WhatsApp phrasing.',
+      key: 'direct',
+      label: 'Direct',
+      hint: 'Crisp, clear, no-fluff reply stating the decision, time, or next step plainly.',
     },
     {
-      key: 'vendor_client',
-      label: 'Vendor',
-      hint: 'Crisp confirmation covering items, ₹ amounts, and delivery deadlines.',
-    },
-    {
-      key: 'polite_rejection',
-      label: 'Decline',
-      hint: 'Culturally soft pushback without sounding blunt.',
-    },
-    {
-      key: 'whatsapp_bullet_summary',
-      label: 'Summary',
-      hint: 'Ready-to-paste *bold* recap bullets for groups.',
+      key: 'witty',
+      label: 'Witty',
+      hint: 'Playful, relatable reply with light humor for college, friends, or trip groups.',
     },
     ...(hasNativeScript
       ? [
@@ -398,7 +426,9 @@ export function OutputDashboard({
 
   const activeReplyMeta = replyTabs.find((t) => t.key === activeReplyTab) ?? replyTabs[0];
   const activeReplyText = editedReplies[activeReplyMeta.key] || '';
-  const whatsappReplyUrl = `https://wa.me/?text=${encodeURIComponent(activeReplyText)}`;
+  const whatsappReplyUrl = `https://wa.me/?text=${encodeURIComponent(
+    formatWhatsAppSafeText(activeReplyText),
+  )}`;
   const whatsappChecklistUrl = `https://wa.me/?text=${encodeURIComponent(
     formatChecklistForWhatsApp(result),
   )}`;
@@ -888,11 +918,11 @@ export function OutputDashboard({
 
       {/* SEGMENTED OUTPUT NAVIGATION TABS */}
       <nav aria-label="Extracted output sections" className="no-print space-y-2.5">
-        <div className="flex w-full flex-wrap items-center justify-between gap-1.5 rounded-[10px] border border-[#E8E5DF] bg-[#FFFFFF] p-1 shadow-[0_1px_3px_rgba(0,0,0,0.03)] dark:border-[#2E2C29] dark:bg-[#1E1D1B]">
+        <div className="flex w-full flex-nowrap items-center justify-between gap-2 rounded-[10px] border border-[#E8E5DF] bg-[#FFFFFF] p-1 shadow-[0_1px_3px_rgba(0,0,0,0.03)] dark:border-[#2E2C29] dark:bg-[#1E1D1B]">
           <div
             role="tablist"
             aria-label="Output workspace tabs"
-            className="flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar"
+            className="flex min-w-0 flex-1 flex-nowrap items-center gap-2 overflow-x-auto whitespace-nowrap pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {(
               [
@@ -929,7 +959,7 @@ export function OutputDashboard({
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => selectTab(tab.id)}
-                  className={`min-h-[40px] flex-1 shrink-0 cursor-pointer rounded-[8px] border px-3.5 py-2 text-sm whitespace-nowrap tabular-nums transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] ${
+                  className={`min-h-[38px] flex-1 shrink-0 cursor-pointer rounded-[8px] border px-3.5 py-1.5 text-sm whitespace-nowrap tabular-nums transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] ${
                     isActive
                       ? 'border-[#15803D]/25 bg-[#ECFDF3] font-semibold text-[#15803D] dark:border-[#22C55E]/30 dark:bg-[#14532D]/40 dark:text-[#22C55E]'
                       : 'border-transparent text-[#57534E] font-medium hover:bg-[#FAF9F6] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:bg-[#141413] dark:hover:text-[#F4F3EF]'
@@ -949,7 +979,7 @@ export function OutputDashboard({
                 setIsQuickExpenseOpen((prev) => !prev);
               }}
               aria-expanded={isQuickExpenseOpen}
-              className="inline-flex min-h-[36px] shrink-0 cursor-pointer items-center gap-1 rounded-[7px] px-3 py-1.5 text-[13px] font-medium text-[#57534E] whitespace-nowrap transition-colors duration-150 hover:bg-[#FAF9F6] hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#A8A29E] dark:hover:bg-[#141413] dark:hover:text-[#22C55E]"
+              className="inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1 rounded-[7px] px-3.5 py-1.5 text-[13px] font-medium text-[#57534E] whitespace-nowrap transition-colors duration-150 hover:bg-[#FAF9F6] hover:text-[#15803D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:text-[#A8A29E] dark:hover:bg-[#141413] dark:hover:text-[#22C55E]"
             >
               <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>Add Expense</span>
@@ -1021,7 +1051,7 @@ export function OutputDashboard({
                     if (quickExpError) setQuickExpError(null);
                   }}
                   placeholder="e.g., Cab to station"
-                  className="min-h-[38px] w-full rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1.5 text-[15px] text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                  className="min-h-[38px] w-full rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1.5 text-[16px] text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:bg-white focus:outline-none md:text-[15px] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                 />
               </div>
 
@@ -1044,7 +1074,7 @@ export function OutputDashboard({
                     if (quickExpError) setQuickExpError(null);
                   }}
                   placeholder="600"
-                  className="min-h-[38px] w-full rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1.5 font-mono text-[15px] text-[#18181B] placeholder:font-sans placeholder:text-[#A8A29E] focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                  className="min-h-[38px] w-full rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1.5 font-mono text-[16px] text-[#18181B] placeholder:font-sans placeholder:text-[#A8A29E] focus:border-[#15803D] focus:bg-white focus:outline-none md:text-[15px] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                 />
               </div>
 
@@ -1062,7 +1092,7 @@ export function OutputDashboard({
                   value={quickExpPaidBy}
                   onChange={(e) => setQuickExpPaidBy(e.target.value)}
                   placeholder="e.g., Rahul"
-                  className="min-h-[38px] w-full rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1.5 text-[15px] text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                  className="min-h-[38px] w-full rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1.5 text-[16px] text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:bg-white focus:outline-none md:text-[15px] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                 />
               </div>
             </div>
@@ -1284,7 +1314,7 @@ export function OutputDashboard({
                     }
                   }}
                   placeholder="Task description (required)..."
-                  className="min-h-[40px] w-full rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-[15px] text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none focus:ring-2 focus:ring-[#15803D]/15 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:placeholder:text-[#71717A]"
+                  className="min-h-[40px] w-full rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-[16px] text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none focus:ring-2 focus:ring-[#15803D]/15 md:text-[15px] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:placeholder:text-[#71717A]"
                 />
               </div>
 
@@ -1307,7 +1337,7 @@ export function OutputDashboard({
                     }
                   }}
                   placeholder="Assignee (Self)"
-                  className="min-h-[40px] w-full rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-[15px] text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                  className="min-h-[40px] w-full rounded-lg border border-[#E5E2DC] bg-white px-3 py-1.5 text-[16px] text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none md:text-[15px] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                 />
               </div>
 
@@ -1335,7 +1365,7 @@ export function OutputDashboard({
                       }
                     }}
                     placeholder="₹ Amount"
-                    className="min-h-[40px] w-full rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 font-mono text-[15px] text-[#18181B] placeholder:font-sans placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                    className="min-h-[40px] w-full rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 font-mono text-[16px] text-[#18181B] placeholder:font-sans placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none md:text-[15px] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                   />
                 </div>
 
@@ -1358,7 +1388,7 @@ export function OutputDashboard({
                       }
                     }}
                     placeholder="Deadline"
-                    className="min-h-[40px] w-full rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 text-[15px] text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                    className="min-h-[40px] w-full rounded-lg border border-[#E5E2DC] bg-white px-2.5 py-1.5 text-[16px] text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none md:text-[15px] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                   />
                 </div>
 
@@ -1370,7 +1400,7 @@ export function OutputDashboard({
                     id="add-task-priority"
                     value={addPriority}
                     onChange={(e) => setAddPriority(e.target.value as TaskPriority)}
-                    className="min-h-[40px] w-full cursor-pointer rounded-lg border border-[#E5E2DC] bg-white px-2 py-1.5 text-sm font-medium text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                    className="min-h-[40px] w-full cursor-pointer rounded-lg border border-[#E5E2DC] bg-white px-2 py-1.5 text-[16px] font-medium text-[#18181B] focus:border-[#15803D] focus:outline-none md:text-sm dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                   >
                     <option value="High">High</option>
                     <option value="Medium">Medium</option>
@@ -1481,7 +1511,7 @@ export function OutputDashboard({
                               }
                             }}
                             placeholder="Task description"
-                            className="min-h-[40px] w-full rounded-lg border border-[#15803D]/60 bg-white px-3 py-1.5 text-[15px] font-medium text-[#18181B] focus:border-[#15803D] focus:outline-none focus:ring-2 focus:ring-[#15803D]/15 dark:border-[#22C55E]/50 dark:bg-[#141413] dark:text-[#F4F3EF]"
+                            className="min-h-[40px] w-full rounded-lg border border-[#15803D]/60 bg-white px-3 py-1.5 text-[16px] font-medium text-[#18181B] focus:border-[#15803D] focus:outline-none focus:ring-2 focus:ring-[#15803D]/15 md:text-[15px] dark:border-[#22C55E]/50 dark:bg-[#141413] dark:text-[#F4F3EF]"
                           />
                         </div>
 
@@ -1504,7 +1534,7 @@ export function OutputDashboard({
                               }
                             }}
                             placeholder="Assignee (e.g. Amit)"
-                            className="min-h-[40px] w-full rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-3 py-1.5 text-[15px] text-[#18181B] focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                            className="min-h-[40px] w-full rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-3 py-1.5 text-[16px] text-[#18181B] focus:border-[#15803D] focus:bg-white focus:outline-none md:text-[15px] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                           />
                         </div>
 
@@ -1531,13 +1561,13 @@ export function OutputDashboard({
                               }
                             }}
                             placeholder="₹ Amount (optional)"
-                            className="min-h-[40px] w-full rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-3 py-1.5 font-mono text-[15px] text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                            className="min-h-[40px] w-full rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-3 py-1.5 font-mono text-[16px] text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:bg-white focus:outline-none md:text-[15px] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                           />
                         </div>
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                           <label htmlFor={`edit-deadline-${task.id}`} className="sr-only">
                             Deadline
                           </label>
@@ -1556,7 +1586,7 @@ export function OutputDashboard({
                               }
                             }}
                             placeholder="Deadline (e.g. 12/12/2026)"
-                            className="min-h-[38px] w-48 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-2.5 py-1 font-mono text-[15px] text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                            className="min-h-[38px] w-full flex-1 rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-2.5 py-1 font-mono text-[16px] text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:bg-white focus:outline-none sm:w-48 sm:flex-none md:text-[15px] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                           />
 
                           <label htmlFor={`edit-priority-${task.id}`} className="sr-only">
@@ -1566,7 +1596,7 @@ export function OutputDashboard({
                             id={`edit-priority-${task.id}`}
                             value={editPriority}
                             onChange={(e) => setEditPriority(e.target.value as TaskPriority)}
-                            className="min-h-[38px] cursor-pointer rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-2.5 py-1 text-sm font-medium text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                            className="min-h-[38px] cursor-pointer rounded-lg border border-[#E5E2DC] bg-[#FAF9F6] px-2.5 py-1 text-[16px] font-medium text-[#18181B] focus:border-[#15803D] focus:outline-none md:text-sm dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                           >
                             <option value="High">High</option>
                             <option value="Medium">Medium</option>
@@ -1753,34 +1783,39 @@ export function OutputDashboard({
             </span>
           </div>
 
-          {/* Single-Line Horizontally Scrollable Tone Tabs */}
-          <div
-            role="tablist"
-            aria-label="Reply tone style"
-            className="mt-4 flex w-full flex-nowrap items-center gap-1 overflow-x-auto no-scrollbar rounded-[8px] border border-[#E8E5DF] bg-[#FAF9F6] p-1 dark:border-[#2E2C29] dark:bg-[#141413]"
-          >
-            {replyTabs.map((tab) => {
-              const active = activeReplyMeta.key === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => {
-                    setActiveReplyTab(tab.key);
-                    setCopiedReply(false);
-                  }}
-                  className={`min-h-[36px] shrink-0 cursor-pointer rounded-[6px] px-3.5 py-1.5 text-sm whitespace-nowrap transition-colors duration-150 ${
-                    active
-                      ? 'bg-[#ECFDF3] font-semibold text-[#15803D] shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:bg-[#1E1D1B] dark:text-[#22C55E]'
-                      : 'font-medium text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
+          {/* 3-Way Reply Tone Switcher directly above the editable WhatsApp speech bubble */}
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <span className="font-mono text-[12px] font-semibold uppercase tracking-wider text-[#57534E] dark:text-[#A8A29E]">
+              Reply Tone
+            </span>
+            <div
+              role="tablist"
+              aria-label="Reply Tone"
+              className="flex w-full flex-nowrap items-center gap-2 overflow-x-auto whitespace-nowrap rounded-[8px] border border-[#E8E5DF] bg-[#FAF9F6] p-1 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] sm:w-auto [&::-webkit-scrollbar]:hidden dark:border-[#2E2C29] dark:bg-[#141413]"
+            >
+              {replyTabs.map((tab) => {
+                const active = activeReplyMeta.key === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      setActiveReplyTab(tab.key);
+                      setCopiedReply(false);
+                    }}
+                    className={`min-h-[38px] flex-1 shrink-0 cursor-pointer rounded-[6px] px-3.5 py-1.5 text-sm whitespace-nowrap transition-colors duration-150 sm:flex-none ${
+                      active
+                        ? 'bg-[#ECFDF3] font-semibold text-[#15803D] shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:bg-[#1E1D1B] dark:text-[#22C55E]'
+                        : 'font-medium text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* Editable WhatsApp Speech Bubble */}

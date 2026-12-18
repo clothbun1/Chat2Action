@@ -19,7 +19,7 @@ export function PWAInstallButton() {
         className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[#15803D]/35 bg-white px-2.5 py-1 text-xs font-semibold text-[#15803D] whitespace-nowrap shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#22C55E]"
       >
         <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        <span>Install App</span>
+        <span className="hidden sm:inline">Install App</span>
       </button>
     );
   }

@@ -62,6 +62,9 @@ export interface KeyDateEvent {
 }
 
 export interface DraftReplies {
+  polite?: string;
+  direct?: string;
+  witty?: string;
   professional_english: string;
   selected_dialect_romanized: string;
   native_script: string;

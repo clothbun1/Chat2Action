@@ -659,4 +659,28 @@ describe('shareUpiQrToWhatsApp', () => {
     expect(downloadFallback).toHaveBeenCalledWith(pngBlob, 'upi-khata-qr.png');
     expect(copyCaption).toHaveBeenCalledWith('Scan to pay ₹1,200 via UPI (rahul@okicici)');
   });
+
+  it('falls back cleanly when navigator.canShare throws inside a restrictive mobile WebView', async () => {
+    vi.stubGlobal('navigator', {
+      canShare: vi.fn(() => {
+        throw new TypeError('File sharing unsupported in WebView');
+      }),
+      share: vi.fn(),
+    });
+
+    const pngBlob = new Blob(['png-bytes'], { type: 'image/png' });
+    const downloadFallback = vi.fn();
+    const copyCaption = vi.fn().mockResolvedValue(true);
+
+    const outcome = await shareUpiQrToWhatsApp({
+      pngBlob,
+      captionText: 'Scan to pay ₹1,200 via UPI (rahul@okicici)',
+      onDownloadFallback: downloadFallback,
+      onCopyCaption: copyCaption,
+    });
+
+    expect(outcome).toBe('fallback_saved');
+    expect(downloadFallback).toHaveBeenCalledWith(pngBlob, 'upi-khata-qr.png');
+    expect(copyCaption).toHaveBeenCalledWith('Scan to pay ₹1,200 via UPI (rahul@okicici)');
+  });
 });

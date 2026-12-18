@@ -223,7 +223,7 @@ export function DukanOrderView({ data }: { data: DukanModeOutput }) {
           rows={4}
           value={invoiceDraft}
           onChange={(e) => setInvoiceDraft(e.target.value)}
-          className="w-full resize-y rounded-[12px] rounded-tl-[2px] border border-[#D3E5D7] bg-[#ECFDF3]/60 p-3.5 font-mono text-[15px] leading-[1.6] text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#22C55E]/30 dark:bg-[#14532D]/25 dark:text-[#F4F3EF]"
+          className="w-full resize-y rounded-[12px] rounded-tl-[2px] border border-[#D3E5D7] bg-[#ECFDF3]/60 p-3.5 font-mono text-[16px] leading-[1.6] text-[#18181B] focus:border-[#15803D] focus:outline-none md:text-[15px] dark:border-[#22C55E]/30 dark:bg-[#14532D]/25 dark:text-[#F4F3EF]"
         />
         <ReplyActionBar text={invoiceDraft} whatsappLabel="Open in WhatsApp" />
       </div>

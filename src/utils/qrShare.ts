@@ -94,11 +94,18 @@ export async function shareUpiQrToWhatsApp(params: {
   const title = params.title || 'UPI Khata Settlement';
   const qrFile = new File([params.pngBlob], fileName, { type: 'image/png' });
 
-  const canShareFiles =
+  let canShareFiles = false;
+  if (
     typeof navigator !== 'undefined' &&
     typeof navigator.canShare === 'function' &&
-    typeof navigator.share === 'function' &&
-    navigator.canShare({ files: [qrFile] });
+    typeof navigator.share === 'function'
+  ) {
+    try {
+      canShareFiles = navigator.canShare({ files: [qrFile] });
+    } catch {
+      canShareFiles = false;
+    }
+  }
 
   if (canShareFiles) {
     try {

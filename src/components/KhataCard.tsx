@@ -9,8 +9,11 @@ import {
   Copy,
   Download,
   IndianRupee,
+  Loader2,
   Plus,
   QrCode,
+  Receipt,
+  Share2,
   Smartphone,
   Trash2,
   UserPlus,
@@ -22,6 +25,12 @@ import type {
   PaymentsAndKhata,
 } from '../types';
 import { AccessibleDialog } from './AccessibleDialog';
+import { HisabReceiptSurface } from './HisabReceiptSurface';
+import {
+  canShareCardImageFiles,
+  downloadCardElementAsPng,
+  shareCardElementAsPng,
+} from '../utils/exportCardImage';
 import { copyToClipboard } from '../utils/exportTools';
 import {
   renderQrSvgToPngBlob,
@@ -126,8 +135,17 @@ export function KhataCard({
   const [qrModal, setQrModal] = useState<UpiQrModalState | null>(null);
   const [generalShareNotice, setGeneralShareNotice] = useState<string | null>(null);
   const [modalShareNotice, setModalShareNotice] = useState<string | null>(null);
+  const [receiptExportState, setReceiptExportState] = useState<'idle' | 'downloading' | 'sharing'>('idle');
+  const [savedReceiptPng, setSavedReceiptPng] = useState(false);
+  const [showReceiptPreview, setShowReceiptPreview] = useState(false);
+  const [canNativeShareImage, setCanNativeShareImage] = useState(false);
   const generalQrWrapperRef = useRef<HTMLDivElement | null>(null);
   const modalQrWrapperRef = useRef<HTMLDivElement | null>(null);
+  const hisabReceiptExportRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setCanNativeShareImage(canShareCardImageFiles());
+  }, []);
 
   // "+ Add Person" inline form state (inside itemized breakdown)
   const [isAddPersonOpen, setIsAddPersonOpen] = useState(false);
@@ -315,6 +333,47 @@ export function KhataCard({
       setModalShareNotice(msg);
       onShowToast?.(msg);
       setTimeout(() => setModalShareNotice((prev) => (prev === msg ? null : prev)), 3500);
+    }
+  };
+
+  const handleDownloadHisabReceiptPng = async () => {
+    if (receiptExportState !== 'idle' || !hisabReceiptExportRef.current) return;
+    setReceiptExportState('downloading');
+    try {
+      await downloadCardElementAsPng(
+        hisabReceiptExportRef.current,
+        'chat2action-hisab-receipt.png',
+        { backgroundColor: '#FAF9F6', width: 380 },
+      );
+      setSavedReceiptPng(true);
+      onShowToast?.('Hisab Receipt PNG downloaded!');
+      window.setTimeout(() => setSavedReceiptPng(false), 2400);
+    } catch {
+      onShowToast?.('Unable to export Hisab Receipt PNG. Please try again.');
+    } finally {
+      setReceiptExportState('idle');
+    }
+  };
+
+  const handleShareHisabReceiptPng = async () => {
+    if (receiptExportState !== 'idle' || !hisabReceiptExportRef.current) return;
+    setReceiptExportState('sharing');
+    try {
+      const outcome = await shareCardElementAsPng(
+        hisabReceiptExportRef.current,
+        'chat2action-hisab-receipt.png',
+        'Chat2Action Summary',
+        { backgroundColor: '#FAF9F6', width: 380 },
+      );
+      if (outcome === 'shared') {
+        onShowToast?.('Hisab Receipt shared!');
+      } else if (outcome === 'fallback_downloaded') {
+        onShowToast?.('Hisab Receipt PNG downloaded — share directly on WhatsApp!');
+      }
+    } catch {
+      onShowToast?.('Unable to share Hisab Receipt image. Please try again.');
+    } finally {
+      setReceiptExportState('idle');
     }
   };
 
@@ -653,7 +712,7 @@ export function KhataCard({
               if (expenseFormError) setExpenseFormError(null);
             }}
             placeholder="e.g., Cab to station"
-            className="min-h-[40px] w-full rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 text-[15px] text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
+            className="min-h-[40px] w-full rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 text-[16px] text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none md:text-[15px] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
           />
         </div>
 
@@ -676,7 +735,7 @@ export function KhataCard({
               if (expenseFormError) setExpenseFormError(null);
             }}
             placeholder="600"
-            className="min-h-[40px] w-full rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 font-mono text-[15px] text-[#18181B] placeholder:font-sans placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
+            className="min-h-[40px] w-full rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 font-mono text-[16px] text-[#18181B] placeholder:font-sans placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none md:text-[15px] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
           />
         </div>
 
@@ -695,7 +754,7 @@ export function KhataCard({
             value={newExpPaidBy}
             onChange={(e) => setNewExpPaidBy(e.target.value)}
             placeholder={ledger.participantsAll[0] || 'e.g., Rahul'}
-            className="min-h-[40px] w-full rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 text-[15px] text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
+            className="min-h-[40px] w-full rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 text-[16px] text-[#18181B] placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none md:text-[15px] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
           />
           {ledger.participantsAll.length > 0 && (
             <datalist id="khata-participants-list">
@@ -800,29 +859,29 @@ export function KhataCard({
 
             {/* TIER 1: Top Hero Strip (Final Answer First) */}
             <div className="grid grid-cols-3 divide-x divide-[#ECEAE4] bg-[#FAF9F6] dark:divide-[#2E2C29] dark:bg-[#141413]">
-              <div className="px-4 py-3.5 sm:px-5">
+              <div className="px-3 py-3 sm:px-5 sm:py-3.5">
                 <span className="block font-mono text-xs font-medium uppercase tracking-wider text-[#78716C] dark:text-[#A8A29E]">
                   Total Spent
                 </span>
-                <span className="mt-1 block font-mono text-lg font-bold text-[#15803D] tabular-nums sm:text-xl dark:text-[#22C55E]">
+                <span className="mt-1 block font-mono text-base font-bold text-[#15803D] tabular-nums sm:text-xl dark:text-[#22C55E]">
                   {formatInrAmount(ledger.totalGroupSpendInr)}
                 </span>
               </div>
 
-              <div className="px-4 py-3.5 sm:px-5">
+              <div className="px-3 py-3 sm:px-5 sm:py-3.5">
                 <span className="block font-mono text-xs font-medium uppercase tracking-wider text-[#78716C] dark:text-[#A8A29E]">
                   People
                 </span>
-                <span className="mt-1 block font-mono text-lg font-bold text-[#18181B] tabular-nums sm:text-xl dark:text-[#F4F3EF]">
+                <span className="mt-1 block font-mono text-base font-bold text-[#18181B] tabular-nums sm:text-xl dark:text-[#F4F3EF]">
                   {peopleCount}
                 </span>
               </div>
 
-              <div className="px-4 py-3.5 sm:px-5">
+              <div className="px-3 py-3 sm:px-5 sm:py-3.5">
                 <span className="block font-mono text-xs font-medium uppercase tracking-wider text-[#78716C] dark:text-[#A8A29E]">
                   Transfers Needed
                 </span>
-                <span className="mt-1 block font-mono text-lg font-bold text-[#18181B] tabular-nums sm:text-xl dark:text-[#F4F3EF]">
+                <span className="mt-1 block font-mono text-base font-bold text-[#18181B] tabular-nums sm:text-xl dark:text-[#F4F3EF]">
                   {transferCount} {transferCount === 1 ? 'UPI payment' : 'UPI payments'}
                 </span>
                 {showsSimplificationGain && (
@@ -983,7 +1042,7 @@ export function KhataCard({
                         }
                       }}
                       placeholder="e.g. yourname@okicici (optional)"
-                      className="min-h-[40px] min-w-[200px] flex-1 rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1.5 font-mono text-[15px] text-[#18181B] placeholder:font-sans placeholder:text-[#A8A29E] focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                      className="min-h-[40px] min-w-0 w-full flex-1 rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] px-3 py-1.5 font-mono text-[16px] text-[#18181B] placeholder:font-sans placeholder:text-[#A8A29E] focus:border-[#15803D] focus:bg-white focus:outline-none sm:w-auto sm:min-w-[200px] md:text-[15px] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                     />
                     {hasValidSavedUpi && (
                       <button
@@ -1060,7 +1119,7 @@ export function KhataCard({
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div data-no-export="true" className="flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
                     onClick={() =>
@@ -1094,6 +1153,85 @@ export function KhataCard({
                     <WhatsAppIcon className="h-4 w-4 shrink-0" />
                     <span>Share on WhatsApp</span>
                   </a>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleDownloadHisabReceiptPng()}
+                    disabled={receiptExportState !== 'idle'}
+                    className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#18181B] bg-[#18181B] px-4 py-2 text-sm font-semibold text-white whitespace-nowrap shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-colors hover:bg-[#27272A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#18181B] disabled:opacity-60 dark:border-[#F4F3EF] dark:bg-[#F4F3EF] dark:text-[#18181B] dark:hover:bg-[#E4E2DD]"
+                  >
+                    {receiptExportState === 'downloading' ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
+                        <span>Rendering PNG...</span>
+                      </>
+                    ) : savedReceiptPng ? (
+                      <>
+                        <Check className="h-4 w-4 shrink-0 text-[#22C55E] dark:text-[#15803D]" aria-hidden="true" />
+                        <span>Saved Receipt!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>Download Hisab Receipt (PNG)</span>
+                      </>
+                    )}
+                  </button>
+
+                  {canNativeShareImage && (
+                    <button
+                      type="button"
+                      onClick={() => void handleShareHisabReceiptPng()}
+                      disabled={receiptExportState !== 'idle'}
+                      className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-2 rounded-[8px] border border-[#15803D]/30 bg-[#ECFDF3] px-4 py-2 text-sm font-semibold text-[#15803D] whitespace-nowrap transition-colors hover:bg-[#DCFCE7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:opacity-60 dark:border-[#22C55E]/40 dark:bg-[#14532D]/40 dark:text-[#22C55E]"
+                    >
+                      {receiptExportState === 'sharing' ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin shrink-0" aria-hidden="true" />
+                          <span>Rendering PNG...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          <span>Share Image</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setShowReceiptPreview((prev) => !prev)}
+                    aria-expanded={showReceiptPreview}
+                    className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-[#E8E5DF] bg-[#FAF9F6] px-3.5 py-2 text-sm font-semibold text-[#57534E] whitespace-nowrap transition-colors hover:text-[#18181B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]"
+                  >
+                    <Receipt className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>{showReceiptPreview ? 'Hide Receipt' : 'Preview Receipt'}</span>
+                  </button>
+                </div>
+
+                {showReceiptPreview && (
+                  <div className="animate-panel-enter rounded-[10px] border border-[#E8E5DF] bg-[#FAF9F6] p-4 dark:border-[#2E2C29] dark:bg-[#141413]">
+                    <HisabReceiptSurface ledger={ledger} upiId={trimmedSavedUpi} />
+                  </div>
+                )}
+
+                {/* Dedicated Fixed-380px Offscreen Capture Surface for Deterministic Dark-Mode-Safe PNG Export */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none fixed top-0 -left-[9999px] opacity-100"
+                >
+                  <div
+                    ref={hisabReceiptExportRef}
+                    data-testid="hisab-receipt-export-surface"
+                    className="w-[380px]"
+                  >
+                    <HisabReceiptSurface
+                      ledger={ledger}
+                      upiId={trimmedSavedUpi}
+                      fixedExportWidth
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -1250,7 +1388,7 @@ export function KhataCard({
                         }}
                         placeholder="Person name (e.g. Rohan)"
                         aria-label="Person name"
-                        className="min-h-[38px] flex-1 rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 text-[15px] text-[#18181B] focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
+                        className="min-h-[38px] flex-1 rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 text-[16px] text-[#18181B] focus:border-[#15803D] focus:outline-none md:text-[15px] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
                       />
                       <input
                         type="text"
@@ -1262,7 +1400,7 @@ export function KhataCard({
                         }}
                         placeholder="Optional UPI ID"
                         aria-label="Optional UPI ID"
-                        className="min-h-[38px] flex-1 rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 font-mono text-[15px] text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:outline-none dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
+                        className="min-h-[38px] flex-1 rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 font-mono text-[16px] text-[#18181B] placeholder:font-sans focus:border-[#15803D] focus:outline-none md:text-[15px] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]"
                       />
                       <div className="flex items-center gap-1.5">
                         <button
@@ -1409,7 +1547,7 @@ export function KhataCard({
                                   onBlur={() => handleExpenseAmountBlur(item.id)}
                                   onChange={(e) => handleExpenseAmountChange(item.id, e.target.value)}
                                   aria-label={`Edit amount in INR for ${item.description}`}
-                                  className="w-20 bg-transparent text-right font-mono text-[15px] font-bold text-[#18181B] tabular-nums focus:outline-none dark:text-[#F4F3EF]"
+                                  className="w-20 bg-transparent text-right font-mono text-[16px] font-bold text-[#18181B] tabular-nums focus:outline-none md:text-[15px] dark:text-[#F4F3EF]"
                                 />
                               </label>
 
@@ -1488,7 +1626,7 @@ export function KhataCard({
                                           handleCustomShareChange(item, person, e.target.value)
                                         }
                                         aria-label={`Exact rupee share for ${person} on ${item.description}`}
-                                        className="w-20 rounded-md border border-[#E5E2DC] bg-[#FAF9F6] px-2 py-1 text-right font-mono text-sm font-semibold text-[#18181B] tabular-nums focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                                        className="w-22 rounded-md border border-[#E5E2DC] bg-[#FAF9F6] px-2 py-1 text-right font-mono text-[16px] font-semibold text-[#18181B] tabular-nums focus:border-[#15803D] focus:bg-white focus:outline-none md:text-[15px] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                                       />
                                     </div>
                                   </label>
@@ -1531,7 +1669,7 @@ export function KhataCard({
                                             handleCustomShareChange(item, person, e.target.value)
                                           }
                                           aria-label={`Percentage share for ${person} on ${item.description}`}
-                                          className="w-16 rounded-md border border-[#E5E2DC] bg-[#FAF9F6] px-2 py-1 text-right font-mono text-sm font-semibold text-[#18181B] tabular-nums focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                                          className="w-18 rounded-md border border-[#E5E2DC] bg-[#FAF9F6] px-2 py-1 text-right font-mono text-[16px] font-semibold text-[#18181B] tabular-nums focus:border-[#15803D] focus:bg-white focus:outline-none md:text-[15px] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                                         />
                                         <span className="text-[13px] text-[#57534E] dark:text-[#A8A29E]">%</span>
                                       </div>
@@ -1570,7 +1708,7 @@ export function KhataCard({
                                           handleCustomShareChange(item, person, e.target.value)
                                         }
                                         aria-label={`Units multiplier for ${person} on ${item.description}`}
-                                        className="w-16 rounded-md border border-[#E5E2DC] bg-[#FAF9F6] px-2 py-1 text-right font-mono text-sm font-semibold text-[#18181B] tabular-nums focus:border-[#15803D] focus:bg-white focus:outline-none dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
+                                        className="w-18 rounded-md border border-[#E5E2DC] bg-[#FAF9F6] px-2 py-1 text-right font-mono text-[16px] font-semibold text-[#18181B] tabular-nums focus:border-[#15803D] focus:bg-white focus:outline-none md:text-[15px] dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF]"
                                       />
                                       <span className="text-xs font-medium text-[#57534E] dark:text-[#A8A29E]">x</span>
                                     </div>

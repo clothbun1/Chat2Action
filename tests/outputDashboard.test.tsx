@@ -396,4 +396,164 @@ describe('OutputDashboard presentation & deduplication', () => {
     expect(html).toContain('−₹700 (Owes)');
     expect(html).toContain('−₹2,000 (Owes)');
   });
+
+  it('renders voice-note extraction with collapsed transcript toggle, tasks with owners/deadlines, and ready-to-send replies', () => {
+    const voiceResult: ExtractionResult = {
+      ...BANGALORE_ESCALATION_RESULT,
+      transcript: 'VOICE_TRANSCRIPT_SECRET_LINE_FOR_COLLAPSED_CHECK',
+    };
+
+    const actionsHtml = renderToStaticMarkup(
+      <OutputDashboard
+        result={voiceResult}
+        resultKey={2}
+        isLoading={false}
+        onToggleTask={noop}
+        onEditTask={noop}
+        onAddTask={noop}
+        onDeleteTask={noop}
+        onToggleTransactionSettled={noop}
+        activeTab="actions"
+        hasUploadedMedia={true}
+      />,
+    );
+
+    expect(actionsHtml).toContain('View transcript / OCR text');
+    expect(actionsHtml).toContain('aria-expanded="false"');
+    expect(actionsHtml).not.toContain('VOICE_TRANSCRIPT_SECRET_LINE_FOR_COLLAPSED_CHECK');
+    expect(actionsHtml).toContain('Sneha');
+    expect(actionsHtml).toContain('Today 7:00 PM');
+    expect(actionsHtml).toContain('Add Expense');
+    expect(actionsHtml).not.toContain('Sample Split');
+
+    const repliesHtml = renderToStaticMarkup(
+      <OutputDashboard
+        result={voiceResult}
+        resultKey={2}
+        isLoading={false}
+        onToggleTask={noop}
+        onEditTask={noop}
+        onAddTask={noop}
+        onDeleteTask={noop}
+        onToggleTransactionSettled={noop}
+        activeTab="replies"
+        hasUploadedMedia={true}
+      />,
+    );
+
+    expect(repliesHtml).toContain('Ready-to-Send Replies');
+    expect(repliesHtml).toContain('Hi Karthik, noted on the 10:30 AM client demo.');
+    expect(repliesHtml).toContain('Open in WhatsApp');
+  });
+
+  it('enforces warm light mode, min-h-[100dvh], zero duplicates, single-line scrollable tabs, 16px inputs, and wa.me sharing', () => {
+    const appHtml = renderToStaticMarkup(<App />);
+    expect(appHtml).toContain('bg-[#FAF9F6]');
+    expect(appHtml).toContain('text-[#18181B]');
+    expect(appHtml).toContain('min-h-[100dvh]');
+    expect(appHtml).not.toContain('min-h-screen');
+    expect(appHtml.match(/Paste screenshot \(Ctrl\+V \/ ⌘V\)/g) ?? []).toHaveLength(1);
+    expect(appHtml).not.toContain('+ +');
+    expect(appHtml).toContain('text-[16px]');
+
+    const dashboardHtml = renderToStaticMarkup(
+      <OutputDashboard
+        result={BANGALORE_ESCALATION_RESULT}
+        resultKey={3}
+        isLoading={false}
+        onToggleTask={noop}
+        onEditTask={noop}
+        onAddTask={noop}
+        onDeleteTask={noop}
+        onToggleTransactionSettled={noop}
+        onSwitchOutputLanguageAndReextract={noop}
+        activeTab="replies"
+        hasUploadedMedia={false}
+      />,
+    );
+
+    expect(dashboardHtml.match(/Output Language:/g) ?? []).toHaveLength(1);
+    expect(dashboardHtml).toContain('flex-nowrap');
+    expect(dashboardHtml).toContain('overflow-x-auto');
+    expect(dashboardHtml).toContain('whitespace-nowrap');
+    expect(dashboardHtml).toContain('min-h-[38px]');
+    expect(dashboardHtml).toContain('https://wa.me/?text=');
+    expect(dashboardHtml).toContain('text-[16px]');
+  });
+
+  it('renders 3-way Reply Tone switcher (Polite | Direct | Witty) above the speech bubble with smart category defaults', () => {
+    const toneResult: ExtractionResult = {
+      ...BANGALORE_ESCALATION_RESULT,
+      detected_category: 'Society / RWA / Tenant',
+      draft_replies: {
+        ...BANGALORE_ESCALATION_RESULT.draft_replies,
+        polite: 'Ji Uncle, hum Saturday 6 PM ko zaroor aayenge.',
+        direct: 'Confirmed for Saturday 6 PM.',
+        witty: 'Samosa counter pe milte hain Saturday 6 PM!',
+        native_script: '',
+        whatsapp_bullet_summary: '*Event:* Saturday 6 PM',
+      },
+      office_data: undefined,
+    };
+
+    const politeDefaultHtml = renderToStaticMarkup(
+      <OutputDashboard
+        result={toneResult}
+        resultKey={10}
+        isLoading={false}
+        onToggleTask={noop}
+        onEditTask={noop}
+        onAddTask={noop}
+        onDeleteTask={noop}
+        onToggleTransactionSettled={noop}
+        activeTab="replies"
+        hasUploadedMedia={false}
+      />,
+    );
+
+    expect(politeDefaultHtml).toContain('Reply Tone');
+    expect(politeDefaultHtml).toContain('aria-label="Reply Tone"');
+    expect(politeDefaultHtml).toContain('>Polite</button>');
+    expect(politeDefaultHtml).toContain('>Direct</button>');
+    expect(politeDefaultHtml).toContain('>Witty</button>');
+    expect(politeDefaultHtml).not.toContain('>Formal</button>');
+    expect(politeDefaultHtml).not.toContain('>Decline</button>');
+    expect(politeDefaultHtml.indexOf('aria-label="Reply Tone"')).toBeLessThan(
+      politeDefaultHtml.indexOf('id="reply-studio-editor"'),
+    );
+    expect(politeDefaultHtml).toContain('Ji Uncle, hum Saturday 6 PM ko zaroor aayenge.');
+
+    const directDefaultHtml = renderToStaticMarkup(
+      <OutputDashboard
+        result={{ ...toneResult, detected_category: 'Expense & Splits' }}
+        resultKey={11}
+        isLoading={false}
+        onToggleTask={noop}
+        onEditTask={noop}
+        onAddTask={noop}
+        onDeleteTask={noop}
+        onToggleTransactionSettled={noop}
+        activeTab="replies"
+        hasUploadedMedia={false}
+      />,
+    );
+    expect(directDefaultHtml).toContain('Confirmed for Saturday 6 PM.');
+
+    const wittyDefaultHtml = renderToStaticMarkup(
+      <OutputDashboard
+        result={toneResult}
+        resultKey={12}
+        isLoading={false}
+        onToggleTask={noop}
+        onEditTask={noop}
+        onAddTask={noop}
+        onDeleteTask={noop}
+        onToggleTransactionSettled={noop}
+        contextHint="gossip"
+        activeTab="replies"
+        hasUploadedMedia={false}
+      />,
+    );
+    expect(wittyDefaultHtml).toContain('Samosa counter pe milte hain Saturday 6 PM!');
+  });
 });

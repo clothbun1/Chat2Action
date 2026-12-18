@@ -10,7 +10,7 @@ export async function copyToClipboard(text: string): Promise<boolean> {
       await navigator.clipboard.writeText(text);
       return true;
     } catch {
-      // Fall back to execCommand below for restricted iframe contexts
+      // Fall back to execCommand below for restricted iframe/WebView contexts
     }
   }
 
@@ -21,15 +21,53 @@ export async function copyToClipboard(text: string): Promise<boolean> {
     textarea.style.position = 'fixed';
     textarea.style.top = '-9999px';
     textarea.style.left = '-9999px';
+    textarea.style.fontSize = '16px';
+    textarea.style.opacity = '0';
     document.body.appendChild(textarea);
-    textarea.focus();
+    if (typeof textarea.focus === 'function') {
+      textarea.focus({ preventScroll: true });
+    }
     textarea.select();
+    if (typeof textarea.setSelectionRange === 'function') {
+      textarea.setSelectionRange(0, text.length);
+    }
     const succeeded = document.execCommand('copy');
     document.body.removeChild(textarea);
     return succeeded;
   } catch {
     return false;
   }
+}
+
+export function formatWhatsAppSafeText(raw: string): string {
+  if (!raw) return '';
+
+  const decoded = raw
+    .replace(/\r\n?/g, '\n')
+    .replace(/\uFFFD/g, '•')
+    .replace(/&amp;/gi, '&')
+    .replace(/&apos;|&#0*39;|&#x0*27;/gi, "'")
+    .replace(/&quot;|&#0*34;|&#x0*22;/gi, '"')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&#(\d+);/g, (_match, dec) => {
+      const code = Number(dec);
+      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : '';
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_match, hex) => {
+      const code = Number.parseInt(hex, 16);
+      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : '';
+    });
+
+  const cleanedLines = decoded.split('\n').map((line) =>
+    line
+      .replace(/^\s*#{1,6}\s+/, '')
+      .replace(/\*\*([^*\n]+?)\*\*/g, '*$1*')
+      .replace(/[ \t]+$/g, ''),
+  );
+
+  return cleanedLines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 function getEnglishSummary(summary: ExtractionResult['summary']): string {
@@ -81,57 +119,84 @@ export function formatTasksAsMarkdown(result: ExtractionResult): string {
 
 export function formatTasksAsPlainText(result: ExtractionResult): string {
   const lines: string[] = [];
-  lines.push('CHAT2ACTION — ACTION CHECKLIST');
-  lines.push('==============================');
-  lines.push('');
-  lines.push(`Summary: ${getEnglishSummary(result.summary)}`);
+  lines.push('📋 *Chat2Action Summary*');
+  lines.push(formatWhatsAppSafeText(getEnglishSummary(result.summary)));
   const origSummary = getOriginalSummary(result.summary);
   if (origSummary) {
-    lines.push(`${result.summary.detected_language || result.detected_language} Summary: ${origSummary}`);
+    const langLabel = formatWhatsAppSafeText(
+      result.summary.detected_language || result.detected_language,
+    );
+    lines.push(`*${langLabel}:* ${formatWhatsAppSafeText(origSummary)}`);
   }
+
   lines.push('');
-  lines.push('Action Items:');
+  lines.push('*Action Items*');
   if (result.tasks.length === 0) {
-    lines.push('  (No action items extracted)');
+    lines.push('• No specific action items extracted.');
   } else {
     result.tasks.forEach((task, idx) => {
       const status = task.completed ? 'Done' : 'Pending';
       const amount = resolveTaskAmountLabel(task, result);
+      const desc = formatWhatsAppSafeText(task.task_description);
+      const assignee = formatWhatsAppSafeText(task.assignee || 'Anyone');
+      const due = formatWhatsAppSafeText(task.deadline_standardized || 'Not specified');
+      const saidPart = task.deadline_raw
+        ? ` (Said: "${formatWhatsAppSafeText(task.deadline_raw)}")`
+        : '';
+      lines.push(`${idx + 1}. [${status}] *${desc}*`);
       lines.push(
-        `  ${idx + 1}. [${status}] [${task.priority.toUpperCase()}] ${task.task_description}`,
-      );
-      const saidPart = task.deadline_raw ? ` | Said: "${task.deadline_raw}"` : '';
-      lines.push(
-        `     Assignee: ${task.assignee} | Amount: ${amount} | Due: ${task.deadline_standardized}${saidPart}`,
+        `   Assignee: ${assignee} | Amount: ${amount} | Due: ${due}${saidPart} | Priority: ${task.priority}`,
       );
     });
   }
 
   if (result.key_dates_events.length > 0) {
     lines.push('');
-    lines.push('Key Dates & Events:');
+    lines.push('*Key Dates & Events*');
     result.key_dates_events.forEach((ev) => {
-      lines.push(`  - ${ev.event} (${ev.deadline_standardized})`);
+      const eventTitle = formatWhatsAppSafeText(ev.event);
+      const when = formatWhatsAppSafeText(ev.deadline_standardized || 'Not specified');
+      const venue = ev.venue ? ` @ ${formatWhatsAppSafeText(ev.venue)}` : '';
+      lines.push(`• *${eventTitle}* — ${when}${venue}`);
     });
   }
 
   lines.push('');
-  lines.push(`Detected Language: ${result.detected_language}`);
-  lines.push('Draft Replies:');
-  lines.push(`  [Professional English] ${result.draft_replies.professional_english}`);
-  lines.push(
-    `  [${result.detected_language} (Romanized)] ${result.draft_replies.selected_dialect_romanized}`,
-  );
-  if (result.draft_replies.native_script) {
-    lines.push(`  [Native Script] ${result.draft_replies.native_script}`);
+  lines.push(`*Draft Replies (${formatWhatsAppSafeText(result.detected_language)})*`);
+  const politeText =
+    result.draft_replies.polite ||
+    result.draft_replies.respectful_boss ||
+    result.draft_replies.professional_english;
+  const directText =
+    result.draft_replies.direct ||
+    result.draft_replies.vendor_client ||
+    result.draft_replies.selected_dialect_romanized;
+  const wittyText =
+    result.draft_replies.witty ||
+    result.draft_replies.casual_bro ||
+    result.draft_replies.selected_dialect_romanized;
+  if (politeText) {
+    lines.push(`• *Polite:* ${formatWhatsAppSafeText(politeText)}`);
   }
-  lines.push(`  [Respectful Boss] ${result.draft_replies.respectful_boss}`);
-  lines.push(`  [Vendor / Client] ${result.draft_replies.vendor_client}`);
-  lines.push(`  [Casual Bro] ${result.draft_replies.casual_bro}`);
-  lines.push(`  [Polite Decline] ${result.draft_replies.polite_rejection}`);
-  lines.push(`  [WhatsApp Summary]\n${result.draft_replies.whatsapp_bullet_summary}`);
+  if (directText) {
+    lines.push(`• *Direct:* ${formatWhatsAppSafeText(directText)}`);
+  }
+  if (wittyText) {
+    lines.push(`• *Witty:* ${formatWhatsAppSafeText(wittyText)}`);
+  }
+  if (result.draft_replies.native_script) {
+    lines.push(`• *Native Script:* ${formatWhatsAppSafeText(result.draft_replies.native_script)}`);
+  }
+  if (result.draft_replies.whatsapp_bullet_summary) {
+    lines.push(
+      `• *Quick Bullets:*\n${formatWhatsAppSafeText(result.draft_replies.whatsapp_bullet_summary)}`,
+    );
+  }
 
-  return lines.join('\n');
+  lines.push('');
+  lines.push('_Generated via Chat2Action_');
+
+  return formatWhatsAppSafeText(lines.join('\n'));
 }
 
 function resolveTaskAmountLabel(
@@ -181,42 +246,43 @@ function resolveTaskAmountLabel(
 }
 
 export function formatChecklistForWhatsApp(result: ExtractionResult): string {
-  const lines: string[] = ['📌 *Action Items & Next Steps*', ''];
+  const englishSummary = formatWhatsAppSafeText(getEnglishSummary(result.summary));
+  const lines: string[] = ['📌 *Action Items & Next Steps*'];
+
+  if (englishSummary) {
+    lines.push(englishSummary);
+  }
+  lines.push('');
 
   if (result.tasks.length === 0) {
-    lines.push(`• *Task:* ${getEnglishSummary(result.summary)}`);
-    lines.push('  - Assignee: Anyone');
-    lines.push('  - Amount: N/A');
-    lines.push('  - Deadline: Not specified');
-    lines.push('  - Priority: Med');
+    lines.push(`• *Task:* ${englishSummary || 'Review chat update'}`);
+    lines.push('- Assignee: Anyone | Amount: N/A | Deadline: Not specified | Priority: Med');
   } else {
-    result.tasks.forEach((task, idx) => {
-      const assignee =
-        !task.assignee || task.assignee === 'Unassigned / General' ? 'Anyone' : task.assignee;
+    result.tasks.forEach((task) => {
+      const assignee = formatWhatsAppSafeText(
+        !task.assignee || task.assignee === 'Unassigned / General' ? 'Anyone' : task.assignee,
+      );
       const amount = resolveTaskAmountLabel(task, result);
-      const deadline =
+      const deadline = formatWhatsAppSafeText(
         task.deadline_standardized && task.deadline_standardized !== 'Not specified'
           ? task.deadline_standardized
-          : task.deadline_raw || 'Not specified';
+          : task.deadline_raw || 'Not specified',
+      );
       const priority = task.priority === 'Medium' ? 'Med' : task.priority;
+      const taskTitle = formatWhatsAppSafeText(task.task_description);
 
-      lines.push(`• *Task:* ${task.task_description}`);
-      lines.push(`  - Assignee: ${assignee}`);
-      lines.push(`  - Amount: ${amount}`);
-      lines.push(`  - Deadline: ${deadline}`);
-      lines.push(`  - Priority: ${priority}`);
-      if (idx < result.tasks.length - 1) {
-        lines.push('');
-      }
+      lines.push(`• *Task:* ${taskTitle}`);
+      lines.push(
+        `- Assignee: ${assignee} | Amount: ${amount} | Deadline: ${deadline} | Priority: ${priority}`,
+      );
     });
   }
 
   lines.push('');
-  lines.push('---------------------------');
   lines.push('_Generated via Chat2Action_');
   lines.push(buildAttributedShareUrl('summary_footer'));
 
-  return lines.join('\n');
+  return formatWhatsAppSafeText(lines.join('\n'));
 }
 
 function getTabularTaskRows(result: ExtractionResult): Array<[string, string, string, string, string]> {

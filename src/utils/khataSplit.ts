@@ -1024,6 +1024,12 @@ export const SAMPLE_KHATA_EXTRACTION_RESULT: ExtractionResult = {
   ],
   key_dates_events: [],
   draft_replies: {
+    polite:
+      'Hi team, I have finalized the ₹5,600 trip split excluding Amit from the ₹1,800 drinks bill. Whenever convenient, Vikram can send ₹1,450 to Rahul (rahul@okicici) and ₹100 to Sneha, and Amit can send ₹150 to Sneha.',
+    direct:
+      'Trip ₹5,600 split sorted (Amit excluded from drinks): Vikram → Rahul ₹1,450 (rahul@okicici), Vikram → Sneha ₹100, Amit → Sneha ₹150.',
+    witty:
+      'Bhai log hisaab clear hai—Amit ke non-drinker perks bach gaye! Vikram ₹1,450 Rahul ko (rahul@okicici) aur ₹100 Sneha ko GPay maar de, Amit ₹150 Sneha ko bhej de!',
     professional_english:
       'Hi team, I have finalized the ₹5,600 trip split excluding Amit from the ₹1,800 drinks bill. Vikram owes Rahul ₹1,450 (rahul@okicici) and Sneha ₹100; Amit owes Sneha ₹150.',
     selected_dialect_romanized:

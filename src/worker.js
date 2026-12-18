@@ -4,6 +4,7 @@ const MAX_COMBINED_IMAGES_BYTES = 20 * 1024 * 1024; // 20 MB combined inline lim
 const MAX_TEXT_CHARS = 12000;
 const MAX_REQUEST_BODY_BYTES = 28 * 1024 * 1024; // 28 MB raw JSON cap
 const UPSTREAM_TIMEOUT_MS = 20000;
+const AUDIO_UPSTREAM_TIMEOUT_MS = 45000;
 const RATE_LIMIT_WINDOW_MS = 60 * 1000;
 const RATE_LIMIT_MAX_REQUESTS = 20;
 const MAX_RATE_LIMIT_ENTRIES = 5000;
@@ -16,13 +17,16 @@ export const MODELS = [
 
 const workerRateLimitLog = new Map();
 
-const DEFAULT_ALLOWED_ORIGINS = new Set([
+const PRODUCTION_ALLOWED_ORIGINS = new Set([
   'https://chat2action.app',
   'https://www.chat2action.app',
-  'http://localhost:3000',
-  'http://127.0.0.1:3000',
+]);
+
+const DEV_LOCALHOST_ORIGINS = new Set([
   'http://localhost:5173',
+  'http://localhost:3000',
   'http://127.0.0.1:5173',
+  'http://127.0.0.1:3000',
 ]);
 
 const KNOWN_SPA_ROUTES = new Set([
@@ -41,39 +45,92 @@ const HTML_CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
 function getAllowedOriginsSet(requestUrl, env) {
-  const allowed = new Set(DEFAULT_ALLOWED_ORIGINS);
+  const allowed = new Set(PRODUCTION_ALLOWED_ORIGINS);
+
+  // Permit exact same-origin requests against this Worker URL
   try {
-    allowed.add(new URL(requestUrl).origin);
+    if (requestUrl) {
+      allowed.add(new URL(requestUrl).origin.toLowerCase());
+    }
   } catch {
     // Ignore malformed request URL
   }
-  const extra = typeof env?.ALLOWED_ORIGINS === 'string' ? env.ALLOWED_ORIGINS : '';
-  if (extra.trim()) {
-    for (const part of extra.split(',')) {
-      const trimmed = part.trim().replace(/\/+$/, '');
-      if (trimmed) allowed.add(trimmed);
+
+  // Permit local dev origins only outside production
+  if (env?.ENVIRONMENT !== 'production') {
+    for (const devOrigin of DEV_LOCALHOST_ORIGINS) {
+      allowed.add(devOrigin);
     }
   }
+
+  // Permit exact custom origin(s) configured in env.ALLOWED_ORIGIN / env.ALLOWED_ORIGINS
+  const rawValues = [
+    typeof env?.ALLOWED_ORIGIN === 'string' ? env.ALLOWED_ORIGIN : '',
+    typeof env?.ALLOWED_ORIGINS === 'string' ? env.ALLOWED_ORIGINS : '',
+  ];
+
+  for (const raw of rawValues) {
+    if (!raw.trim()) continue;
+    for (const part of raw.split(',')) {
+      const trimmed = part.trim().replace(/\/+$/, '');
+      if (!trimmed || trimmed.includes('*')) continue;
+      try {
+        const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+        allowed.add(new URL(candidate).origin.toLowerCase());
+      } catch {
+        // Ignore malformed ALLOWED_ORIGIN entry
+      }
+    }
+  }
+
   return allowed;
 }
 
 export function isOriginAllowed(origin, requestUrl, env) {
   if (!origin) return true;
   const normalized = String(origin).trim().replace(/\/+$/, '');
-  return getAllowedOriginsSet(requestUrl, env).has(normalized);
+  if (!normalized || normalized.toLowerCase() === 'null') return false;
+
+  let originUrl;
+  try {
+    originUrl = new URL(normalized);
+  } catch {
+    return false;
+  }
+
+  if (originUrl.protocol !== 'http:' && originUrl.protocol !== 'https:') {
+    return false;
+  }
+
+  return getAllowedOriginsSet(requestUrl, env).has(originUrl.origin.toLowerCase());
 }
 
-function buildCorsHeaders(request, env) {
-  const origin = request?.headers?.get?.('origin');
+export function getCorsHeaders(request, env) {
+  const origin = request?.headers?.get?.('Origin');
   const headers = {
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, x-session-id',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Expose-Headers': 'X-Model-Used',
   };
-  if (origin && isOriginAllowed(origin, request.url, env)) {
+  if (origin && isOriginAllowed(origin, request?.url, env)) {
     headers['Access-Control-Allow-Origin'] = origin;
-    headers['Vary'] = 'Origin';
+    headers.Vary = 'Origin';
   }
   return headers;
+}
+
+function handleCorsPreflight(request, env) {
+  const origin = request?.headers?.get?.('Origin');
+  if (origin && !isOriginAllowed(origin, request?.url, env)) {
+    return jsonResponse({ error: 'Origin not allowed' }, 403, request, env);
+  }
+  const headers = new Headers({
+    ...getCorsHeaders(request, env),
+    'Access-Control-Max-Age': '86400',
+    'Cache-Control': 'no-store',
+  });
+  applySecurityHeaders(headers, request?.url || 'https://chat2action.app', false);
+  return new Response(null, { status: 204, headers });
 }
 
 function getTrustedClientIp(request) {
@@ -222,7 +279,7 @@ const MODE_SPECIFIC_DIRECTIVES = {
   trip: `TRIP GROUP MODE RULES (ACTIVE):
 - Extract confirmed vs. undecided plans clearly (dates, destinations like Goa/Kasol/Manali, train/flight/cab bookings, hotel/Airbnb stays) into \`key_dates_events\` and \`summary\`.
 - Convert EVERY undecided debate (e.g., destination clash, dates, cab vs. train, budget tier) into a crisp WhatsApp poll entry inside \`unresolved_decisions\`.
-- Highlight pending responsibilities in \`tasks\` (who is booking tickets, who is bringing speakers/meds/gear, who needs to confirm Aadhaar/airport drops) and capture EVERY shared trip expense in ₹ inside \`payments_and_khata\` (\`participants_all\`, itemized \`expenses\` with \`title\`, \`amount\`, \`paidBy\`, \`splitBetween\`, \`excluded\`, \`reason\`, \`splitType\` ("equal" | "exact" | "percentage" | "shares"), and \`customSharesEntries\`, plus \`upi_contacts\`, \`transactions\`, and \`amount_inr\`).
+- Highlight pending responsibilities in \`tasks\` (who is booking tickets, who is bringing speakers/meds/gear, who needs to confirm Aadhaar/airport drops) and capture EVERY shared trip expense in ₹ inside \`payments_and_khata\` (\`participants_all\`, itemized \`expenses\` with \`type\` ("expense" | "deposit" | "refund" | "settlement"), \`linkedTo\`, \`title\`, \`amount\` always positive, \`paidBy\`, \`splitBetween\`, \`excluded\`, \`reason\`, \`splitType\` ("equal" | "exact" | "percentage" | "shares"), and \`customSharesEntries\`, plus \`upi_contacts\`, \`transactions\`, and \`amount_inr\`).
 - Draft replies (\`casual_bro\`, \`selected_dialect_romanized\`, \`whatsapp_bullet_summary\`): Enthusiastic Hinglish group message confirming your availability/status and next booking step.`,
   gossip: `FRIENDS GOSSIP MODE RULES (ACTIVE):
 - Focus \`summary.english\` and \`summary.original_language\` on a crisp "Gossip / Tea TL;DR" so the user can skip reading 500+ messages and immediately know all drama/news updates.
@@ -317,7 +374,7 @@ function jsonResponse(data, status = 200, request = null, env = null, extraHeade
   const headers = new Headers({
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
-    ...(request ? buildCorsHeaders(request, env) : {}),
+    ...(request ? getCorsHeaders(request, env) : {}),
     ...extraHeaders,
   });
   applySecurityHeaders(headers, request?.url || 'https://chat2action.app', false);
@@ -358,8 +415,8 @@ First, analyze the conversation's tone, vocabulary, entities, and intent, and cl
    - Automatically populate \`dukan_data\` (orders, payment_terms, delivery_deadline, vendor_reply_draft), extract \`amount_inr\` on payment/order tasks, and populate \`payments_and_khata\` if advance/balance/bill is mentioned.
 2. "Office / Corporate": Workplace threads, client/manager updates, Indian corporate slang ("do the needful", "loop in [Name]", "revert back", "EOD/COB", "touch base"), approvals, dependencies, and project milestones.
    - Automatically populate \`office_data\` (action_items with explicit deliverables & dependencies, people_to_loop, milestones, corporate_reply_draft).
-3. "Expense & Splits": Shared trip bills, flatmate/friend splits, reimbursements, Khata/udhar settlements, or UPI payment requests in INR.
-   - Automatically set \`payments_and_khata.has_payment_info\` to \`true\`, break down exact \`transactions\` (payer, payee, amount, type, upi_id, note) + \`settlement_summary\`, and extract \`amount_inr\` on each payment task.
+3. "Expense & Splits": Shared trip bills, flatmate/friend splits, upfront advances/deposits, vendor refunds, direct friend-to-friend UPI transfers, or Khata/udhar settlements in INR.
+   - Automatically set \`payments_and_khata.has_payment_info\` to \`true\`, populate \`participants_all\` and itemized \`expenses\` (setting \`type\` to "expense" | "deposit" | "refund" | "settlement", \`linkedTo\`, \`paidBy\`, \`splitBetween\`, \`excluded\`, \`reason\`, \`splitType\`, and \`customSharesEntries\` per rule 9), break down \`transactions\` + \`settlement_summary\`, and extract \`amount_inr\` on each payment task.
 4. "Society / RWA / Tenant": Apartment/RWA complaints, plumbing/electrical hazards, security, carparking, garbage, lift/maintenance requests, society circulars, or flat/unit numbers.
    - Automatically populate \`society_data\` (ticket_category, flat_or_unit_number, issue_summary, urgency_level, action_owner, acknowledgment_reply).
 5. "Student / Assignment": College/school group chats, teacher voice notes, assignment/lab deadlines, submission portals, viva schedules, or group project chapter allocations.
@@ -420,20 +477,17 @@ COLLOQUIAL INDIAN TEMPORAL LEXICON & RESOLUTION RULES
 5. Priority, Assignees & Task Amounts:
    - Detect urgency across all dialects ("urgent hai", "romba urgent", "lavkar kar", "taratari", "urgent aanu") -> High; standard requests -> Medium; optional/FYI -> Low.
    - Extract tasks cleanly in English with assignees, \`amount_inr\` (numeric INR amount tied to that task if applicable, otherwise null), \`deadline_raw\`, \`deadline_standardized\`, \`deadline_relative_label\`, and \`deadline_iso\` / \`iso_datetime\`.
-6. Draft Replies (generate ALL fields cleanly):
-   - Determine target reply dialect: if Selected Dialect Preset is explicit (not "auto"), craft \`selected_dialect_romanized\` and \`native_script\` in THAT selected dialect; if "auto", use \`detected_language\` (falling back to natural Hinglish if input is pure English).
-   - Tailor every reply tone specifically to \`detected_category\`.
-   - \`professional_english\`: Formal corporate English acknowledgment confirming tasks, owners, and timelines.
-   - \`selected_dialect_romanized\`: Authentic, natural casual reply in the target romanized dialect.
+6. Draft Replies (generate ALL 3 primary tone variants cleanly in a single pass):
+   - Determine target reply dialect: match the natural language/dialect of the chat (e.g., Hinglish, English, Tanglish, Manglish, Marathi-English, or Bengali-English; or Selected Dialect Preset if explicit).
+   - Tailor every reply tone specifically to \`detected_category\`:
+   - \`polite\`: Respectful, warm, culturally appropriate reply (e.g., for relatives, RWA/societies, managers, or elders). Natural Hinglish or English matching the chat language.
+   - \`direct\`: Crisp, clear, no-fluff reply stating the decision, time, or next step plainly (e.g., for coworkers, vendors, or flatmates).
+   - \`witty\`: Playful, relatable, lighthearted reply with subtle humor suitable for college, friends, or trip groups (never offensive or cringey).
    - \`native_script\`: ${
      includeNativeScript
        ? 'Write a polite, clear reply in the authentic Unicode script of the target language (Devanagari for Hindi/Hinglish/Marathi, Tamil script தமிழ் for Tanglish, Malayalam script മലയാളം for Manglish, Bengali script বাংলা for Bengali-English).'
        : 'Return empty string "" because Include Native Script Output is turned OFF.'
    }
-   - \`respectful_boss\`: Formal, deferential Indian corporate tone ("Sure sir, noted. Will keep you posted by EOD.").
-   - \`vendor_client\`: Firm, direct follow-up for Indian vendors/clients covering deliverables, bills, and timelines.
-   - \`casual_bro\`: Natural urban conversational reply in the detected/selected dialect or Hinglish for peer colleagues.
-   - \`polite_rejection\`: Tactful, culturally soft decline / timeline pushback that avoids bluntness.
    - \`whatsapp_bullet_summary\`: Ultra-short 2-4 line summary with WhatsApp bold syntax (*Task:*, *Owner:*, *ETA:*) ready to paste back into chat.
 7. Bilingual Executive Summary (\`summary\` object — REQUIRED):
    - \`summary.english\`: Crisp 1-2 sentence summary covering who needs to do what and key outcomes/deadlines.
@@ -554,24 +608,24 @@ function buildExtractionSchema() {
       draft_replies: {
         type: 'OBJECT',
         properties: {
+          polite: { type: 'STRING' },
+          direct: { type: 'STRING' },
+          witty: { type: 'STRING' },
+          whatsapp_bullet_summary: { type: 'STRING' },
+          native_script: { type: 'STRING' },
           professional_english: { type: 'STRING' },
           selected_dialect_romanized: { type: 'STRING' },
-          native_script: { type: 'STRING' },
           respectful_boss: { type: 'STRING' },
           vendor_client: { type: 'STRING' },
           casual_bro: { type: 'STRING' },
           polite_rejection: { type: 'STRING' },
-          whatsapp_bullet_summary: { type: 'STRING' },
         },
         required: [
-          'professional_english',
-          'selected_dialect_romanized',
-          'native_script',
-          'respectful_boss',
-          'vendor_client',
-          'casual_bro',
-          'polite_rejection',
+          'polite',
+          'direct',
+          'witty',
           'whatsapp_bullet_summary',
+          'native_script',
         ],
       },
       payments_and_khata: {
@@ -1408,12 +1462,35 @@ function normalizeExtractionResponse(parsed, resolvedOutputLanguage, resolvedNat
     unresolved_decisions,
     ...(group_vibe_stats ? { group_vibe_stats } : {}),
     draft_replies: {
-      professional_english: String(replies.professional_english ?? '').trim(),
-      selected_dialect_romanized: String(replies.selected_dialect_romanized ?? '').trim(),
+      polite:
+        String(replies.polite ?? '').trim() ||
+        String(replies.respectful_boss ?? '').trim() ||
+        String(replies.professional_english ?? '').trim(),
+      direct:
+        String(replies.direct ?? '').trim() ||
+        String(replies.vendor_client ?? '').trim() ||
+        String(replies.selected_dialect_romanized ?? '').trim() ||
+        String(replies.professional_english ?? '').trim(),
+      witty:
+        String(replies.witty ?? '').trim() ||
+        String(replies.casual_bro ?? '').trim() ||
+        String(replies.selected_dialect_romanized ?? '').trim(),
+      professional_english:
+        String(replies.professional_english ?? '').trim() ||
+        String(replies.polite ?? '').trim(),
+      selected_dialect_romanized:
+        String(replies.selected_dialect_romanized ?? '').trim() ||
+        String(replies.direct ?? '').trim(),
       native_script: resolvedNativeScript ? String(replies.native_script ?? '').trim() : '',
-      respectful_boss: String(replies.respectful_boss ?? '').trim(),
-      vendor_client: String(replies.vendor_client ?? '').trim(),
-      casual_bro: String(replies.casual_bro ?? '').trim(),
+      respectful_boss:
+        String(replies.respectful_boss ?? '').trim() ||
+        String(replies.polite ?? '').trim(),
+      vendor_client:
+        String(replies.vendor_client ?? '').trim() ||
+        String(replies.direct ?? '').trim(),
+      casual_bro:
+        String(replies.casual_bro ?? '').trim() ||
+        String(replies.witty ?? '').trim(),
       polite_rejection: String(replies.polite_rejection ?? '').trim(),
       whatsapp_bullet_summary: String(replies.whatsapp_bullet_summary ?? '').trim(),
     },
@@ -1441,7 +1518,17 @@ export function resolveModelCascade(env) {
   return [...MODELS];
 }
 
-export async function callGeminiWithResilience(apiKey, payload, models = MODELS, telemetry = null) {
+export async function callGeminiWithResilience(
+  apiKey,
+  payload,
+  models = MODELS,
+  telemetry = null,
+  options = {},
+) {
+  const timeoutMs =
+    typeof options?.timeoutMs === 'number' && options.timeoutMs > 0
+      ? options.timeoutMs
+      : UPSTREAM_TIMEOUT_MS;
   const bodyString = typeof payload === 'string' ? payload : JSON.stringify(payload);
   const attemptedModels = [];
   let totalAttempts = 0;
@@ -1465,9 +1552,10 @@ export async function callGeminiWithResilience(apiKey, payload, models = MODELS,
           body: bodyString,
         };
         if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-          fetchOptions.signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS);
+          fetchOptions.signal = AbortSignal.timeout(timeoutMs);
         }
 
+        console.log(`[Gemini] Trying ${model} (attempt ${attempt})`);
         const response = await fetch(endpoint, fetchOptions);
 
         if (response.ok) {
@@ -1487,8 +1575,10 @@ export async function callGeminiWithResilience(apiKey, payload, models = MODELS,
             telemetry.attempts = totalAttempts;
             telemetry.attemptedModels = attemptedModels;
           }
-          return parsedJson;
+          return { data: parsedJson, modelUsed: model };
         }
+
+        console.warn(`[Gemini] ${model} failed with HTTP ${response.status}`);
 
         const rawErrText = await response.text().catch(() => '');
         let apiErrMessage = '';
@@ -1526,6 +1616,7 @@ export async function callGeminiWithResilience(apiKey, payload, models = MODELS,
         if (err && err.isNonTransient) {
           throw err;
         }
+        console.warn(`[Gemini] ${model} attempt ${attempt} transport error`);
         lastFetchError = err;
         if (err && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
           sawTimeout = true;
@@ -1567,7 +1658,21 @@ export async function callGeminiWithResilience(apiKey, payload, models = MODELS,
 
 function logWorkerEvent(payload) {
   try {
-    console.log(JSON.stringify(payload));
+    const safeMetadata = {
+      ...(typeof payload?.requestId === 'string' ? { requestId: payload.requestId } : {}),
+      ...(typeof payload?.route === 'string' ? { route: payload.route } : {}),
+      ...(typeof payload?.mode === 'string' ? { mode: payload.mode } : {}),
+      ...(typeof payload?.model === 'string' ? { model: payload.model } : {}),
+      ...(typeof payload?.fallbackUsed === 'boolean' ? { fallbackUsed: payload.fallbackUsed } : {}),
+      ...(typeof payload?.attempts === 'number' ? { attempts: payload.attempts } : {}),
+      ...(Array.isArray(payload?.attemptedModels)
+        ? { attemptedModels: payload.attemptedModels.filter((m) => typeof m === 'string') }
+        : {}),
+      ...(typeof payload?.status === 'number' ? { status: payload.status } : {}),
+      ...(typeof payload?.durationMs === 'number' ? { durationMs: payload.durationMs } : {}),
+      ...(typeof payload?.errorCode === 'string' ? { errorCode: payload.errorCode } : {}),
+    };
+    console.log(JSON.stringify(safeMetadata));
   } catch {
     // Ignore logging errors
   }
@@ -1580,24 +1685,16 @@ export async function handleApiExtract(request, env) {
       ? crypto.randomUUID()
       : `${startedAt.toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
+  if (request.method === 'OPTIONS') {
+    return handleCorsPreflight(request, env);
+  }
+
   const origin = request.headers.get('origin');
   const originAllowed = isOriginAllowed(origin, request.url, env);
 
-  if (request.method === 'OPTIONS') {
-    if (!originAllowed) {
-      return new Response(null, { status: 403, headers: { 'Cache-Control': 'no-store' } });
-    }
-    const headers = new Headers({
-      ...buildCorsHeaders(request, env),
-      'Cache-Control': 'no-store',
-    });
-    applySecurityHeaders(headers, request.url, false);
-    return new Response(null, { status: 204, headers });
-  }
-
   if (!originAllowed) {
     return jsonResponse(
-      { error: 'FORBIDDEN_ORIGIN', message: 'Cross-origin requests from this origin are not allowed.' },
+      { error: 'Origin not allowed' },
       403,
       request,
       env,
@@ -1849,7 +1946,7 @@ export async function handleApiExtract(request, env) {
           env,
         );
       }
-      const cleanBase64 = entry.rawData.replace(/^data:[^;]+;base64,/, '').trim();
+      const cleanBase64 = entry.rawData.replace(/^data:[^,]+;base64,/i, '').trim();
       const estimatedBytes = Math.floor((cleanBase64.length * 3) / 4);
       if (estimatedBytes === 0) {
         return jsonResponse({ error: `Screenshot #${idx + 1} payload is empty.` }, 400, request, env);
@@ -1910,7 +2007,7 @@ export async function handleApiExtract(request, env) {
       );
     }
 
-    const cleanBase64 = rawAudioInput.replace(/^data:[^;]+;base64,/, '').trim();
+    const cleanBase64 = rawAudioInput.replace(/^data:[^,]+;base64,/i, '').trim();
     const estimatedBytes = Math.floor((cleanBase64.length * 3) / 4);
     if (estimatedBytes === 0 || estimatedBytes > MAX_AUDIO_BYTES) {
       return jsonResponse(
@@ -1964,8 +2061,19 @@ export async function handleApiExtract(request, env) {
   };
 
   let geminiJson;
+  let modelUsed = modelCascade[0];
   try {
-    geminiJson = await callGeminiWithResilience(apiKey, geminiPayload, modelCascade, resilienceMeta);
+    const upstreamTimeoutMs =
+      resolvedMode === 'audio' ? AUDIO_UPSTREAM_TIMEOUT_MS : UPSTREAM_TIMEOUT_MS;
+    const resilienceResult = await callGeminiWithResilience(
+      apiKey,
+      geminiPayload,
+      modelCascade,
+      resilienceMeta,
+      { timeoutMs: upstreamTimeoutMs },
+    );
+    geminiJson = resilienceResult.data;
+    modelUsed = resilienceResult.modelUsed;
   } catch (err) {
     const errStatus = typeof err?.status === 'number' ? err.status : 0;
     const safeMessage = sanitizeErrorText(err?.safeMessage || err?.message || '').trim();
@@ -2081,7 +2189,7 @@ export async function handleApiExtract(request, env) {
     );
   }
 
-  const usedModel = resilienceMeta.model;
+  const usedModel = modelUsed || resilienceMeta.model;
   const fallbackUsed = resilienceMeta.fallbackUsed;
   const totalAttempts = resilienceMeta.attempts;
 
@@ -2146,7 +2254,9 @@ export async function handleApiExtract(request, env) {
     durationMs: Date.now() - startedAt,
   });
 
-  return jsonResponse(normalized, 200, request, env);
+  return jsonResponse(normalized, 200, request, env, {
+    'X-Model-Used': usedModel,
+  });
 }
 
 function isStaticFilePath(pathname) {
@@ -2159,28 +2269,52 @@ const worker = {
     const url = new URL(request.url);
     const normalizedPath = url.pathname.replace(/\/+$/, '') || '/';
 
-    if (normalizedPath === '/api/health') {
-      if (request.method !== 'GET' && request.method !== 'HEAD') {
-        return jsonResponse({ error: 'Method not allowed' }, 405, request, env, { Allow: 'GET, HEAD' });
-      }
-      return jsonResponse(
-        {
-          ok: true,
-          service: 'chat2action',
-          timestamp: new Date().toISOString(),
-        },
-        200,
-        request,
-        env,
-      );
-    }
-
-    if (normalizedPath === '/api/extract') {
-      return handleApiExtract(request, env);
-    }
-
     if (normalizedPath.startsWith('/api/')) {
-      return jsonResponse({ error: 'API endpoint not found.' }, 404, request, env);
+      if (request.method === 'OPTIONS') {
+        return handleCorsPreflight(request, env);
+      }
+
+      try {
+        if (normalizedPath === '/api/health') {
+          if (request.method !== 'GET' && request.method !== 'HEAD') {
+            return jsonResponse({ error: 'Method not allowed' }, 405, request, env, {
+              Allow: 'GET, HEAD, OPTIONS',
+            });
+          }
+          return jsonResponse(
+            {
+              ok: true,
+              service: 'chat2action',
+              timestamp: new Date().toISOString(),
+            },
+            200,
+            request,
+            env,
+          );
+        }
+
+        if (normalizedPath === '/api/extract') {
+          return await handleApiExtract(request, env);
+        }
+
+        return jsonResponse({ error: 'API endpoint not found.' }, 404, request, env);
+      } catch {
+        const safeRoute =
+          normalizedPath === '/api/extract' || normalizedPath === '/api/health'
+            ? normalizedPath
+            : '/api/*';
+        logWorkerEvent({
+          route: safeRoute,
+          status: 500,
+          errorCode: 'INTERNAL_ERROR',
+        });
+        return jsonResponse(
+          { error: 'INTERNAL_ERROR', message: 'Unexpected server error.' },
+          500,
+          request,
+          env,
+        );
+      }
     }
 
     if (!isStaticFilePath(normalizedPath) && normalizedPath !== '/share-target' && !KNOWN_SPA_ROUTES.has(normalizedPath)) {

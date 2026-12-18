@@ -1617,7 +1617,7 @@ export default function App() {
   return (
     <div
       id="top"
-      className="relative flex min-h-screen flex-col bg-[#FAF9F6] text-[#18181B] transition-colors duration-200 dark:bg-[#141413] dark:text-[#F4F3EF]"
+      className="relative flex min-h-[100dvh] flex-col overflow-x-clip bg-[#FAF9F6] text-[#18181B] transition-colors duration-200 dark:bg-[#141413] dark:text-[#F4F3EF]"
     >
       <Header
         theme={theme}

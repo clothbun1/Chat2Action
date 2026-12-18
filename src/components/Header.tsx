@@ -25,12 +25,12 @@ export function Header({
 
   return (
     <header className="no-print sticky top-0 z-30 h-14 border-b border-[#E4E2DD] bg-[#FAF9F6]/90 backdrop-blur-md transition-colors duration-200 dark:border-[#2E2C29] dark:bg-[#141413]/90">
-      <div className="mx-auto flex h-full max-w-[780px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6">
+      <div className="mx-auto flex h-full max-w-[780px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
         {/* Left Side: Crisp SVG Mark + Brand Wordmark */}
         <button
           type="button"
           onClick={onLogoClick}
-          className="group flex shrink-0 cursor-pointer items-center gap-2.5 rounded-lg py-1 pr-1 text-left transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
+          className="group flex min-w-0 shrink-0 cursor-pointer items-center gap-2 rounded-lg py-1 pr-1 text-left transition-opacity hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] sm:gap-2.5"
         >
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#15803D] text-white">
             <svg
@@ -69,7 +69,7 @@ export function Header({
         </button>
 
         {/* Right Side: Compact Privacy Badge + Utility Controls + Sun/Moon Toggle */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <span
             title="Chats and voice notes are processed ephemerally in memory and never stored on any server"
             className="hidden items-center gap-1.5 rounded-md border border-[#E4E2DD] bg-[#F4F3EF] px-2.5 py-1 text-xs font-medium text-[#57534E] whitespace-nowrap md:inline-flex dark:border-[#2E2C29] dark:bg-[#272522] dark:text-[#A8A29E]"
@@ -82,7 +82,7 @@ export function Header({
             <button
               type="button"
               onClick={onReset}
-              className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#15803D]/30 bg-white px-2.5 py-1 text-[13px] font-semibold text-[#15803D] whitespace-nowrap shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] sm:gap-1.5 sm:px-3 dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#22C55E] dark:hover:bg-[#272522]"
+              className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#15803D]/30 bg-white px-2 py-1 text-xs font-semibold text-[#15803D] whitespace-nowrap shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] sm:gap-1.5 sm:px-3 sm:text-[13px] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#22C55E] dark:hover:bg-[#272522]"
             >
               <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="sm:hidden">New</span>
@@ -96,7 +96,7 @@ export function Header({
             type="button"
             onClick={onOpenHistory}
             aria-label={`Open recent history (${historyCount} saved)`}
-            className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-[#E4E2DD] bg-white px-2.5 py-1 text-[13px] font-medium text-[#18181B] whitespace-nowrap shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
+            className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-[#E4E2DD] bg-white px-2 py-1 text-xs font-medium text-[#18181B] whitespace-nowrap shadow-[0_1px_2px_rgba(24,24,27,0.04)] transition-colors hover:bg-[#F4F3EF] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] sm:gap-1.5 sm:px-2.5 sm:text-[13px] dark:border-[#2E2C29] dark:bg-[#1E1D1B] dark:text-[#F4F3EF] dark:hover:bg-[#272522]"
           >
             <History
               className="h-3.5 w-3.5 shrink-0 text-[#57534E] dark:text-[#A8A29E]"

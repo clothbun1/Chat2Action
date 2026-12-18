@@ -36,6 +36,8 @@ html.dark {
     font-family: var(--font-sans);
     font-size: 106.25%;
     scroll-behavior: smooth;
+    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   h1, h2, h3, h4 {
@@ -51,6 +53,8 @@ html.dark {
   body {
     background-color: var(--c2a-bg);
     color: var(--c2a-ink);
+    overflow-x: hidden;
+    overflow-x: clip;
   }
 }
 

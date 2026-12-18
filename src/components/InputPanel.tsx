@@ -1006,7 +1006,7 @@ export function InputPanel({
             id="mode-pill-selector"
             role="tablist"
             aria-label="Workspace context mode"
-            className="flex scroll-mt-24 items-center gap-1 overflow-x-auto rounded-lg border border-[#E8E5DF] bg-[#FAF9F6] p-1 sm:flex-wrap dark:border-[#2E2C29] dark:bg-[#141413]"
+            className="flex scroll-mt-24 flex-nowrap items-center gap-2 overflow-x-auto whitespace-nowrap rounded-lg border border-[#E8E5DF] bg-[#FAF9F6] p-1 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap dark:border-[#2E2C29] dark:bg-[#141413]"
           >
             {MODE_PILLS.map(({ value, label, description, Icon }) => {
               const active = contextHint === value;
@@ -1050,7 +1050,7 @@ export function InputPanel({
               value={dialectPreset}
               disabled={isLoading}
               onChange={(e) => onDialectPresetChange(e.target.value as DialectPreset)}
-              className="cursor-pointer bg-transparent py-1 text-sm font-medium text-[#18181B] focus:outline-none dark:text-[#F4F3EF]"
+              className="cursor-pointer bg-transparent py-1 text-[16px] font-medium text-[#18181B] focus:outline-none md:text-sm dark:text-[#F4F3EF]"
             >
               {DIALECT_OPTIONS.map((opt) => (
                 <option
@@ -1093,7 +1093,7 @@ export function InputPanel({
         <div
           role="tablist"
           aria-label="Input method"
-          className="inline-flex rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] p-1 dark:border-[#2E2C29] dark:bg-[#141413]"
+          className="flex max-w-full flex-nowrap items-center gap-2 overflow-x-auto whitespace-nowrap rounded-lg border border-[#E4E2DD] bg-[#FAF9F6] p-1 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:inline-flex dark:border-[#2E2C29] dark:bg-[#141413]"
         >
           <button
             type="button"
@@ -1104,7 +1104,7 @@ export function InputPanel({
               onModeChange('text');
               window.requestAnimationFrame(() => textareaRef.current?.focus({ preventScroll: true }));
             }}
-            className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-md px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:opacity-50 ${
+            className={`inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:opacity-50 ${
               mode !== 'audio'
                 ? 'bg-white font-semibold text-[#18181B] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]'
                 : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
@@ -1125,7 +1125,7 @@ export function InputPanel({
                 btn?.focus({ preventScroll: true });
               });
             }}
-            className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-md px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:opacity-50 ${
+            className={`inline-flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] disabled:opacity-50 ${
               mode === 'audio'
                 ? 'bg-white font-semibold text-[#18181B] shadow-[0_1px_2px_rgba(24,24,27,0.05)] dark:bg-[#1E1D1B] dark:text-[#F4F3EF]'
                 : 'text-[#57534E] hover:text-[#18181B] dark:text-[#A8A29E] dark:hover:text-[#F4F3EF]'
@@ -2002,7 +2002,7 @@ export function InputPanel({
         type="button"
         onClick={onExtract}
         disabled={isLoading || isUnzipping || isConvertingAudio || isCompressingImage}
-        className="mt-4 inline-flex min-h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#15803D] px-6 py-3 text-base font-semibold text-white whitespace-nowrap shadow-[0_1px_2px_rgba(24,24,27,0.08)] transition-colors hover:bg-[#166534] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
+        className="mt-4 inline-flex min-h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#15803D] px-4 py-3 text-center text-base font-semibold text-white whitespace-normal shadow-[0_1px_2px_rgba(24,24,27,0.08)] transition-colors hover:bg-[#166534] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] sm:px-6 sm:whitespace-nowrap"
       >
         {isLoading ? (
           <>
@@ -2067,7 +2067,7 @@ export function InputPanel({
                   disabled={isLoading}
                   onChange={(e) => onTempApiKeyChange?.(e.target.value)}
                   placeholder="Paste Gemini API key (AIza...)"
-                  className="min-h-[40px] w-full flex-1 rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 font-mono text-sm text-[#18181B] placeholder:font-sans placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none focus:ring-2 focus:ring-[#15803D]/15 disabled:opacity-60 dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:placeholder:text-[#71717A]"
+                  className="min-h-[40px] w-full flex-1 rounded-lg border border-[#E4E2DD] bg-white px-3 py-1.5 font-mono text-[16px] text-[#18181B] placeholder:font-sans placeholder:text-[#A8A29E] focus:border-[#15803D] focus:outline-none focus:ring-2 focus:ring-[#15803D]/15 disabled:opacity-60 md:text-sm dark:border-[#2E2C29] dark:bg-[#141413] dark:text-[#F4F3EF] dark:placeholder:text-[#71717A]"
                 />
                 <div className="flex shrink-0 items-center gap-2">
                   <button
